@@ -13,7 +13,7 @@ window.Figures=(()=>{
   const tc=Math.cos(tumble),ts=Math.sin(tumble);
   const q=act==='special',pulse=Math.sin(Math.PI*t),med=q&&kind===0,axe=q&&kind===1;
   const dash=q&&kind===2,focus=q&&kind===3,bomb=q&&kind===4;
-  const pump=weapon==='shotgun',rifle=weapon==='rifle',long=pump||rifle;
+  const pump=focus||weapon==='shotgun',rifle=!focus&&weapon==='rifle',long=pump||rifle;
   const down=act==='collapse'||act==='wounded'||act==='lifeless';
   const smooth=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u);};
   // The head lifts first, then one arm plants while the feet tuck under the hips.
@@ -34,10 +34,11 @@ window.Figures=(()=>{
   }
   const healing=act==='heal';
   const ready=!healing&&!down&&!z&&!roll&&(!q||focus)&&act!=='strike';
-  const firing=act==='fire',loading=act==='reload';
-  const recoilTime=pump?Math.min(1,t*4):t;
+  const firing=act==='fire'||(focus&&t>=1/3),loading=act==='reload';
+  const cycle=focus?(t-1/3)*1.5:t;
+  const recoilTime=pump?Math.min(1,cycle*4):t;
   const kick=firing?(1-recoilTime)**2*(pump?1.35:rifle?.68:1):0;
-  const slide=pump&&firing?Math.sin(Math.PI*Math.max(0,(t-.27)/.73))*8:0;
+  const slide=pump&&firing?Math.sin(Math.PI*Math.max(0,(cycle-.27)/.73))*8:0;
   const strideLift=Math.abs(stride),bob=strideLift*(run?5:2)+(healing?5:med?4:axe?6:dash?3:focus?7:bomb?4:0)*pulse;
   const yaw=heading*Math.PI/4,dx=Math.cos(yaw),dy=Math.sin(yaw);
   const swingAngle=-1.84+3.68*Math.min(1,Math.max(0,(t-.12)/.5));
@@ -91,7 +92,7 @@ window.Figures=(()=>{
   // Both hands meet in front of the sternum for a pistol.
   const len=pump?31:rifle?25:12;
   const grip=lean+(pump?14:rifle?12:27)-(long?2:5)*kick-(loading?(long?5:15)*pulse:0);
-  const gun=h+(pump?1:rifle?6:4)+kick*2-(loading?9*pulse:focus?17*(1-t):0);
+  const gun=h+(pump?1:rifle?6:4)+kick*2-(loading?9*pulse:focus?17*Math.max(0,1-3*t):0);
   const carry=[lean+12-armPump,13,h-12+stride*5];
   const origin=freeRun?(long?[lean+10,10,h-6+stride*2]:carry):[grip,pump?9:rifle?6:0,gun];
   const pitch=kick*(pump?7:rifle?3:6);
@@ -299,15 +300,15 @@ window.Figures=(()=>{
     rod([lean+11+18*pulse,-7,h+3],[lean+16+18*pulse,7,h+3],2.8,steel);
    }else{
     if(long){
-     const stock=pump?0x844426:0x293336;
+     const stock=focus?0x222930:pump?0x844426:0x293336;
      rod(along(-15,-2),along(-5,0),4.6,stock,2.9);
      rod(along(-15,-5),along(-15,1),2.4,black);
      rod(along(-4),along(7),3,black);
      rod(along(5),along(len),1.85,steel);
      if(pump){
       rod(along(5,-3),along(25,-3),1.8,black);
-      rod(along(12-slide,-2),along(22-slide,-2),3.3,0xad6430);
-      for(let i=13;i<23;i+=3)ball(...along(i-slide,-2),3.45,0x6e381d);
+      rod(along(12-slide,-2),along(22-slide,-2),3.3,focus?0x414b51:0xad6430);
+      for(let i=13;i<23;i+=3)ball(...along(i-slide,-2),3.45,focus?0x202328:0x6e381d);
       ball(...along(len-2,2),1.15,0xe28347);
       if(loading)rod(along(5,-7),along(10,-7),1.8,0xc83d22);
      }else{

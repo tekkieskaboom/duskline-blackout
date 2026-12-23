@@ -554,12 +554,11 @@ function skillEffect(c,e,ms,v,stage){
   const spin=e.a+t*TAU;
   c.strokeStyle='#fbdeb1';c.lineWidth=.08;c.beginPath();c.arc(0,0,1.82*Math.sin(t*Math.PI),spin-2,spin);c.stroke();
  }else if(e.role===3){
-  const a=e.a,r=Math.min(6,world.ray(e.x+dx,e.y+dy,a,6,stage));
-  c.rotate(a);line(c,.6,0,r,0,'#ff4c3199',.03);glow(c,r,0,.29,'#ff4928ff');
+  if(ms>=world.cast[3].impact)return;
+  const {range,halfAngle}=world.cast[3].blast;
   for(const side of [-1,1]){
-   const w=.15+(1-t)*.77;
-   line(c,r+side*w,-.16,r+side*w,.16,'#ffecac',.055);
-   line(c,r-.16,side*w,r+.16,side*w,'#ffecac',.055);
+   const a=e.a+side*halfAngle,r=world.ray(e.x+dx,e.y+dy,a,range,stage);
+   if(r>.65)line(c,.65*Math.cos(a),.65*Math.sin(a),r*Math.cos(a),r*Math.sin(a),'#ffb46899',.027);
   }
  }
 }
@@ -645,6 +644,10 @@ function actor(c,v,z,now,me=false){
  c.save();c.transform(1,-.05,-.58,.56,.23,.26);c.globalAlpha=.35;
  c.drawImage(sprite.shade,-1.5,-1.5,3,3);c.restore();
  c.drawImage(sprite,-1.5,-1.5,3,3);
+ if(action==='special'&&kind===3&&sprite.muzzle){
+  const age=now-v.special-world.cast[3].impact;
+  if(age>=0)flash(c,sprite.muzzle,{gun:'shotgun',id},age);
+ }
  if(action==='fire'&&sprite.muzzle){
   flash(c,sprite.muzzle,v.lastShot,now-v.shot);
   if(!v.lastShot.start)v.lastShot.start={x:v.x+sprite.muzzle.x,y:v.y+sprite.muzzle.y/Y};
@@ -880,10 +883,9 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
    }else if(e.type==='impact'&&e.rays?.length){
     for(const ray of e.rays){
      c.save();c.rotate(ray.angle);
-     if(e.role===3&&t<.32){
-      glow(c,.78,0,1.65,'#ffa638ff');
-      line(c,.36,0,ray.reach,0,'#ffdfa0',.105*(1-t*3));
-      line(c,.36,0,ray.reach,0,'#ffffff',.026);
+     if(e.role===3&&t<.24&&ray.reach>.72){
+      const end=.72+(ray.reach-.72)*Math.min(1,t*8);
+      line(c,Math.max(.72,end-1.35),0,end,0,'#ffdb91',.042*(1-t/.24));
      }else if(e.role===0&&t<.45){
       const x=ray.reach*Math.min(1,t*3.6);
       line(c,x*.65,0,x,0,'#cceaff99',.047);

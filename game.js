@@ -97,7 +97,7 @@ class Game{
    x+=reach*Math.cos(a);y+=reach*Math.sin(a);
   }
   this.pending.push({p,role,x,y,a,at:this.elapsed+skill.impact/1000});
-  p.cd=Math.max(p.cd,[.38,.35,.47,.32,.3][role]);
+  p.cd=Math.max(p.cd,[.38,.35,.47,.6,.3][role]);
   p.special=skill.cool;
   this.event('special',p.x,p.y,'',{actor:p.id,role,a,tx:x,ty:y});
  }
@@ -107,8 +107,25 @@ class Game{
    if(p.down||p.dead||!p.connected)return;
    x=p.x;y=p.y;
   }
-  const rays=(role===0?[-.48,-.24,0,.24,.48]:role===3?[0]:[]).map(off=>{
-   const angle=a+off,reach=W.ray(x,y,angle,role===0?7:14,this.stage);
+  if(role===3){
+   const {range,halfAngle,damage}=W.cast[role].blast;
+   const dx=Math.cos(a),dy=Math.sin(a),limit=Math.cos(halfAngle);
+   // One hit per target. Pellet trails show the spread without stacking damage.
+   for(const z of this.zombies){
+    const d=dist(p,z);
+    if(z.hp<=0||d>range||(z.x-x)*dx+(z.y-y)*dy<d*limit||this.wall(p,z))continue;
+    this.hit(p,z,damage);
+   }
+   const rays=Array.from({length:13},(_,i)=>{
+    const angle=a+halfAngle*(i-6)/6;
+    return {angle,reach:W.ray(x,y,angle,range,this.stage)};
+   });
+   this.noise({x,y});
+   this.event('impact',x,y,'',{actor:p.id,role,a,rays});
+   return;
+  }
+  const rays=(role===0?[-.48,-.24,0,.24,.48]:[]).map(off=>{
+   const angle=a+off,reach=W.ray(x,y,angle,7,this.stage);
    return {angle,reach};
   });
   for(const ray of rays){
@@ -116,13 +133,12 @@ class Game{
    let first=null;
    for(const z of this.zombies){
     const u=z.x-x,v=z.y-y,d=u*dx+v*dy;
-    if(z.hp<=0||d<0||d>ray.reach||Math.abs(u*dy-v*dx)>(role===3?.55:.36)||this.wall(p,z))continue;
-    if(role===3)this.hit(p,z,160);
-    else{first=z;ray.reach=d;}
+    if(z.hp<=0||d<0||d>ray.reach||Math.abs(u*dy-v*dx)>.36||this.wall(p,z))continue;
+    first=z;ray.reach=d;
    }
    if(first)this.hit(p,first,58);
   }
-  if(role===3||role===4)this.noise({x,y});
+  if(role===4)this.noise({x,y});
   this.event('impact',x,y,'',{actor:p.id,role,a,rays});
   if(rays.length)return;
   for(const z of this.zombies){
