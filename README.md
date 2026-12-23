@@ -6,6 +6,23 @@ A real-time zombie survival game for **1–5 players**, built with JavaScript, N
 
 The lights are out at Mercy General. Your squad has to find a security badge, descend two floors and restart the generator. Ride the freight lift back up, defend the ambulance bay for 22 seconds and get every living teammate across the yard to Firehouse 9.
 
+## Choose how to play
+
+| What you want to do | What you need | How to start |
+| --- | --- | --- |
+| Join a friend | A desktop browser | Open the host's current invite link. No install or ngrok account required. |
+| Play locally or develop | Node.js 22.4+ | Run `node server.js`. No ngrok required. |
+| Host online from Windows | Node.js 22.4+, ngrok and your own ngrok account | Open **Duskline Holdout.exe** and follow the setup below. |
+
+## Host online on Windows
+
+1. [Download the complete game ZIP](https://github.com/tekkieskaboom/duskline-blackout/archive/refs/heads/main.zip) and extract it to a writable folder, or clone the repository. **Keep the EXE in the game folder.** It launches the server and needs `host-online.js`, the other JavaScript files and `public/`.
+2. Install [Node.js LTS](https://nodejs.org/) if needed. Open **Duskline Holdout.exe**, the Windows launcher for Blackout. The launcher is unsigned. Its source and build instructions are included below.
+3. Click **Setup**. If ngrok is missing, click **Install ngrok** on 64-bit Windows or [install ngrok](https://ngrok.com/download) yourself. The launcher checks `tools/` and then your PATH for both Node.js and ngrok.
+4. Click **Get My Auth Token**, sign in to your own [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken), paste the token into the launcher's setup window and click **Save Setup**. Windows encrypts the saved token for your user account. Never put it in chat, Git, or an invite.
+5. Click **Play**. Once the launcher verifies the public HTTPS tunnel, click **Copy Invite** and send the full link privately to up to four friends. **Open Game** opens your browser. The link contains the room code.
+6. Click **Stop** or close the launcher to shut down both processes. Closing the browser leaves hosting active. Use **Clear Instances** if a previous session is stuck.
+
 ## Play locally
 
 1. Install [Node.js](https://nodejs.org/) 22.4 or newer.
@@ -18,7 +35,17 @@ node server.js
 
 Open the **Local invite** URL printed in the terminal in a desktop browser. Enter a name, choose a survivor and start the escape. Keep the server running while you play. Press Ctrl+C to stop it.
 
-The local invite works on the host computer. To play remotely, the host needs to provide a reachable HTTPS endpoint with WebSocket support. Share the room code only with your squad.
+The local invite works on the host computer. For remote co-op, use the Windows hosting steps above.
+
+## Development and agent setup
+
+Start with `node --version` and `node --test tests/*.test.js` from the repository root. For a silent browser test run `node tests/silent-room.js` and open the printed local link. The temporary room exits after five minutes. Neither the tests nor local play need an ngrok token. The launcher supplies the environment for `host-online.js`, so use `server.js` for local development.
+
+To rebuild the Windows launcher, close it first and run this in Windows PowerShell from the repository root with the .NET Framework 4.x compiler installed.
+
+~~~powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ "/out:Duskline Holdout.exe" /r:System.Security.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll DuskLauncher.cs DuskSetup.cs
+~~~
 
 ## What runs under the hood
 
