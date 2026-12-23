@@ -1,0 +1,191 @@
+'use strict';
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),world=require('../public/world'),{Game}=require('../game');
+let drawCalls=0;let ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})}, {get(o,k){if(k in o)return o[k];if(String(k).includes('Gradient'))return()=>({addColorStop(){}});return()=>{drawCalls++;};},set(o,k,v){o[k]=v;return true;}});
+class Node {constructor(tag='div'){this.tag=tag;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){}};this.hidden=false;this.textContent='';this.value='';this.width=270;this.height=170;}
+ append(...n){this.children.push(...n);}replaceChildren(...n){this.children=n;}setAttribute(k,v){this[k]=v;}addEventListener(){}focus(){}getBoundingClientRect(){return{width:980,height:760,left:0,top:0};}getContext(){return ctx;}
+ set innerHTML(s){this._html=s;if(s.includes('<b>'))this.children=[new Node('span'),new Node('b'),new Node('i')];}get innerHTML(){return this._html||'';}
+ querySelector(q){return this.querySelectorAll(q)[0]||new Node(q);}
+ querySelectorAll(q){let a=[];let rec=n=>{for(let c of n.children){if(c.tag===q||q==='[data-supply]'&&c.dataset.supply)a.push(c);rec(c);}};rec(this);return a;}
+}
+const items=new Map(),get=id=>{if(!items.has(id))items.set(id,new Node('div'));return items.get(id);};
+let supplies=['ammo','med','food'].map(k=>{let n=new Node('button');n.dataset.supply=k;return n;});
+const doc={getElementById:get,createElement:t=>new Node(t),createElementNS:(ns,t)=>new Node(t),querySelectorAll(q){return q==='[data-supply]'?supplies:[];},querySelector(q){let m=q.match(/\[data-(upgrade|cost)="([^"]+)"\]/);if(m){let found;let rec=n=>{if(n.dataset[m[1]]===m[2])found=n;for(let c of n.children)rec(c);};rec(get('upgrades'));return found;}return null;}};
+let now=1000;const env={document:doc,WORLD:world,navigator:{clipboard:{writeText:async()=>{}}},location:{origin:'http://localhost:3000',protocol:'http:',host:'localhost:3000',hash:'#code=ABCDEF0123456789'},localStorage:{getItem(){return ''},setItem(){}},sessionStorage:{getItem(){return ''},setItem(){},removeItem(){}},performance:{now:()=>++now},requestAnimationFrame(){},setInterval(){},setTimeout(){},clearTimeout(){},devicePixelRatio:1,console,Math,Map,Set,Date};env.window=env;const listeners={};env.addEventListener=(key,fn)=>listeners[key]=fn;
+const saved=new Map();
+env.localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
+const c=vm.createContext(env);
+const audioSource=fs.readFileSync(path.join(__dirname,'../public/audio.js'),'utf8');
+vm.runInContext(audioSource,c);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/figures.js'),'utf8'),c);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'),c);vm.runInContext('drawHero()',c);assert(drawCalls>100);let g=new Game(),p=g.join('Test','').p;env.__message=g.lobbyView(p);vm.runInContext('handle(__message)',c);assert.equal(get('slots').children.length,5);g.start();env.__message=g.frame(p);vm.runInContext('handle(__message); draw(1500);',c);assert.equal(get('objective').textContent,world.goals[0].title);assert.equal(get('hp').textContent,100);assert(drawCalls>2000);
+g.stage=3;g.hold=22;env.__message=g.frame(p);vm.runInContext('handle(__message);draw(1600)',c);
+assert.equal(get('objective').textContent,world.goals[3].title);
+console.log('PASS: hospital, objective, rendering and HUD.');
+const music=get('music-level'),effects=get('sfx-level');
+assert.equal(get('music-value').textContent,'74%');
+music.value='22';music.oninput();
+assert.equal(get('music-value').textContent,'22%');
+assert.equal(get('sfx-value').textContent,'84%');
+get('music').onclick();
+assert.equal(get('music').textContent,'MUSIC OFF');
+effects.value='0';effects.oninput();
+vm.runInContext(audioSource,c);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/figures.js'),'utf8'),c);
+assert.equal(env.DuskAudio.settings('music').level,22);
+assert.equal(env.DuskAudio.settings('music').on,false);
+assert.equal(env.DuskAudio.settings('sfx').level,0);
+get('music').onclick();
+assert.equal(get('music').textContent,'MUSIC ON');
+assert.equal(get('music-value').textContent,'22%');
+console.log('PASS: independent volume sliders, mute, restore, persistence.');
+
+get('controls').hidden=true;
+const sent=[];
+env.clientSocket={readyState:1,send:data=>sent.push(JSON.parse(data))};
+vm.runInContext('ws=clientSocket',c);
+const key=(code,letter)=>({code,key:letter,target:get('view'),preventDefault(){}});
+for(const [letter,arrow,x,y] of [['w','Up',0,-1],['a','Left',-1,0],['s','Down',0,1],['d','Right',1,0]]){
+ for(const event of [key('Key'+letter.toUpperCase(),letter),key('',letter.toUpperCase()),key('Arrow'+arrow)]){
+  const n=sent.length;listeners.keydown(event);
+  assert.equal(sent.length,n+1);
+  assert.equal(Math.sign(sent[n].x),x);assert.equal(Math.sign(sent[n].y),y);
+  listeners.keyup(event);
+  assert.equal(sent.at(-1).x,0);assert.equal(sent.at(-1).y,0);
+ }
+}
+listeners.keydown(key('ShiftLeft','Shift'));
+listeners.keydown(key('KeyW','W'));listeners.keydown(key('KeyD','D'));
+assert.equal(sent.at(-1).sprint,true);
+assert(Math.abs(Math.hypot(sent.at(-1).x,sent.at(-1).y)-1)<1e-6);
+listeners.blur();assert.equal(sent.at(-1).sprint,false);assert.equal(sent.at(-1).y,0);
+console.log('PASS: WASD, arrows, immediate release, diagonal sprint and focus loss.');
+
+// Exercise the real sprite rasterizer and event timeline with a mock canvas.
+const bake=env.Figures;
+for(let role=0;role<5;role++){
+ const data=g.frame(p).players[0];data[12]=role;data[15]=true;
+ const v={x:7,y:8,data,special:500,castAngle:.5,moving:true,gait:4,travelAngle:1};
+ const cast={role,a:.5,x:7,y:8,tx:12,ty:8};
+ for(const ms of [0,110,285,413]){
+  assert.equal(env.pose(v,false,500+ms,role)[0],'special');
+  env.actor(ctx,v,false,500+ms);
+  env.skillEffect(ctx,cast,ms,v,0);
+ }
+ assert.equal(env.pose(v,false,500+world.cast[role].motion,role)[0],'');
+}
+for(const gun of ['pistol','shotgun','rifle']){
+ for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+  const muzzle=bake(3,angle,0,'fire',gun,0).muzzle;
+  assert(Object.values(muzzle).every(Number.isFinite));
+  assert(Math.abs(muzzle.x)<1.5&&Math.abs(muzzle.y)<1.5);
+  assert.notEqual(muzzle.y,bake(3,angle,0,'fire',gun,12).muzzle.y);
+  env.flash(ctx,muzzle,{gun,id:1},22);
+ }
+}
+assert.notEqual(bake(2,0,3,'','rifle',0,true),bake(2,0,3,'','rifle'));
+console.log('PASS: all five Q motions, sprint poses and three weapon muzzle tracks.');
+
+listeners.keydown(key('Space',' '));assert.equal(sent.at(-1).type,'roll');
+for(const kind of [0,1,2])for(const ms of [20,300,980,5000])env.fallen(ctx,{enemy:1,kind,a:0,x:7,y:8},ms);
+for(const type of ['ammo','med','rifle','shotgun','badge','generator','shutter','seal'])assert.equal(env.pickupArt(type),env.pickupArt(type));
+env.speech(ctx,{x:7,y:8,data:[],speech:{text:world.dialogue[0][0],at:0}},450);
+console.log('PASS: Space roll, corpse rendering, speech and cached equipment sprites.');
+
+const speaker={x:10,y:8.9,data:[],speech:{text:world.dialogue[0][0],at:0}};
+env.speech(ctx,speaker,450,[0]);
+assert(speaker.speech.shift<0);
+
+const glyphs=[];
+ctx.fillText=ch=>glyphs.push([ch,ctx.globalAlpha]);
+const talker={x:7,y:8,data:[],speech:{text:world.dialogue[0][3],at:0}};
+env.speech(ctx,talker,210);
+assert(glyphs.length>0&&glyphs.length<10&&glyphs.some(([,alpha])=>alpha>0&&alpha<1));
+glyphs.length=0;env.speech(ctx,talker,2500);
+assert.equal(glyphs.map(([ch])=>ch).join(''),world.dialogue[0][3].replaceAll(' ',''));
+console.log('PASS: gradual lettering with per-character opacity.');
+
+// Run the voice generator using an in-memory AudioBuffer without speakers.
+const takes=[];
+const voiceContext={
+ createBuffer(ch,len,rate){
+  const samples=new Float32Array(len);
+  return {samples,rate,getChannelData(){return samples;}};
+ },
+ createGain(){return {gain:{},connect(){}};},
+ createBufferSource(){return {playbackRate:{},connect(){},start(){takes.push(this.buffer);}};}
+};
+const voiceTest={voiceContext};voiceTest.window=voiceTest;
+vm.runInNewContext(audioSource.replace('return{init,setConnected,effect,','ctx=voiceContext;return{pain,init,setConnected,effect,'),voiceTest);
+for(let i=0;i<5;i++){
+ const start=takes.length;
+ for(const when of [0,.14,.6,1.2])voiceTest.DuskAudio.pain(i,{},when);
+ assert.equal(takes.length,start+3);
+ assert.notEqual(takes[start],takes[start+1]);
+}
+for(const {samples,rate} of takes){
+ assert(samples.every(Number.isFinite));
+ assert(samples.length/rate>.2&&samples.length/rate<.43);
+ assert(Math.max(...samples.map(Math.abs))>.8);
+ assert(Math.abs(samples.at(-1))<.005);
+}
+assert.equal(new Set(['shotgun','rifle','pistol'].map(gun=>bake(1,0,-1,'',gun).muzzle.x)).size,3);
+console.log('PASS: five damage voices, repeat suppression, waveform checks and unique ready stances.');
+
+// Never use an actual audio device for this test.
+let speakerConnections=0,writes=0;
+class MockAudio {
+ constructor(){this.destination={};this.sampleRate=24000;this.state='suspended';}
+ createDynamicsCompressor(){return {threshold:{},ratio:{},knee:{},attack:{},release:{},connect:()=>speakerConnections++};}
+ createGain(){return {connect(){},gain:{setTargetAtTime(){}}};}
+ createBuffer(...args){return voiceContext.createBuffer(...args);}
+ createConvolver(){return {connect(){}};}
+ createPeriodicWave(){}
+ resume(){}
+}
+const silentEnv={AudioContext:MockAudio,setInterval(){},document:{documentElement:{hasAttribute:key=>key==='data-silent-test'}},localStorage:{setItem(){writes++;}}};
+silentEnv.window=silentEnv;
+vm.runInNewContext(audioSource,silentEnv);
+silentEnv.DuskAudio.init();silentEnv.DuskAudio.setConnected(true);
+silentEnv.DuskAudio.setVolume('music',100);silentEnv.DuskAudio.setVolume('sfx',100);
+assert.equal(speakerConnections,0);assert.equal(writes,0);
+console.log('PASS: silent test room cannot output to speakers or change saved volume.');
+
+for(const [role,hero] of world.cast.entries()){
+ const lobby=g.lobbyView(p);lobby.players[0].role=role;
+ env.chooseCast(lobby);
+ assert.equal(get('profile-story').textContent,hero.bio);
+ assert.equal(get('profile-art').dataset.role,String(role));
+ assert.equal(get('profile-name').textContent,hero.name);
+ assert.equal(get('cast').children[role]['aria-pressed'],'true');
+}
+console.log('PASS: portraits and bios follow all five survivor selections.');
+
+const demo=new Game(),patient=demo.join('Medic').p;
+demo.start();demo.stage=1;demo.zombies=[];
+for(const link of world.links){
+ Object.assign(patient,{x:link.x,y:link.y});
+ env.__message=demo.frame(patient);
+ vm.runInContext('handle(__message);draw(performance.now()+100)',c);
+ assert.equal(get('objective').textContent,world.objective(patient,demo.stage).title);
+}
+demo.hurt(patient,200);
+for(const role of [0,1,2,3,4]){
+ patient.role=role;
+ for(const [left,action] of [[40,'collapse'],[39.55,'collapse'],[39.1,'collapse'],[38,'wounded'],[0,'lifeless']]){
+  patient.bleed=left;patient.down=left>0;patient.dead=!patient.down;
+  env.__message=demo.frame(patient);
+  vm.runInContext('handle(__message);draw(performance.now()+5)',c);
+  assert.equal(vm.runInContext('pose(playerVisual.get(myId),false,performance.now(),'+role+')[0]',c),action);
+ }
+}
+console.log('PASS: service floor rendering, guidance, collapse, breathing and death for each role.');
+
+for(const progress of [-1,0,.25,.5,.75,1,null]){
+ const zombie={x:7,y:8,data:[51,7,8,0,0,46,false,progress]};
+ const [action,t]=env.pose(zombie,true,now,5);
+ assert.equal(action,progress===null?'':'rise');
+ assert.equal(t,Math.max(0,progress));
+ env.actor(ctx,zombie,true,now);
+}
+for(const ms of [0,240,520,1100])env.fallen(ctx,{enemy:51,kind:0,a:0,x:7,y:8,seated:true},ms);
+console.log('PASS: dormant, rising, fully active and seated death poses.');
