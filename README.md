@@ -4,7 +4,7 @@ A real-time zombie survival game for **1–5 players**, built with JavaScript, N
 
 ![Mara, Cal, June, Leon and Theo](public/portraits.png)
 
-The lights are out at Mercy General. Your squad has to find a security badge, descend two floors and restart the generator. Ride the freight lift back up, defend the ambulance bay for 22 seconds and get every living teammate across the yard to Firehouse 9.
+The lights are out at Mercy General. Your squad has to find a security badge, descend two floors and restart the generator. Fight back through B2 and B1 to the ground floor, defend the ambulance bay for 22 seconds and get every living teammate across the yard to Firehouse 9.
 
 ## Host online on Windows
 

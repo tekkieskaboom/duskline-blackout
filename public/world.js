@@ -57,23 +57,22 @@
   {x:80.5,y:10.5,title:'Reach Firehouse 9',location:'Across the yard',action:'Seal safehouse'}
  ];
  const links=[];
- function connect(x,y,u,v,from,to,min=1){
+ function connect(x,y,u,v,from,to){
   for(const [a,b,tx,ty,dest] of [[x,y,u,v,to],[u,v,x,y,from]]){
-   const lift=min===2,action=(lift?'Ride lift to ':'Take stairs to ')+dest;
-   links.push({x:a+.5,y:b+.5,tx:tx+.5,ty:ty+.5,min,lift,title:action,action,location:dest});
+   const action=(tx>a?'Descend to ':'Climb to ')+dest;
+   links.push({x:a+.5,y:b+.5,tx:tx+.5,ty:ty+.5,title:action,action,location:dest});
   }
  }
  connect(35,5,92,7,'Ground','B1');
  connect(122,7,136,7,'B1','B2');
- connect(42,19,157,6,'Ambulance bay','B2',2);
  function objective(p,stage){
   const n=level(p.x);
   if(stage===1&&n!==2)return links[n*2];
-  if(stage>=2&&n)return links[n===1?1:5];
+  if(stage>=2&&n)return links[n*2-1];
   return goals[stage];
  }
  function passage(p,stage){
-  return links.find(o=>stage>=o.min&&Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!crossesWall(p.x,p.y,o.x,o.y,stage));
+  return links.find(o=>stage>=1&&Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!crossesWall(p.x,p.y,o.x,o.y,stage));
  }
  const pickups=[[11,6,'med'],[6,20,'ammo'],[10,35,'shotgun'],[18,29,'ammo'],[25,23,'med'],[27,36,'rifle'],[32,10,'ammo'],[38,34,'med'],[42,32,'ammo'],[56,24,'ammo'],[66,15,'med'],[96,20,'ammo'],[110,35,'med'],[119,17,'ammo'],[135,17,'ammo'],[146,28,'med'],[161,27,'ammo']].map(([x,y,type],id)=>({x:x+.5,y:y+.5,type,id}));
  function solid(x,y,stage=0){return terrain(x,y,stage)||!!obstacles[cell(x,y)];}
@@ -166,7 +165,7 @@
   ["We made it to B2.","Welcome to rock bottom.","South through the pumps.","Sweep the intake.","The plant is on this level."],
   ["Keep those hands away from your face.","No pressure.","Right turn past the pumps.","Watch both lanes.","These pumps feed the whole hospital."],
   ["Stay clear of those pipes.","Some like it hot.","North at the bend.","Check the far end.","The engine room is just north."],
-  ["That's the backup unit.","Let's wake the dead. Again.","There's our ride back up.","Cover the entrance.","That lift runs on emergency power."]
+  ["That's the backup unit.","Let's wake the dead. Again.","Start it and run.","Cover the entrance.","That engine will wake up both floors."]
  );
  function nearestPickup(p,items,stage){
   let best=null,range=1.8;
@@ -176,5 +175,5 @@
   }
   return best;
  }
- return {introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,crossesWall,cell,field,route,roomAt,safe};
+ return {stairSeconds:1.2,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,crossesWall,cell,field,route,roomAt,safe};
 });

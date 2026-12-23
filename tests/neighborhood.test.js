@@ -20,9 +20,14 @@ function travel(goal){
   }
  }
  g.lobbyAction(p,{type:'input',x:0,y:0,a:0});g.interact(p);
+ if(p.stairs){
+  const floor=W.level(p.x);
+  for(let i=0;i<36;i++)g.step(TICK);
+  assert(!p.stairs);assert.equal(Math.abs(W.level(p.x)-floor),1);
+ }
 }
-assert(!W.passage(W.links[0],0));assert(!W.passage(W.links[5],1));
-for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,0],[3,0]]){
+assert(!W.passage(W.links[0],0));assert(!W.passage({x:157.5,y:6.5},2));
+for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,1],[2,0],[3,0]]){
  travel(W.objective(p,g.stage));assert.equal(g.stage,stage);assert.equal(W.level(p.x),floor);
  if(floor&&g.visitedFloors.size===floor&&stage===1)assert(g.zombies.length>0);
  g.zombies=[];
@@ -49,12 +54,13 @@ const rescue=new Game(),first=rescue.join('A').p,second=rescue.join('B').p;
 rescue.start();rescue.stage=1;rescue.zombies=[];
 function use(p,i){
  const {x,y}=W.links[i];Object.assign(p,{x,y,interact:0});rescue.lobbyAction(p,{type:'interact'});
+ for(let j=0;j<36;j++)rescue.step(TICK);
 }
 use(first,0);assert.equal(W.level(first.x),1);assert.equal(W.level(second.x),0);
 const population=rescue.zombies.length;
 use(second,0);assert.equal(rescue.zombies.length,population);
 use(first,2);assert.equal(W.level(first.x),2);assert(rescue.wall(first,second));
-use(first,5);assert.equal(W.level(first.x),2);
+assert.equal(W.objective(first,2),W.links[3]);
 use(first,3);use(first,1);assert.equal(W.level(first.x),0);
 rescue.zombies=[];rescue.hurt(second,200);rescue.step(TICK);
 assert.equal(rescue.frame(first).players[1][17],rescue.frame(second).players[1][17]);
@@ -64,4 +70,16 @@ for(let i=0;i<36;i++)rescue.step(TICK);
 assert.equal(rescue.phase,'playing');assert(rescue.frame(first).players[0][17]<39);
 for(let i=0;i<16;i++)rescue.step(TICK);
 assert.equal(rescue.phase,'ended');
-console.log('PASS: split squad, return stairs, locked lift, rescue and full wipe animation.');
+console.log('PASS: split squad, return stairs, no lift shortcut, rescue and full wipe animation.');
+
+const group=new Game(),scout=group.join('Scout').p,guard=group.join('Guard').p;
+group.start();group.stage=2;group.zombies=[];
+Object.assign(guard,W.goals[2]);Object.assign(scout,{x:92.5,y:7.5});
+group.interact(guard);assert.equal(group.stage,2);
+group.interact(scout);
+for(let i=0;i<12;i++)group.step(TICK);
+assert.equal(W.level(scout.x),1);assert.equal(group.frame(scout).stairs.to,'Ground');
+group.hurt(scout,150);assert(!scout.stairs);assert.equal(W.level(scout.x),1);
+group.remove([...group.players.keys()][0]);guard.interact=0;
+group.interact(guard);assert.equal(group.stage,3);
+console.log('PASS: regroup at ground level, interrupted climb and departed teammate.');

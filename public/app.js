@@ -169,7 +169,7 @@ function updateVisual(m){
  if(p[0]===myId){
   if(p[5]!==2&&world.level(camera.x)!==world.level(p[2])){camera.x=p[2];camera.y=p[3];lastMini=0;}
   const dt=Math.min(.2,Math.max(0,(receivedAt-(m.inputAt||receivedAt))/1000));
-  const lead=Math.max(0,dt-(m.inputAge||0)/30);
+  const lead=m.stairs?0:Math.max(0,dt-(m.inputAge||0)/30);
   v.errX=p[2]+(m.vx||0)*lead-v.x;v.errY=p[3]+(m.vy||0)*lead-v.y;
  }}for(let id of playerVisual.keys())if(!alive.has(id))playerVisual.delete(id);alive.clear();for(const z of m.z){alive.add(z[0]);let v=zVisual.get(z[0]);if(!v){v={x:z[1],y:z[2],data:z};zVisual.set(z[0],v);}target(v,z[1],z[2]);v.data=z;}for(let id of zVisual.keys())if(!alive.has(id))zVisual.delete(id);}
 const actions={KeyQ:'special',KeyE:'interact',KeyF:'shove',KeyR:'reload',KeyH:'heal',Space:'roll'};
@@ -260,6 +260,11 @@ function updateHud(m){
   const item=world.nearestPickup(p,world.pickups.filter(o=>m.loot.includes(o.id)),m.stage);
   if(item)hint='E   /   TAKE '+({med:'FIRST AID',ammo:'AMMO',rifle:'CARBINE',shotgun:'SHOTGUN'})[item.type];
  }
+ if(m.stage===2&&!world.level(p.x)&&m.players.some(a=>a[8]&&a[5]!==2&&world.level(a[2]))){
+  text('objective','Regroup on the ground floor');
+  if(near(goal))hint='WAITING FOR SQUAD BELOW';
+ }
+ if(m.stairs)hint='';
  text('prompt',hint);$('prompt').style.display=hint?'block':'none';
 }
 const jackets=['#d75636','#edb53c','#55b7ac','#849fbb','#b27caa'];
@@ -463,13 +468,7 @@ function buildFloor(n){
   if(world.level(o.x)!==n)continue;
   c.save();c.translate(o.x,o.y);
   box(c,-1.46,-1.46,2.92,2.92,'#10191d');
-  if(o.lift){
-   for(const i of [-1,1]){
-    box(c,i<0?-1.3:.04,-1.34,1.26,2.5,'#697579');
-    for(let j=0;j<5;j++)box(c,i*(.2+j*.22),-1.24,.03,2.26,'#b2c5c5');
-   }
-   for(let j=0;j<12;j++)box(c,-1.3+j*.22,1.18,.14,.2,'#f7b333');
-  }else{
+  {
    for(let i=0;i<9;i++){
     const y=-1.35+i*.3,k=o.tx>o.x?i:8-i;
     box(c,-1.24,y,2.48,.26,'hsl(201 12% '+(14+5*k)+'%)');
@@ -481,7 +480,7 @@ function buildFloor(n){
    }
   }
   c.scale(.025,.025);box(c,-58,-77,116,23,'#122025');
-  label(c,o.lift?'FREIGHT':(o.tx>o.x?'DOWN':'UP')+' / '+world.levels[world.level(o.tx)].name,0,-60,15,'#ffda92');c.restore();
+  label(c,(o.tx>o.x?'DOWN':'UP')+' / '+world.levels[world.level(o.tx)].name,0,-60,15,'#ffda92');c.restore();
  }
  if(n===2)for(const [x,y,w,h] of world.machinery.filter(a=>a[0]>130)){
   for(let j=0;j<3;j++){
@@ -855,10 +854,6 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
  const stage=m.stage,me=people.get(myId)||people.values().next().value;
  c.beginPath();c.rect(bounds.x,0,bounds.w,world.H);c.clip();
  c.drawImage(floors[n],bounds.x,0,bounds.w,world.H);
- for(const o of world.links)if(o.lift&&world.level(o.x)===n){
-  const led=stage>=2?'#70ff9a':'#ff4939';
-  glow(c,o.x+1.2,o.y,1,led+'88');oval(c,o.x+1.2,o.y,.12,.12,led);
- }
  box(c,0,0,world.W,world.H,stage<2?'#07101a44':'#020a131d');
  for(const [x,y,w,h,limit] of [[27,14,3,1,1],[45,27,1,4,4]]){
   if(stage>=limit)continue;
@@ -899,7 +894,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
    if(type)c.drawImage(pickupArt(type),-1.13,-.77,2.26,1.54);
    const lift=.06*Math.sin(now/275);
    c.strokeStyle='#ffcb75';c.lineWidth=.044;c.beginPath();c.ellipse(0,0,.97+lift,.79+lift,0,0,TAU);c.stroke();
-   const text=g.tx?(g.lift?'LIFT TO BAY':g.location.toUpperCase()):['ACCESS CARD','START ENGINE','OPEN BAY',m.hold+' s','SEAL DOOR'][stage];
+   const text=g.tx?g.title.toUpperCase():['ACCESS CARD','START ENGINE','OPEN BAY',m.hold+' s','SEAL DOOR'][stage];
    c.translate(0,stage===1?1.06:-1.09);c.scale(.022,.022);
    const w=text.length*8+22;
    box(c,-w/2,-13,w,26,'#18150ff0');box(c,-w/2,-13,w,2,'#e5b35d');
@@ -1008,7 +1003,7 @@ function draw(now){requestAnimationFrame(draw);if(!active||!state)return;
  const alpha=Math.min(1,Math.max(0,(now-receivedAt)/67));
  for(const v of [...playerVisual.values(),...zVisual.values()]){
  const lastX=v.x,lastY=v.y;
- if(v===local&&state.phase==='playing'&&!v.data[5]&&ws?.readyState===1&&now-receivedAt<300){
+ if(v===local&&!state.stairs&&state.phase==='playing'&&!v.data[5]&&ws?.readyState===1&&now-receivedAt<300){
   const input=movement(),speed=input.sprint&&!state.winded&&state.stamina>0?4.55:2.7;
   const correction=1-Math.exp(-dt*12);
   if(v.data[14]>0)world.move(v,state.vx*dt,state.vy*dt,.27,state.stage);
@@ -1030,6 +1025,17 @@ function draw(now){requestAnimationFrame(draw);if(!active||!state)return;
  }let p=local?.data[5]===2?[...playerVisual.values()].find(v=>v.data[8]&&!v.data[5])||local:local;if(p){if(world.level(camera.x)!==world.level(p.x)){camera.x=p.x;camera.y=p.y;lastMini=0;}camera.x+=(p.x-camera.x)*(1-Math.exp(-dt*14));camera.y+=(p.y-camera.y)*(1-Math.exp(-dt*14));}
  audio.ambience?.(now,camera,zVisual);
  arena(ctx,cw,ch,camera,scale,state,playerVisual,zVisual,now);
+ if(state.stairs){
+  const {progress,to,up}=state.stairs;
+  const t=Math.min(1,progress+(now-receivedAt)/1000/world.stairSeconds);
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,t*3,(1-t)*3);
+  box(ctx,0,0,cw,ch,'#070c10');
+  const y=ch*.48+(up?-1:1)*(t-.5)*36;
+  label(ctx,(up?'ASCENDING':'DESCENDING')+'  /  '+to.toUpperCase(),cw/2,y,18,'#ffeab7');
+  for(let i=0;i<12;i++)box(ctx,cw/2-89+i*15,y+16,12,4,i<12*t?'#ffc653':'#4b453b');
+  ctx.restore();
+ }
  if(now>noticeUntil)$('notice').classList.remove('visible');
  if(now-lastMini>120){drawMini();lastMini=now;}
 }

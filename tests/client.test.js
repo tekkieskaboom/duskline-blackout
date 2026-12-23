@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),world=require('../public/world'),{Game}=require('../game');
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),world=require('../public/world'),{Game,TICK}=require('../game');
 let drawCalls=0;let ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})}, {get(o,k){if(k in o)return o[k];if(String(k).includes('Gradient'))return()=>({addColorStop(){}});return()=>{drawCalls++;};},set(o,k,v){o[k]=v;return true;}});
 class Node {constructor(tag='div'){this.tag=tag;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){}};this.hidden=false;this.textContent='';this.value='';this.width=270;this.height=170;}
  append(...n){this.children.push(...n);}replaceChildren(...n){this.children=n;}setAttribute(k,v){this[k]=v;}addEventListener(){}focus(){}getBoundingClientRect(){return{width:980,height:760,left:0,top:0};}getContext(){return ctx;}
@@ -193,6 +193,15 @@ for(const link of world.links){
  vm.runInContext('handle(__message);draw(performance.now()+100)',c);
  assert.equal(get('objective').textContent,world.objective(patient,demo.stage).title);
 }
+demo.stage=2;
+Object.assign(patient,{x:136.5,y:7.5,interact:0});
+demo.interact(patient);
+for(let i=0;i<36;i++){
+ demo.step(TICK);env.__message=demo.frame(patient);
+ vm.runInContext('handle(__message);draw(performance.now()+10)',c);
+}
+assert.equal(world.level(patient.x),1);
+assert.equal(get('objective').textContent,'Climb to Ground');
 demo.hurt(patient,200);
 for(const role of [0,1,2,3,4]){
  patient.role=role;

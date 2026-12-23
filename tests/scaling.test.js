@@ -27,6 +27,11 @@ for(let size=1;size<=5;size++){
   for(const {p} of players)Object.assign(p,W.goals[g.stage],{interact:0});
   g.interact(players[0].p);counts.push(g.zombies.length);
   for(const z of g.zombies)assert(g.wall(players[0].p,z));
+  if(stage===2)for(const floor of [1,2]){
+   const wave=g.zombies.filter(z=>W.level(z.x)===floor);
+   assert.equal(wave.length,4+size);
+   assert(wave.every(z=>z.alert&&!W.blocked(z.x,z.y,.27,2)));
+  }
  }
  g.zombies=[];g.stage=3;g.hold=22;
  for(const {p} of players)Object.assign(p,W.goals[3]);
@@ -36,7 +41,7 @@ for(let size=1;size<=5;size++){
  }
  counts.push(g.zombies.length);
  if(prev)counts.forEach((count,i)=>assert(count>prev.counts[i],JSON.stringify({size,counts,previous:prev.counts})));
- else assert.deepEqual(counts,[0,0,24,2]);
+ else assert.deepEqual(counts,[0,10,24,2]);
  console.log('Squad',size,'starting population',initial,'card, power, bay, yard',counts);
  prev={initial,stats,counts};
 }
