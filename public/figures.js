@@ -32,12 +32,13 @@ window.Figures=(()=>{
    const a=Math.cos(pitchDown),b=Math.sin(pitchDown);
    return [pelvisX+x*a+(h-35)*b,y,pelvisH+(h-35)*a-x*b];
   }
-  const ready=!down&&!z&&!roll&&(!q||focus)&&act!=='strike';
+  const healing=act==='heal';
+  const ready=!healing&&!down&&!z&&!roll&&(!q||focus)&&act!=='strike';
   const firing=act==='fire',loading=act==='reload';
   const recoilTime=pump?Math.min(1,t*4):t;
   const kick=firing?(1-recoilTime)**2*(pump?1.35:rifle?.68:1):0;
   const slide=pump&&firing?Math.sin(Math.PI*Math.max(0,(t-.27)/.73))*8:0;
-  const strideLift=Math.abs(stride),bob=strideLift*(run?5:2)+(med?4:axe?6:dash?3:focus?7:bomb?4:0)*pulse;
+  const strideLift=Math.abs(stride),bob=strideLift*(run?5:2)+(healing?5:med?4:axe?6:dash?3:focus?7:bomb?4:0)*pulse;
   const yaw=heading*Math.PI/4,dx=Math.cos(yaw),dy=Math.sin(yaw);
   const swingAngle=-1.84+3.68*Math.min(1,Math.max(0,(t-.12)/.5));
   const swingPoint=r=>[6+Math.cos(swingAngle)*r,Math.sin(swingAngle)*r,53-bob+Math.cos(t*Math.PI)*9];
@@ -84,7 +85,7 @@ window.Figures=(()=>{
   }
   const brace=ready&&!run?(pump?5:rifle?3:0):0;
   const h=55-bob-(runner?8:z?4:run?4:brace)-seat*26-plant*5-sag*14;
-  const lean=seat*(-8+5*nod)+plant*11+13*sag+(runner?17:z?10:4)+brace+(act==='hurt'?-6:0)+(run?6*dx:0)+(dash?12:med?9:focus?6:axe?5:0)*pulse-kick*3;
+  const lean=seat*(-8+5*nod)+plant*11+13*sag+(runner?17:z?10:4)+brace+(act==='hurt'?-6:0)+(run?6*dx:0)+(healing?6:dash?12:med?9:focus?6:axe?5:0)*pulse-kick*3;
   const hip=36-bob-brace-seat*28,armPump=dash?16*Math.sin(t*2*Math.PI):stride*14;
   // Stock against the right shoulder, left hand on the pump or handguard.
   // Both hands meet in front of the sternum for a pistol.
@@ -148,6 +149,17 @@ window.Figures=(()=>{
    let hand=z?[lean+reach,side*12,h+swing-6]:[grip,side*2,gun-3];
    if(!z){
     if(axe)hand=swingPoint(side>0?24:12);
+    else if(healing){
+     // Lift a dressing from the hip and press it against the opposite shoulder.
+     const press=smooth(Math.min(t/.4,(1-t)/.3));
+     hand=side>0?[lean+12,12-18*press,h-19+19*press]:[lean+11,-9,h-11+6*press];
+     if(side>0){
+      const [x,y,b]=hand;
+      rod([x+3,y-3,b],[x+3,y+3,b],4,0xf9f5dc);
+      rod([x+7,y-3,b],[x+7,y+3,b],1.2,0xd92c30);
+      rod([x+7,y,b-3],[x+7,y,b+3],1.2,0xd92c30);
+     }
+    }
     else if(med)hand=side>0?[lean+8+22*pulse,19-38*t,h+6]:[lean+8,-16,h-6];
     else if(roll)hand=[lean+9,side*6,h+4];
     else if(bomb)hand=side>0?toss:[lean+16-12*pulse,-14,h-5];
@@ -269,6 +281,8 @@ window.Figures=(()=>{
     const blade=(n,k)=>[tip[0]+u*n,tip[1]+v*n,tip[2]+k];
     rod(blade(-4,0),blade(7,0),4,0xb33318,7);
     rod(blade(11,-6),blade(11,6),2,0xe6e7da);
+   }else if(healing){
+    // The dressing is drawn with the hand instead of a weapon.
    }else if(med){
     if(t<.36)for(let j=-2;j<=2;j++){
      const x=lean+8+22*pulse,y=19-38*t;

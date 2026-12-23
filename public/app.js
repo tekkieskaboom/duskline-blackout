@@ -579,6 +579,22 @@ function flash(c,m,shot,age){
  }
  glow(c,.12,0,.38,'#fffaddff');c.restore();
 }
+const healDuration=950;
+function healingPulse(c,t){
+ c.save();
+ c.globalAlpha=Math.sin(Math.PI*t);
+ glow(c,0,-.12,1.05,'#4affae77');
+ for(let i=0;i<3;i++){
+  const u=(t-i*.13)/.74;
+  if(u<=0||u>=1)continue;
+  const x=[-.53,.51,-.12][i]*(1+.28*u),y=.12-1.25*u;
+  const r=.11*Math.sin(Math.PI*u)**.5;
+  glow(c,x,y,r*2.4,'#19ec9bbe');
+  box(c,x-r,y-r/3,2*r,2*r/3,'#abffda');
+  box(c,x-r/3,y-r,2*r/3,2*r,'#abffda');
+ }
+ c.restore();
+}
 function pose(v,z,now,kind){
  const a=v.data,age=now-v.shot;
  const q=z?Infinity:(now-v.special)/world.cast[kind].motion;
@@ -595,6 +611,7 @@ function pose(v,z,now,kind){
  if(!z&&q>=0&&q<1&&!a[5]&&!(v.shot>=v.special))return ['special',q];
  if(strike>=0&&strike<290)return ['strike',strike/290];
  if(now-(z?v.hit:v.bite)<140)return ['hurt',0];
+ if(!z&&now>=v.heal&&now-v.heal<healDuration)return ['heal',(now-v.heal)/healDuration];
  if(!z&&a[11]>0)return ['reload',Math.max(0,1-a[11]/(v.reloadLength||a[11]))];
  return ['',0];
 }
@@ -632,6 +649,7 @@ function actor(c,v,z,now,me=false){
   flash(c,sprite.muzzle,v.lastShot,now-v.shot);
   if(!v.lastShot.start)v.lastShot.start={x:v.x+sprite.muzzle.x,y:v.y+sprite.muzzle.y/Y};
  }
+ if(!z&&!a[5]&&now>=v.heal&&now-v.heal<healDuration)healingPulse(c,(now-v.heal)/healDuration);
  if(action==='hurt')glow(c,0,0,.84,'#ff362e99');
  c.restore();
  if(!z&&!me&&a[1]){c.save();c.translate(v.x,v.y-1.37);c.scale(.025,.025);label(c,a[1]+(a[5]===1?'  + '+Math.ceil(a[17])+'s':a[5]===2?' KIA':''),0,0,12,a[5]?'#ff6c52':'#b3ffff');c.restore();}
