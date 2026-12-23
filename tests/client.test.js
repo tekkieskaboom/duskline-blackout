@@ -17,7 +17,15 @@ const c=vm.createContext(env);
 const audioSource=fs.readFileSync(path.join(__dirname,'../public/audio.js'),'utf8');
 vm.runInContext(audioSource,c);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/figures.js'),'utf8'),c);
-vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'),c);assert.equal(get('code').value,'ABCDEF0123456789');env.returnLobby(false);assert(!get('intro').hidden);assert(get('profiles').hidden);let g=new Game(),p=g.join('Test','').p;env.__message=g.lobbyView(p);vm.runInContext('handle(__message)',c);assert(get('intro').hidden);assert(!get('profiles').hidden);assert.equal(get('slots').children.length,5);g.start();env.__message=g.frame(p);vm.runInContext('handle(__message); draw(1500);',c);assert.equal(get('objective').textContent,world.goals[0].title);assert.equal(get('hp').textContent,100);assert(drawCalls>2000);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'),c);assert.equal(get('code').value,'ABCDEF0123456789');env.returnLobby(false);assert(!get('intro').hidden);assert(get('profiles').hidden);let g=new Game(),p=g.join('Test','').p;env.__message=g.lobbyView(p);vm.runInContext('handle(__message)',c);assert(get('intro').hidden);assert(!get('profiles').hidden);assert.equal(get('slots').children.length,5);g.start();
+for(const [time,speaker] of [[1,'Mara'],[3,'Cal'],[5,''],[6,'June'],[8,'Theo'],[10,''],[14,'Leon'],[16,'Mara']]){
+ env.handle({type:'cutscene',time,host:1,you:2});
+ assert.equal(get('comic').hidden,false);assert(get('skip-now').hidden);
+ if(speaker)assert.equal(get('comic-speaker').textContent,speaker);
+ else assert(get('comic-dialogue').hidden);
+}
+env.handle({type:'cutscene',time:17,host:2,you:2});assert(!get('skip-now').hidden);
+env.__message=g.frame(p);vm.runInContext('handle(__message); draw(1500);',c);assert(get('comic').hidden);assert.equal(get('objective').textContent,world.goals[0].title);assert.equal(get('hp').textContent,100);assert(drawCalls>2000);
 {
  const before=p.meds;
  assert.throws(()=>g.lobbyAction(p,{type:'heal'}),/No first aid/);

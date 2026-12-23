@@ -268,6 +268,12 @@ window.DuskAudio=(()=>{
   const thud=(f=144,vol=.4,len=.24)=>note(out,t,f,len,vol,'sine',36);
   const click=(delay,f,amp)=>{dust(out,t+delay,.085,amp,3400,900);note(out,t+delay,f,.115,amp*.25,'triangle',f*.89);};
   switch(type){
+   case 'shortCircuit':
+    click(0,1420,.2);dust(out,t,.26,.21,6500,220);click(.18,840,.18);break;
+   case 'breach':
+    thud(105,.48,.45);dust(out,t,.46,.45,2100,95);
+    for(let i=0;i<5;i++)click(.07+i*.055,360+i*129,.15);
+    break;
    case 'shove':dust(out,t,.23,.42,600,120);note(out,t,128,.18,.32,'sine',48);break;
    case 'roll':
     dust(out,t,.35,.35,1900,290,.75,.036,.32);click(.28,290,.19);break;

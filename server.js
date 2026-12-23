@@ -7,6 +7,7 @@ const net=require('net');
 const {Game,TICK}=require('./game');
 const {upgrade}=require('./socket');
 const publicFiles=new Map([
+  ['/ward.jpg',['ward.jpg','image/jpeg']],
   ['/mercy.jpg',['mercy.jpg','image/jpeg']],
   ['/figures.js',['figures.js','text/javascript; charset=utf-8']],
   ['/portraits.png',['portraits.png','image/png']],
@@ -98,7 +99,8 @@ function createRoomServer(options={}){
         server.removeListener('error',reject);const actual=server.address().port;
         interval=setInterval(()=>{
           const previous=game.phase;game.step(TICK);ticks++;
-          if(game.phase==='playing'&&ticks%2===0||previous!==game.phase||game.phase!=='playing'&&ticks%30===0)broadcasts();
+          const cadence=game.phase==='playing'?2:game.phase==='cutscene'?6:30;
+          if(previous!==game.phase||ticks%cadence===0)broadcasts();
           if(ticks%30===0)game.prune();
         },1000/30);
         heartbeat=setInterval(()=>{

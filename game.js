@@ -28,7 +28,7 @@ const packs=[
 
 class Game{
  constructor(){
-  this.players=new Map();this.phase='lobby';this.host=null;this.counter=0;this.tick=0;this.resetWorld();
+  this.skipCutscenes=false;this.players=new Map();this.phase='lobby';this.host=null;this.counter=0;this.tick=0;this.resetWorld();
  }
  resetWorld(){
   this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
@@ -36,7 +36,7 @@ class Game{
   this.zombies=[];this.loot=W.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
  }
  join(name,resume){
-  if(typeof resume==='string'&&this.players.has(resume)){let p=this.players.get(resume);p.connected=true;p.last=Date.now();return{token:resume,p};}
+  if(typeof resume==='string'&&this.players.has(resume)){let p=this.players.get(resume);p.connected=true;p.last=Date.now();this.chooseHost();return{token:resume,p};}
   if(this.players.size>=MAX)throw Error('Safehouse is full (5 survivors).');
   if(this.phase!=='lobby')throw Error('A run is in progress. Rejoin using your previous session.');
   const token=crypto.randomBytes(20).toString('hex');let id=++this.counter;
@@ -56,7 +56,19 @@ class Game{
    p.role=msg.role;p.ready=false;return;
   }
   if(t==='ready'&&this.phase==='lobby'){p.ready=!p.ready;return;}
-  if(t==='start'&&this.phase==='lobby'){if(p.id!==this.host)throw Error('Only the room host can begin.');if(![...this.players.values()].filter(a=>a.connected).every(a=>a.id===this.host||a.ready))throw Error('All connected survivors must ready up.');this.start();return;}
+  if(t==='cutscenes'&&this.phase==='lobby'){
+   if(p.id!==this.host)throw Error('Only the host can change cutscenes.');
+   this.skipCutscenes=msg.skip===true;return;
+  }
+  if(t==='skipScene'&&this.phase==='cutscene'){
+   if(p.id!==this.host)throw Error('Only the host can skip the intro.');
+   this.start();return;
+  }
+  if(t==='start'&&this.phase==='lobby'){if(p.id!==this.host)throw Error('Only the room host can begin.');if(![...this.players.values()].filter(a=>a.connected).every(a=>a.id===this.host||a.ready))throw Error('All connected survivors must ready up.');
+   if(this.skipCutscenes)this.start();
+   else{this.phase='cutscene';this.sceneTime=0;}
+   return;
+  }
   if(t==='lobby'&&this.phase==='ended'){if(p.id!==this.host)throw Error('Only the room host can return to lobby.');this.phase='lobby';this.resetWorld();for(const a of this.players.values()){this.resetPlayer(a);a.ready=false;}return;}
   if(this.phase!=='playing'||p.down||p.dead)return;
   if(p.rolling>0)return;
@@ -319,6 +331,11 @@ class Game{
   }
  }
  step(dt){
+  if(this.phase==='cutscene'){
+   this.sceneTime+=dt;
+   if(this.sceneTime+1e-8>=W.introDuration)this.start();
+   return;
+  }
   if(this.phase!=='playing')return;
   this.tick++;
   const all=[...this.players.values()];
@@ -375,7 +392,9 @@ class Game{
   for(const z of this.zombies)if(z.hp>0)this.zombieStep(z,dt,alive);
   this.zombies=this.zombies.filter(z=>z.hp>0);
  }
- lobbyView(p){return{type:'lobby',phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
- frame(p){return {type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed)]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?W.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?W.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+ lobbyView(p){return{type:'lobby',skipCutscenes:this.skipCutscenes,phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
+ frame(p){
+  if(this.phase==='cutscene')return {type:'cutscene',time:this.sceneTime,host:this.host,you:p.id};
+  return {type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed)]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?W.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?W.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

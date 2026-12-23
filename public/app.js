@@ -8,7 +8,59 @@ function status(t){$('entry-status').textContent=t;$('lobby-status').textContent
 function send(type,extra={}){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type,...extra}));}
 function startConnect(){if(ws&&ws.readyState<2)return;const protocol=location.protocol==='https:'?'wss:':'ws:';ws=new WebSocket(protocol+'//'+location.host+'/socket');status('Connecting to the private room.');$('connection').textContent='CONNECTING';ws.onopen=()=>send('join',{name,code:roomCode,token});ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}handle(m);};ws.onerror=()=>status('Could not connect. Check that the host is still running.');ws.onclose=()=>{audio.setConnected(false);$('connection').textContent='DISCONNECTED';mouse.fire=false;pressed.clear();if(!intentional&&joined){if(active)notify('Connection lost - reconnecting to the same session.');retry=setTimeout(startConnect,2500);}else if(!intentional)status('Disconnected. Enter the room again.');};}
 $('join-form').addEventListener('submit',e=>{e.preventDefault();roomCode=$('code').value.trim().toUpperCase();name=$('name').value.trim();if(!/^[A-F0-9]{16}$/.test(roomCode)){status('Enter the full 16-character room code.');return;}if(!name){status('Enter a player name.');return;}audio.init();try{localStorage.setItem('dusk-name',name);token=sessionStorage.getItem('dusk-token-'+roomCode)||'';}catch{}intentional=false;startConnect();});
+// The server owns the clock. Reconnecting clients jump to the current panel.
+const opening=[
+ {at:0,caption:'Mercy General  /  02:13 AM',lines:[[0.4,'Mara','Hold still. I just stitched that.'],[2.6,'Cal','Good. Now do the door.']]},
+ {at:5,caption:'The last working circuit',sound:'ZZZT!',lines:[[0.3,'June','Theo? Why did the lights go out?'],[2.5,'Theo','The main feed just blew. We need the generator.']]},
+ {at:10,caption:'',sound:'KRAK!',lines:[]},
+ {at:13,caption:'Emergency lighting  /  B2 power offline',lines:[[0.2,'Leon','Move! Take the stairs to the basement!'],[2.6,'Mara','Then out through the ambulance bay. Go!']]}
+];
+let panel=-1,bubble=-1;
+$('skip-all').onchange=()=>send('cutscenes',{skip:$('skip-all').checked});
+$('skip-now').onclick=()=>send('skipScene');
+function showComic(m){
+ lobby.hidden=true;game.hidden=true;$('comic').hidden=false;
+ $('skip-now').hidden=m.host!==m.you;
+ const meter=$('comic-progress');meter.max=world.introDuration;meter.value=m.time;
+ const i=opening.reduce((last,page,k)=>m.time>=page.at?k:last,0);
+ const page=opening[i],age=m.time-page.at;
+ if(i!==panel){
+  panel=i;bubble=-1;
+  const frame=$('comic-frame');
+  frame.dataset.page=String(i);
+  frame.style.animationDelay='-'+age+'s';
+  $('comic-caption').textContent=page.caption;
+  $('comic-sound').textContent=page.sound||'';
+  $('comic-count').textContent='MERCY GENERAL  /  0'+(i+1);
+  $('comic-dialogue').hidden=true;
+  const pieces=$('fragments');pieces.replaceChildren();
+  if(i===1||i===2){
+   for(let n=0;n<22;n++){
+    const shard=document.createElement('i'),theta=n*2.4;
+    shard.style.cssText='--x:'+Math.round(Math.cos(theta)*(18+n))+'cqw;--y:'+Math.round(Math.sin(theta)*24+8)+'cqw;--lag:'+(n%6)*.035+'s';
+    pieces.append(shard);
+   }
+   if(age<.6)audio.effect(i===1?'shortCircuit':'breach',0,0,0);
+  }
+ }
+ const line=page.lines.reduce((last,cue,k)=>age>=cue[0]?k:last,-1);
+ if(line!==bubble){
+  bubble=line;
+  const box=$('comic-dialogue');box.hidden=line<0;
+  if(line>=0){
+   const [,speaker,words]=page.lines[line];
+   box.dataset.side=String(line);
+   $('comic-speaker').textContent=speaker;
+   $('comic-line').textContent=words;
+  }
+ }
+}
 function handle(m){
+ if(m.type==='cutscene'){showComic(m);return;}
+ if(panel>=0&&['state','ended','lobby'].includes(m.type)){
+  $('comic').hidden=true;panel=-1;bubble=-1;
+  if(m.type==='lobby')lobby.hidden=false;
+ }
  if(m.type==='welcome'){audio.setConnected(true);joined=true;token=m.token;myId=m.you;try{sessionStorage.setItem('dusk-token-'+roomCode,token);}catch{}$('connection').textContent='CONNECTED';status('Connected.');return;}
  if(m.type==='error'){if(active)notify(m.message);else status(m.message);if(!joined){intentional=true;ws?.close();}return;}
  if(m.type==='left'){intentional=true;joined=false;ws?.close();returnLobby(false);status('');return;}
@@ -51,7 +103,10 @@ function chooseCast(m){
   b.onclick=()=>{if(i!==role)send('choose',{role:i});};return b;
  }));
 }
-function renderLobby(m){chooseCast(m);let nodes=[];for(let i=0;i<5;i++){let p=m.players[i],el=document.createElement('div');el.className='slot'+(!p?' open':'');const dot=document.createElement('i'),b=document.createElement('b'),s=document.createElement('small');if(p){dot.style.background=p.color;b.textContent=world.cast[p.role].name.split(' ')[0]+' / '+p.name+(p.id===myId?' (you)':'');s.textContent=!p.connected?'OFFLINE':p.id===m.host?'HOST':p.ready?'READY':'NOT READY';}else{b.textContent='OPEN SLOT';s.textContent='WAITING';}el.append(dot,b,s);nodes.push(el);} $('slots').replaceChildren(...nodes);let me=m.players.find(p=>p.id===myId);$('ready').disabled=m.host===myId;$('ready').textContent=me?.ready?'NOT READY':'READY UP';$('start').disabled=m.host!==myId||m.players.some(p=>p.id!==m.host&&p.connected&&!p.ready);status(m.host===myId?'Invite your friends, then start whenever everyone is ready.':'Waiting for the host to begin.');}
+function renderLobby(m){
+ $('skip-all').disabled=m.host!==myId;
+ $('skip-all').checked=m.skipCutscenes;
+ chooseCast(m);let nodes=[];for(let i=0;i<5;i++){let p=m.players[i],el=document.createElement('div');el.className='slot'+(!p?' open':'');const dot=document.createElement('i'),b=document.createElement('b'),s=document.createElement('small');if(p){dot.style.background=p.color;b.textContent=world.cast[p.role].name.split(' ')[0]+' / '+p.name+(p.id===myId?' (you)':'');s.textContent=!p.connected?'OFFLINE':p.id===m.host?'HOST':p.ready?'READY':'NOT READY';}else{b.textContent='OPEN SLOT';s.textContent='WAITING';}el.append(dot,b,s);nodes.push(el);} $('slots').replaceChildren(...nodes);let me=m.players.find(p=>p.id===myId);$('ready').disabled=m.host===myId;$('ready').textContent=me?.ready?'NOT READY':'READY UP';$('start').disabled=m.host!==myId||m.players.some(p=>p.id!==m.host&&p.connected&&!p.ready);status(m.host===myId?'Invite your friends, then start whenever everyone is ready.':'Waiting for the host to begin.');}
 $('ready').onclick=()=>send('ready');$('start').onclick=()=>send('start');$('back').onclick=()=>send('lobby');$('leave').onclick=()=>{intentional=true;clearTimeout(retry);send('leave');try{sessionStorage.removeItem('dusk-token-'+roomCode);}catch{}token='';joined=false;returnLobby(false);ws?.close();};
 $('copy').onclick=async()=>{let invite=location.origin+'/#code='+roomCode;try{await navigator.clipboard.writeText(invite);status('Private invite copied.');}catch{status('Copy this invite: '+invite);}};
 function notify(s){$('notice').textContent=s;$('notice').classList.add('visible');noticeUntil=performance.now()+3500;}
