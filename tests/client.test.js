@@ -18,6 +18,25 @@ const audioSource=fs.readFileSync(path.join(__dirname,'../public/audio.js'),'utf
 vm.runInContext(audioSource,c);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/figures.js'),'utf8'),c);
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8'),c);vm.runInContext('drawHero()',c);assert(drawCalls>100);let g=new Game(),p=g.join('Test','').p;env.__message=g.lobbyView(p);vm.runInContext('handle(__message)',c);assert.equal(get('slots').children.length,5);g.start();env.__message=g.frame(p);vm.runInContext('handle(__message); draw(1500);',c);assert.equal(get('objective').textContent,world.goals[0].title);assert.equal(get('hp').textContent,100);assert(drawCalls>2000);
+{
+ const before=p.meds;
+ assert.throws(()=>g.lobbyAction(p,{type:'heal'}),/No first aid/);
+ assert.equal(p.meds,before);
+ p.hp=70;p.meds=1;
+ g.lobbyAction(p,{type:'heal'});
+ assert.equal(p.meds,0);
+ assert.equal(p.hp,100);
+ env.__message=g.frame(p);
+ vm.runInContext('handle(__message)',c);
+ const healed=vm.runInContext('playerVisual.get(__message.players[0][0])',c);
+ assert.ok(Number.isFinite(healed.heal));
+ for(const ms of [0,475,900]){
+  assert.equal(env.pose(healed,false,healed.heal+ms,p.role)[0],'heal');
+  env.actor(ctx,healed,false,healed.heal+ms,true);
+ }
+ assert.equal(env.pose(healed,false,healed.heal+950,p.role)[0],'');
+ p.meds=before;
+}
 g.stage=3;g.hold=22;env.__message=g.frame(p);vm.runInContext('handle(__message);draw(1600)',c);
 assert.equal(get('objective').textContent,world.goals[3].title);
 console.log('PASS: hospital, objective, rendering and HUD.');

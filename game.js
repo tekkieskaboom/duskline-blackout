@@ -72,7 +72,7 @@ class Game{
   if(t==='interact')return this.interact(p);
   if(t==='reload')return this.reload(p);
   if(t==='melee')return this.melee(p);
-  if(t==='heal'){if(p.meds<=0||p.hp>=100)throw Error('No first aid needed or available.');p.meds--;p.hp=Math.min(100,p.hp+(p.role===0?55:38));this.event('heal',p.x,p.y);return;}
+  if(t==='heal'){if(p.meds<=0||p.hp>=100)throw Error('No first aid needed or available.');p.meds--;p.hp=Math.min(100,p.hp+(p.role===0?55:38));this.event('heal',p.x,p.y,'',{actor:p.id});return;}
   if(t==='weapon'){if(!GUNS[msg.weapon]||!Object.hasOwn(p.guns,msg.weapon))return;p.weapon=msg.weapon;p.rl=0;return;}
 
   if(t==='shove'&&!(p.shove>0)){
