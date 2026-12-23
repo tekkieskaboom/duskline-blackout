@@ -126,14 +126,15 @@
   ['Mara Vega','Paramedic','Scalpel fan','Hurl five blades in a 7 m cone','First aid restores 55 HP',14],
   ['Cal Bell','Firefighter','Axe sweep','Cleave a 2.6 m arc for 150 damage','25% bite resistance',16],
   ['June Park','Bike courier','Spin kick','Strike every zombie within 2 m','Sprint drains 33% less',11],
-  ['Leon Brooks','Deputy','Piercing shot','Fire through a line of zombies for 160 damage','35% faster reloads',15],
+  ['Leon Brooks','Deputy','Riot shotgun','Blast every zombie in a 70-degree cone within 4 tiles for 160 damage.','35% faster reloads',15],
   ['Theo Reed','Mechanic','Pipe bomb','Blast a 3.2 m radius up to 6 m ahead','Extra 24 rounds per ammo box',23]
  ].map(([name,job,skill,desc,passive,cool])=>({name,job,skill,desc,passive,cool}));
  // Milliseconds from activation. Impact cues are shared with the server.
  cast.forEach((role,i)=>{
-  role.motion=[580,540,640,520,720][i];
+  role.motion=[580,540,640,600,720][i];
   role.impact=[200,200,300,200,600][i];
  });
+ cast[3].blast={range:4,halfAngle:35*Math.PI/180,damage:160};
  const roll={time:.4,speed:7,cost:24,cool:1.5};
  const bios=[
   "Mara spent eleven years on the night shift bringing patients to Mercy General. She still counts heads after every doorway. When her voice gets very quiet, listen.",

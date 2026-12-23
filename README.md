@@ -68,7 +68,7 @@ To rebuild the Windows launcher, close it first and run this in Windows PowerShe
 | Mara Vega | Paramedic | Scalpel fan |
 | Cal Bell | Firefighter | Axe sweep |
 | June Park | Bike courier | Spin kick |
-| Leon Brooks | Deputy | Piercing shot |
+| Leon Brooks | Deputy | Riot shotgun blast |
 | Theo Reed | Mechanic | Pipe bomb |
 
 ## Controls

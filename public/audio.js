@@ -275,7 +275,7 @@ window.DuskAudio=(()=>{
     if(gun===4||gun===1){click(0,880,.23);dust(out,t+.05,.22,.25,490,1700);break;}
     click(0,750,.4);click(.09,1260,.25);break;
    case 'impact':
-    if(gun===3){sample(bank.rifle[0],out,t,1.12,.79);thud(127,.45,.39);}
+    if(gun===3){sample(bank.shotgun[2],out,t,.93,.88);thud(107,.38,.23);click(.17,850,.24);click(.31,1350,.22);}
     else if(gun===2){thud(140,.62,.24);dust(out,t,.23,.43,850,120);}
     else if(gun===0){for(let i=0;i<3;i++)dust(out,t+i*.035,.18,.24,7000,950);}
     else if(gun===4){sample(bank.boom,out,t,1.2,.69);thud(95,.7,.7);}

@@ -96,3 +96,30 @@ Object.assign(a,{x:28,y:17});room.noise(a);wait(1);assert.equal(room.zombies[0].
 room.stage=1;room.noise(a);wait(1);assert(room.zombies[0].rise>0);
 room.zombies=[];room.spawn(28,19,0,false,0);wait(1);assert(room.zombies[0].rise>0);
 console.log('PASS: seated ambushes, walking, sprint, noise, locked doors, co-op rise timing and attack delay.');
+
+{
+ const test=new Game(),deputy=test.join('Leon').p;
+ deputy.role=3;test.start();
+ function blast(y,targets){
+  test.zombies=[];
+  Object.assign(deputy,{x:7,y,aim:0,special:0});
+  for(const [x,dy] of targets)test.spawn(x,y+dy,2);
+  assert.equal(test.zombies.length,targets.length);
+  const health=test.zombies.map(z=>z.hp);
+  const ammo={...deputy.guns};
+  test.special(deputy);
+  test.resolveSpecial(test.pending.pop());
+  assert.deepEqual(deputy.guns,ammo);
+  assert.equal(deputy.special,15);
+  const impact=test.events.at(-1);
+  assert.equal(impact.type,'impact');
+  assert.equal(impact.rays.length,13);
+  assert(impact.rays.every(r=>r.reach<=4));
+  return test.zombies.map((z,i)=>health[i]-z.hp);
+ }
+ // Center, both flanks, beyond range, outside the cone and behind Leon.
+ assert.deepEqual(blast(8,[[11,0],[10,1.8],[10,-1.8],[11.1,0],[8,1.2],[6,0]]),[160,160,160,0,0,0]);
+ assert.deepEqual(blast(5.5,[[9.5,0]]),[0]);
+ assert.equal(test.events.at(-1).rays[6].reach,1);
+ console.log('PASS: riot shotgun spread, range, cover, cooldown and ammunition.');
+}
