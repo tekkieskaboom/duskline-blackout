@@ -4,21 +4,21 @@ const lobby=$('lobby'),game=$('game'),view=$('view'),ctx=view.getContext('2d'),m
 let ws=null,roomCode='',name='',token='',myId=0,state=null,latestLobby=null,lastEvent=0,active=false,noticeUntil=0,pressed=new Set(),mouse={x:0,y:0,fire:false},aim=0,playerVisual=new Map(),zVisual=new Map(),fx=[],camera={x:24,y:19},scale=1,cw=1000,ch=650,frameAt=performance.now(),joined=false,retry=null,intentional=false;
 const match=location.hash.match(/(?:^#|&)code=([a-f0-9]{16})/i);if(match)$('code').value=match[1].toUpperCase();
 try{$('name').value=localStorage.getItem('dusk-name')||'';}catch{}
-function status(t){$('lobby-status').textContent=t;}
+function status(t){$('entry-status').textContent=t;$('lobby-status').textContent=t;}
 function send(type,extra={}){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type,...extra}));}
-function startConnect(){if(ws&&ws.readyState<2)return;const protocol=location.protocol==='https:'?'wss:':'ws:';ws=new WebSocket(protocol+'//'+location.host+'/socket');status('Connecting to the private room.');$('connection').textContent='CONNECTING';ws.onopen=()=>send('join',{name,code:roomCode,token});ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}handle(m);};ws.onerror=()=>status('Could not connect. Check that the host is still running.');ws.onclose=()=>{audio.setConnected(false);$('connection').textContent='DISCONNECTED';mouse.fire=false;pressed.clear();if(!intentional&&joined){if(active)notify('Connection lost - reconnecting to the same session.');retry=setTimeout(startConnect,2500);}else status('Disconnected. Enter the room again.');};}
-$('join-form').addEventListener('submit',e=>{e.preventDefault();roomCode=$('code').value.trim().toUpperCase();name=$('name').value.trim();if(!/^[A-F0-9]{16}$/.test(roomCode)){status('Enter the full 16-character room code.');return;}if(!name)return;audio.init();try{localStorage.setItem('dusk-name',name);token=sessionStorage.getItem('dusk-token-'+roomCode)||'';}catch{}intentional=false;startConnect();});
+function startConnect(){if(ws&&ws.readyState<2)return;const protocol=location.protocol==='https:'?'wss:':'ws:';ws=new WebSocket(protocol+'//'+location.host+'/socket');status('Connecting to the private room.');$('connection').textContent='CONNECTING';ws.onopen=()=>send('join',{name,code:roomCode,token});ws.onmessage=e=>{let m;try{m=JSON.parse(e.data);}catch{return;}handle(m);};ws.onerror=()=>status('Could not connect. Check that the host is still running.');ws.onclose=()=>{audio.setConnected(false);$('connection').textContent='DISCONNECTED';mouse.fire=false;pressed.clear();if(!intentional&&joined){if(active)notify('Connection lost - reconnecting to the same session.');retry=setTimeout(startConnect,2500);}else if(!intentional)status('Disconnected. Enter the room again.');};}
+$('join-form').addEventListener('submit',e=>{e.preventDefault();roomCode=$('code').value.trim().toUpperCase();name=$('name').value.trim();if(!/^[A-F0-9]{16}$/.test(roomCode)){status('Enter the full 16-character room code.');return;}if(!name){status('Enter a player name.');return;}audio.init();try{localStorage.setItem('dusk-name',name);token=sessionStorage.getItem('dusk-token-'+roomCode)||'';}catch{}intentional=false;startConnect();});
 function handle(m){
  if(m.type==='welcome'){audio.setConnected(true);joined=true;token=m.token;myId=m.you;try{sessionStorage.setItem('dusk-token-'+roomCode,token);}catch{}$('connection').textContent='CONNECTED';status('Connected.');return;}
  if(m.type==='error'){if(active)notify(m.message);else status(m.message);if(!joined){intentional=true;ws?.close();}return;}
- if(m.type==='left'){intentional=true;joined=false;ws?.close();returnLobby(false);return;}
+ if(m.type==='left'){intentional=true;joined=false;ws?.close();returnLobby(false);status('');return;}
  if(m.type==='lobby'){latestLobby=m;myId=m.you;returnLobby(true);renderLobby(m);return;}
  if(m.type==='state'||m.type==='ended'){if(!active){active=true;lobby.hidden=true;game.hidden=false;audio.init();resize();let me=m.players.find(p=>p[0]===myId);if(me){camera.x=me[2];camera.y=me[3];}playerVisual.clear();zVisual.clear();lastEvent=0;fx=[];requestAnimationFrame(()=>view.focus());}state=m;myId=m.you;updateVisual(m);updateHud(m);processEvents(m);if(m.type==='ended'){$('end-screen').hidden=false;$('end-title').textContent=m.result.startsWith('Evacuation')?'You survived.':'Squad lost.';$('end-text').textContent=m.result+' / '+m.kills+' zombies eliminated.';$('back').disabled=m.host!==myId;mouse.fire=false;}return;}
 }
 function returnLobby(inRoom){
  $('intro').hidden=inRoom;$('profiles').hidden=!inRoom;
- if(!inRoom)requestAnimationFrame(drawHero);
- if(active){active=false;game.hidden=true;lobby.hidden=false;state=null;pressed.clear();mouse.fire=false;$('end-screen').hidden=true;audio.setPeriod('day');}if(!inRoom){$('join-form').hidden=false;$('room').hidden=true;$('room-title').textContent='Join the squad';$('room-help').textContent='Enter your name and room code.';}else{$('join-form').hidden=true;$('room').hidden=false;$('room-title').textContent='Mission lobby';$('room-help').textContent='Choose your survivor.';}}
+ $('room').hidden=!inRoom;
+ if(active){active=false;game.hidden=true;lobby.hidden=false;state=null;pressed.clear();mouse.fire=false;$('end-screen').hidden=true;audio.setPeriod('day');}}
 let castKey='';
 function showProfile(i){
  const k=world.cast[i];
@@ -976,15 +976,5 @@ function draw(now){requestAnimationFrame(draw);if(!active||!state)return;
  if(now>noticeUntil)$('notice').classList.remove('visible');
  if(now-lastMini>120){drawMini();lastMini=now;}
 }
-function drawHero(){
- const h=$('hero'),r=h.getBoundingClientRect();if(!r.width)return;
- h.width=r.width*1.5;h.height=r.height*1.5;
- const c=h.getContext('2d');c.setTransform(1.5,0,0,1.5,0,0);
- const party=new Map(),horde=new Map();
- for(let i=0;i<3;i++)party.set(i+1,{x:15.9+i*.92,y:20+i*.9,data:[i+1,'',0,0,100,0,-1.4,'',1,0,'rifle']});
- for(let i=0;i<9;i++)horde.set(i,{x:15.6+(i%3)*1.36,y:13+(i%4)*1.38,data:[i,0,0,i%3,1.45,50]});
- const old=aim;aim=-1.35;
- arena(c,r.width,r.height,{x:14.4,y:18},Math.max(36,r.width/14),{stage:0,loot:[]},party,horde,420,true);aim=old;
-}
-window.addEventListener('resize',()=>active?resize():drawHero());
-requestAnimationFrame(drawHero);requestAnimationFrame(draw);
+window.addEventListener('resize',()=>{if(active)resize();});
+requestAnimationFrame(draw);
