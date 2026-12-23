@@ -189,8 +189,8 @@ class Game{
   if(this.stage===2){
    // The engine draws a single wave into each return leg, even for a solo run.
    const packs=[
-    [[158,18],[165,26],[154,35],[141,24],[135,16],[160,24],[145,29],[168,36],[142,17],[151,31],[134,26],[159,11],[139,38]],
-    [[118,21],[114,35],[103,34],[96,24],[91,13],[124,28],[110,32],[102,30],[96,17],[114,19],[120,37],[91,35],[105,33]]
+    [[182,15],[176,25],[188,30],[195,35],[204,32],[185,22],[177,38],[199,26],[204,38],[181,12],[175,13]],
+    [[224,32],[233,30],[239,20],[239,13],[225,8],[220,27],[236,35],[244,22],[231,6],[216,27]]
    ];
    for(const pack of packs){
     let left=4+squad.length;
@@ -227,7 +227,7 @@ class Game{
   if(this.pending.some(e=>e.p===p))return;
   p.x=link.tx;p.y=link.ty;p.interact=.6;
   const n=W.level(p.x);
-  if(!n||this.visitedFloors.has(n))return;
+  if(!n||n===3||this.visitedFloors.has(n))return;
   this.visitedFloors.add(n);
   const ambush=n===1?
    [[95,16],[91,25],[96,32],[103,33],[110,37],[120,35],[119,22],[114,13],[121,10],[102,25],[90,38],[109,28],[123,38],[113,18],[122,16],[97,23],[116,34]]:
@@ -261,7 +261,7 @@ class Game{
    this.stage++;
    if(this.stage<=2)this.reinforce();
    if(this.stage===3){this.hold=22;this.wave=0;this.waveIndex=0;}
-   this.event('notice',p.x,p.y,['','Card acquired. Take the service stairs down to B1.','Power online! Fight back up through B1 to the ambulance bay.','Alarm triggered! Hold for 22 seconds.'][this.stage]);
+   this.event('notice',p.x,p.y,['','Card acquired. Take the service stairs down to B1.','Power online! East fire door open. Push through the cooling plant.','Alarm triggered! Hold for 22 seconds.'][this.stage]);
    this.event('repair',p.x,p.y);return;
   }
   const item=W.nearestPickup(p,this.loot,this.stage);
@@ -430,6 +430,6 @@ class Game{
  lobbyView(p){return{type:'lobby',skipCutscenes:this.skipCutscenes,phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
  frame(p){
   if(this.phase==='cutscene')return {type:'cutscene',time:this.sceneTime,host:this.host,you:p.id};
-  return {type:this.phase==='ended'?'ended':'state',phase:this.phase,stairs:p.stairs?{to:p.stairs.link.location,up:p.stairs.link.tx<p.stairs.link.x,progress:round(p.stairs.time/W.stairSeconds)}:null,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed)]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?W.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?W.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  return {type:this.phase==='ended'?'ended':'state',phase:this.phase,stairs:p.stairs?{to:p.stairs.link.location,up:p.stairs.link.up,progress:round(p.stairs.time/W.stairSeconds)}:null,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed)]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?W.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?W.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

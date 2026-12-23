@@ -11,7 +11,6 @@ for(let i=0;i<30*230&&game.phase==='playing';i++){
  }
  let goal=W.objective(p,stage);
  if(stage===1&&!W.level(p.x)&&game.loot.some(o=>o.type==='shotgun'))goal=W.pickups[2];
- if(stage===2&&!W.level(p.x)&&game.loot.some(o=>o.type==='ammo'&&o.id===6))goal=W.pickups[6];
  const supply=game.loot.find(o=>o.type==='ammo'&&W.level(o.x)===W.level(p.x)&&range(o)<5&&!game.wall(p,o));
  if(supply&&p.reserve<75&&stage!==3)goal=supply;
  const next=W.route(p,goal,stage,1)[0]||goal;

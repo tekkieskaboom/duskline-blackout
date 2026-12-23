@@ -6,9 +6,21 @@ assert.equal(W.field(80,10,0)[W.cell(p.x,p.y)],-1);
 assert.equal(W.field(35,5,0)[W.cell(p.x,p.y)],-1);
 for(const item of W.pickups){
  assert(!W.blocked(item.x,item.y,.27,4),item.type+' intersects scenery');
- assert(W.field([7,92,136][W.level(item.x)],8,4)[W.cell(item.x,item.y)]>=0);
+ assert(W.field([7,92,136,214][W.level(item.x)],8,4)[W.cell(item.x,item.y)]>=0);
 }
 g.zombies=[];
+for(const stair of W.links){
+ assert(!W.blocked(stair.x,stair.y,.27,stair.min),'stair landing blocked: '+stair.title);
+ assert(!W.passage(stair,stair.min-1));assert.equal(W.passage(stair,stair.min),stair);
+}
+const engine=W.goals[1],east=W.objective(engine,2);
+assert.equal(W.route(engine,east,1).length,0);
+const outward=W.route(engine,east,2);
+assert(outward.length>40&&outward.every(point=>point.x>=engine.x));
+const morgue={x:east.tx,y:east.ty},bay=W.objective(morgue,2);
+assert(W.route(morgue,bay,2).length>40);
+assert.equal(W.route(morgue,W.links[1],2).length,0);
+assert.equal(W.level(bay.tx),0);
 function travel(goal){
  const path=W.route(p,goal,g.stage);assert(path.length);
  for(const node of path){
@@ -23,11 +35,11 @@ function travel(goal){
  if(p.stairs){
   const floor=W.level(p.x);
   for(let i=0;i<36;i++)g.step(TICK);
-  assert(!p.stairs);assert.equal(Math.abs(W.level(p.x)-floor),1);
+  assert(!p.stairs);assert.equal(Math.abs([0,1,2,1][W.level(p.x)]-[0,1,2,1][floor]),1);
  }
 }
 assert(!W.passage(W.links[0],0));assert(!W.passage({x:157.5,y:6.5},2));
-for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,1],[2,0],[3,0]]){
+for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,3],[2,0],[3,0]]){
  travel(W.objective(p,g.stage));assert.equal(g.stage,stage);assert.equal(W.level(p.x),floor);
  if(floor&&g.visitedFloors.size===floor&&stage===1)assert(g.zombies.length>0);
  g.zombies=[];
@@ -60,7 +72,7 @@ use(first,0);assert.equal(W.level(first.x),1);assert.equal(W.level(second.x),0);
 const population=rescue.zombies.length;
 use(second,0);assert.equal(rescue.zombies.length,population);
 use(first,2);assert.equal(W.level(first.x),2);assert(rescue.wall(first,second));
-assert.equal(W.objective(first,2),W.links[3]);
+assert.equal(W.objective(first,2),W.links[5]);
 use(first,3);use(first,1);assert.equal(W.level(first.x),0);
 rescue.zombies=[];rescue.hurt(second,200);rescue.step(TICK);
 assert.equal(rescue.frame(first).players[1][17],rescue.frame(second).players[1][17]);

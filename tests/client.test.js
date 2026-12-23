@@ -194,14 +194,14 @@ for(const link of world.links){
  assert.equal(get('objective').textContent,world.objective(patient,demo.stage).title);
 }
 demo.stage=2;
-Object.assign(patient,{x:136.5,y:7.5,interact:0});
+Object.assign(patient,{x:204.5,y:25.5,interact:0});
 demo.interact(patient);
 for(let i=0;i<36;i++){
  demo.step(TICK);env.__message=demo.frame(patient);
  vm.runInContext('handle(__message);draw(performance.now()+10)',c);
 }
-assert.equal(world.level(patient.x),1);
-assert.equal(get('objective').textContent,'Climb to Ground');
+assert.equal(world.level(patient.x),3);
+assert.equal(get('objective').textContent,'Climb to Ambulance bay');
 demo.hurt(patient,200);
 for(const role of [0,1,2,3,4]){
  patient.role=role;

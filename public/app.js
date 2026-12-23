@@ -449,12 +449,27 @@ function buildFloor(n){
   if(x%4===0){box(c,x+.1,y-.95,.8,.11,'#dffff4');glow(c,x+.5,y-.85,1.6,'#c2fff782');}
   if(x%5===1){box(c,x+.1,y-.79,.28,.56,'#551e16');box(c,x+.14,y-.68,.19,.18,'#f5cb99');}
  }
+ if(n===3){
+  // Steel cold-storage drawers with tags and recessed handles.
+  for(let col=0;col<8;col++)for(let row=0;row<2;row++){
+   const x=213.3+col*1.8,y=24.3+row*.83;
+   box(c,x,y,1.8,.84,'#0c1c25');box(c,x+.05,y+.05,1.69,.72,'#69828d');
+   box(c,x+.08,y+.08,1.62,.09,'#afc5c8');box(c,x+.59,y+.38,.66,.23,'#182933');
+   box(c,x+.62,y+.38,.6,.09,'#d3ded8');box(c,x+.15,y+.25,.31,.22,'#e8dabc');
+   if(col===5&&!row)box(c,x+.15,y+.25,.12,.22,'#9f291f');
+  }
+  for(const x of [222,225,228,231]){
+   box(c,x,4,.13,10,'#9ed2d630');box(c,x-.38,4,.88,.2,'#79f4ee');
+   glow(c,x,4,2.1,'#39faff70');
+   for(let i=0;i<12;i++)box(c,x-.35,8+i*.09,.8,.05,'#152a33');
+  }
+ }
  for(const l of world.lights)glow(c,l.x,l.y,5,'#eee4af34');
  for(const [x,y] of [[12.8,8],[16,15],[21,20],[29,14],[36,28],[46,29],[61,21]]){
   glow(c,x,y,3.6,'#ff402985');box(c,x-.23,y-.06,.46,.12,'#ff8978');
  }
  // Torn notices and bloody drag marks lead away from the ward.
- for(const [x,y,t] of [[8,2.43,'ICU   +   VISITORS CHECK IN'],[16.95,12,'EXIT  >>'],[8,26.43,'SECURITY'],[40,15.43,'AMBULANCES'],[80,3.43,'FIRE RESCUE  9']]){
+ for(const [x,y,t] of [[8,2.43,'ICU   +   VISITORS CHECK IN'],[16.95,12,'EXIT  >>'],[8,26.43,'SECURITY'],[40,15.43,'AMBULANCES'],[80,3.43,'FIRE RESCUE  9'],[181,2.43,'HIGH VOLTAGE'],[200,22.43,'EAST STAIRS'],[240,7.43,'DECON   <<'],[221,3.43,'AMBULANCES']]){
   c.save();c.translate(x,y);c.scale(.025,.025);const w=t.length*8+16;
   box(c,-w/2,-12,w,24,'#ece0bb');box(c,-w/2+2,-10,w-4,20,'#892b20');label(c,t,0,5,13,'#fff1ce');c.restore();
  }
@@ -480,7 +495,7 @@ function buildFloor(n){
    }
   }
   c.scale(.025,.025);box(c,-58,-77,116,23,'#122025');
-  label(c,(o.tx>o.x?'DOWN':'UP')+' / '+world.levels[world.level(o.tx)].name,0,-60,15,'#ffda92');c.restore();
+  label(c,(o.up?'UP':'DOWN')+' / '+world.levels[world.level(o.tx)].name,0,-60,15,'#ffda92');c.restore();
  }
  if(n===2)for(const [x,y,w,h] of world.machinery.filter(a=>a[0]>130)){
   for(let j=0;j<3;j++){
@@ -855,11 +870,26 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
  c.beginPath();c.rect(bounds.x,0,bounds.w,world.H);c.clip();
  c.drawImage(floors[n],bounds.x,0,bounds.w,world.H);
  box(c,0,0,world.W,world.H,stage<2?'#07101a44':'#020a131d');
- for(const [x,y,w,h,limit] of [[27,14,3,1,1],[45,27,1,4,4]]){
+ for(const [x,y,w,h,limit] of [[27,14,3,1,1],[45,27,1,4,4],[171,6,1,3,2]]){
   if(stage>=limit)continue;
   box(c,x,y,w,h,'#121d26');
   for(let i=0;i<12;i++)box(c,x+(w>1?i*w/12:0),y+(h>1?i*h/12:0),w>1?.14:1,h>1?.18:1,i%2?'#ae7336':'#54585a');
   glow(c,x+w/2,y+h/2,3,'#ff342b85');
+ }
+ if(n===2){
+  const live=stage>=2,led=live?'#84ffbc':'#ff714d';
+  for(const y of [5.9,9.1]){
+   box(c,170,y-.14,3,.28,'#252730');
+   line(c,170.1,y,172.9,y,led,.08);
+   glow(c,171.5,y,.92,led+'70');
+  }
+  c.save();c.translate(171.5,5.4);c.scale(.025,.025);
+  label(c,live?'EAST  >>':'NO POWER',0,0,16,led);c.restore();
+ }
+ for(const stair of world.links)if(world.level(stair.x)===n&&stage<stair.min){
+  box(c,stair.x-1.45,stair.y-1.45,2.9,2.9,'#080808ba');
+  c.save();c.translate(stair.x,stair.y);c.scale(.025,.025);
+  label(c,'LOCKED',0,5,17,'#ff9168');c.restore();
  }
  const nearby=v=>world.level(v.x)===n&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
  for(const v of people.values())if(nearby(v)&&!v.data[5]){

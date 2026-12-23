@@ -2,7 +2,7 @@
  const w=factory();if(typeof module==='object')module.exports=w;else root.WORLD=w;
 })(globalThis,function(){
  'use strict';
- const W=174,H=46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
+ const W=250,H=46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
  function rect(x,y,w,h,t){for(let j=y;j<y+h;j++)tiles.fill(t,j*W+x,j*W+x+w);}
  function room(x,y,w,h,name,t=1){rect(x,y,w,h,t);rooms.push({x,y,w,h,name});}
  room(2,3,11,11,'ICU  /  04');room(15,4,5,34,'NORTH SPINE');
@@ -15,8 +15,8 @@
  // Two lanes around a wrecked transport, a barricade and a motor pool.
  for(const a of [[52,9,4,13],[58,26,5,12],[48,35,6,4],[62,5,3,9],[67,18,2,10],[24,6,6,2],[29,32,2,5],[39,20,2,5]])rect(...a,0);
  // Disconnected tile ranges keep collision, pathfinding and sight on one floor.
- const levels=[{x:0,w:86,name:'G'},{x:86,w:44,name:'B1'},{x:130,w:44,name:'B2'}];
- const level=x=>x<86?0:x<130?1:2;
+ const levels=[{x:0,w:86,name:'G'},{x:86,w:44,name:'B1'},{x:130,w:80,name:'B2'},{x:210,w:40,name:'B1 EAST'}];
+ const level=x=>x<86?0:x<130?1:x<210?2:3;
  room(89,4,12,11,'B1 / LANDING',2);
  room(89,18,15,23,'LAUNDRY');
  room(107,24,19,17,'LINEN DEPOT');
@@ -26,7 +26,15 @@
  room(152,25,18,16,'STEAM TUNNEL',2);
  room(155,3,15,19,'GENERATOR HALL',2);
  for(const a of [[94,15,4,3],[104,32,3,4],[117,21,4,3],[139,20,4,3],[149,29,3,4],[159,22,4,3]])rect(...a,2);
- const machinery=[[92,22,3,9],[98,28,3,9],[112,29,10,3],[115,11,3,6],[137,11,6,3],[137,26,3,10],[143,31,3,7],[156,30,9,4],[161,10,3,9]];
+ // Power opens the east fire door beside the starter. The two B1 wings are isolated.
+ room(173,3,14,15,'SWITCHGEAR',2);
+ room(175,21,15,21,'COOLING PLANT',2);
+ room(193,23,14,17,'EAST RISER',2);
+ room(213,26,15,15,'B1 / MORGUE');
+ room(231,16,16,23,'PATHOLOGY');
+ room(215,4,19,10,'DECONTAMINATION',2);
+ for(const a of [[170,6,3,3],[180,18,4,3],[190,34,3,3],[228,30,3,3],[237,8,5,8],[234,8,3,4]])rect(...a,2);
+ const machinery=[[92,22,3,9],[98,28,3,9],[112,29,10,3],[115,11,3,6],[137,11,6,3],[137,26,3,10],[143,31,3,7],[156,30,9,4],[161,10,3,9],[177,8,6,3],[178,25,3,11],[184,27,3,9],[196,28,7,3]];
  for(const a of machinery)rect(...a,0);
  const obstacles=new Uint8Array(W*H);
  function prop(kind,x,y){
@@ -39,7 +47,7 @@
  }
  for(const [x,y] of [[4,9],[9,18],[11,28],[31,31],[23,18],[37,26],[43,37],[81,8]])prop('cart',x,y);
  for(const [x,y] of [[4,5],[8,5],[4,12],[8,12],[5,19],[9,22],[24,18],[31,18],[24,24],[31,24],[25,32],[25,37]])prop('bed',x,y);
- for(const [x,y] of [[4,30],[5,30],[6,30],[11,36],[18,5],[16,27],[23,5],[34,11],[37,37],[42,18],[79,6],[82,14]])prop('rack',x,y);
+ for(const [x,y] of [[4,30],[5,30],[6,30],[11,36],[18,5],[16,27],[23,5],[34,11],[37,37],[37,17],[79,6],[82,14]])prop('rack',x,y);
  for(const [x,y] of [[49,16],[50,24],[60,20],[64,32],[56,39],[60,7]])prop('truck',x,y);
  for(const [x,y] of [[9,10],[16,13],[18,23],[10,30],[26,21],[28,15],[37,30],[41,26],[42,35],[50,30],[59,23],[68,13]])prop('blood',x,y);
  for(const [x,y] of [[6,7],[11,11],[17,9],[17,20],[17,32],[7,34],[6,21],[25,20],[30,23],[26,33],[33,8],[25,10],[40,18],[40,36],[42,30],[50,28],[59,15],[65,23],[71,10],[80,10]])lights.push({x,y});
@@ -47,6 +55,11 @@
  for(const [x,y] of [[90,20],[91,20],[100,22],[101,22],[110,39],[111,39],[123,35],[112,9],[138,5],[144,26],[167,35],[168,35],[156,16]])prop('rack',x,y);
  for(const [x,y] of [[94,15],[96,27],[107,34],[119,18],[143,15],[142,31],[157,27],[166,10]])prop('blood',x,y);
  for(const [x,y] of [[92,7],[96,18],[91,34],[103,35],[117,34],[119,22],[122,7],[136,7],[141,21],[147,29],[154,32],[161,24],[166,14],[167,5]])lights.push({x,y});
+ for(const [x,y] of [[174,15],[188,24],[201,37],[224,29],[224,36],[235,23],[240,23],[235,31],[240,31],[229,10]])prop('cart',x,y);
+ for(const x of [216,219,222])for(const y of [29,36])prop('bed',x,y);
+ for(const y of [18,27,35])for(const x of [233,234,243,244])prop('rack',x,y);
+ for(const [x,y] of [[174,7],[182,20],[182,32],[200,35],[204,25],[218,32],[238,26],[239,10],[220,8]])lights.push({x,y});
+ for(const [x,y] of [[203,27],[217,34],[228,31],[239,20]])prop('blood',x,y);
  // The generator occupies the back wall. Its starter faces the open aisle.
  for(let y=3;y<5;y++)for(let x=165;x<168;x++)obstacles[y*W+x]=1;
  const goals=[
@@ -57,28 +70,33 @@
   {x:80.5,y:10.5,title:'Reach Firehouse 9',location:'Across the yard',action:'Seal safehouse'}
  ];
  const links=[];
- function connect(x,y,u,v,from,to){
+ function connect(x,y,u,v,from,to,min=1){
   for(const [a,b,tx,ty,dest] of [[x,y,u,v,to],[u,v,x,y,from]]){
-   const action=(tx>a?'Descend to ':'Climb to ')+dest;
-   links.push({x:a+.5,y:b+.5,tx:tx+.5,ty:ty+.5,title:action,action,location:dest});
+   const up=a!==x,action=(up?'Climb to ':'Descend to ')+dest;
+   links.push({x:a+.5,y:b+.5,tx:tx+.5,ty:ty+.5,min,up,title:action,action,location:dest});
   }
  }
  connect(35,5,92,7,'Ground','B1');
  connect(122,7,136,7,'B1','B2');
+ connect(215,38,204,25,'B1 East','B2 East',2);
+ connect(42,18,217,6,'Ambulance bay','B1 East',2);
  function objective(p,stage){
   const n=level(p.x);
   if(stage===1&&n!==2)return links[n*2];
-  if(stage>=2&&n)return links[n*2-1];
+  if(stage>=2&&n){
+   if(n===1)return links[1];
+   return n===2?links[5]:links[7];
+  }
   return goals[stage];
  }
  function passage(p,stage){
-  return links.find(o=>stage>=1&&Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!crossesWall(p.x,p.y,o.x,o.y,stage));
+  return links.find(o=>stage>=o.min&&Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!crossesWall(p.x,p.y,o.x,o.y,stage));
  }
- const pickups=[[11,6,'med'],[6,20,'ammo'],[10,35,'shotgun'],[18,29,'ammo'],[25,23,'med'],[27,36,'rifle'],[32,10,'ammo'],[38,34,'med'],[42,32,'ammo'],[56,24,'ammo'],[66,15,'med'],[96,20,'ammo'],[110,35,'med'],[119,17,'ammo'],[135,17,'ammo'],[146,28,'med'],[161,27,'ammo']].map(([x,y,type],id)=>({x:x+.5,y:y+.5,type,id}));
+ const pickups=[[11,6,'med'],[6,20,'ammo'],[10,35,'shotgun'],[18,29,'ammo'],[25,23,'med'],[27,36,'rifle'],[32,10,'ammo'],[38,34,'med'],[42,32,'ammo'],[56,24,'ammo'],[66,15,'med'],[96,20,'ammo'],[110,35,'med'],[119,17,'ammo'],[135,17,'ammo'],[146,28,'med'],[161,27,'ammo'],[185,14,'ammo'],[194,35,'med'],[226,33,'ammo'],[245,19,'med']].map(([x,y,type],id)=>({x:x+.5,y:y+.5,type,id}));
  function solid(x,y,stage=0){return terrain(x,y,stage)||!!obstacles[cell(x,y)];}
  function terrain(x,y,stage=0){
   return x<0||y<0||x>=W||y>=H||!tiles[Math.floor(x)+Math.floor(y)*W]||
-   (stage<1&&y>=13&&y<16&&x>=27&&x<30)||(stage<4&&x>=45&&x<47&&y>=27&&y<31);
+   (stage<2&&x>=170&&x<173&&y>=6&&y<9)||(stage<1&&y>=13&&y<16&&x>=27&&x<30)||(stage<4&&x>=45&&x<47&&y>=27&&y<31);
  }
  function blocked(x,y,r=.27,stage=0){return solid(x-r,y-r,stage)||solid(x+r,y-r,stage)||solid(x-r,y+r,stage)||solid(x+r,y+r,stage);}
  function move(p,dx,dy,r=.27,stage=0){
@@ -166,6 +184,14 @@
   ["Keep those hands away from your face.","No pressure.","Right turn past the pumps.","Watch both lanes.","These pumps feed the whole hospital."],
   ["Stay clear of those pipes.","Some like it hot.","North at the bend.","Check the far end.","The engine room is just north."],
   ["That's the backup unit.","Let's wake the dead. Again.","Start it and run.","Cover the entrance.","That engine will wake up both floors."]
+ );
+ dialogue.push(
+  ["Don't touch the panels.","Shockingly, it works.","The east door opened!","Through the fire door.","The generator tripped the maglock."],
+  ["Keep an eye on the gaps.","Cool. More pipes.","Cut through the middle.","Watch the far aisle.","These fans are drowning them out."],
+  ["Stairs ahead. Anyone hurt?","I call shotgun on the stairs.","That gets us up a floor.","Take the east stairs.","Next stop, B1 East."],
+  ["I know those gurneys.","Dead end. Sorry.","Please tell me that was a wheel.","Check under the beds.","Why is the morgue so warm?"],
+  ["Pathology. We're getting close.","Anybody need a second opinion?","North, past the carts.","Keep the aisle clear.","Decon should be up ahead."],
+  ["The bay's one flight up.","Going up. Last call.","Almost out of here.","Form up on the stairs.","This stairwell serves the bay."]
  );
  function nearestPickup(p,items,stage){
   let best=null,range=1.8;
