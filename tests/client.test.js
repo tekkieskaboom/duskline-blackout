@@ -142,13 +142,11 @@ class MockAudio {
  createPeriodicWave(){}
  resume(){}
 }
-const silentEnv={AudioContext:MockAudio,setInterval(){},document:{documentElement:{hasAttribute:key=>key==='data-silent-test'}},localStorage:{setItem(){writes++;}}};
-silentEnv.window=silentEnv;
-vm.runInNewContext(audioSource,silentEnv);
-silentEnv.DuskAudio.init();silentEnv.DuskAudio.setConnected(true);
-silentEnv.DuskAudio.setVolume('music',100);silentEnv.DuskAudio.setVolume('sfx',100);
-assert.equal(speakerConnections,0);assert.equal(writes,0);
-console.log('PASS: silent test room cannot output to speakers or change saved volume.');
+const mockEnv={AudioContext:MockAudio,setInterval(){},document:{hidden:true},localStorage:{setItem(){writes++;}}};
+mockEnv.window=mockEnv;vm.runInNewContext(audioSource,mockEnv);
+mockEnv.DuskAudio.init();mockEnv.DuskAudio.setConnected(true);assert.equal(speakerConnections,0);
+mockEnv.document.hidden=false;mockEnv.DuskAudio.setConnected(true);assert.equal(speakerConnections,1);
+mockEnv.DuskAudio.setVolume('music',80);assert.equal(writes,1);
 
 for(const [role,hero] of world.cast.entries()){
  const lobby=g.lobbyView(p);lobby.players[0].role=role;

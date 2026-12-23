@@ -48,7 +48,7 @@ namespace DuskHost {
   internal static void Show(IWin32Window owner,string root){
    using(Form f=new Form{Text="Duskline Holdout - ngrok setup",ClientSize=new Size(650,350),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Theme.Bg,ForeColor=Theme.Text,Font=Theme.Font(10)}){
     f.Controls.Add(Theme.Label("ONLINE HOST SETUP",23,15,600,40,21,Theme.Cyan,FontStyle.Bold));
-    f.Controls.Add(Theme.Label("Use your existing ngrok authorization or authorize a free account once. Your token stays on this Windows account.",25,65,600,48,11,Theme.Text));
+    f.Controls.Add(Theme.Label("Install ngrok, then click Get My Auth Token and sign in to your own account. Paste the token below, save, then press Play.",25,65,600,48,11,Theme.Text));
     Label status=Theme.Label("",25,120,600,35,10,Theme.Muted);f.Controls.Add(status);
     Button download=Theme.Button("INSTALL NGROK",25,155,220,40,true), dashboard=Theme.Button("GET MY AUTH TOKEN",260,155,365,40);f.Controls.Add(download);f.Controls.Add(dashboard);
     dashboard.Click+=(s,e)=>Open("https://dashboard.ngrok.com/get-started/your-authtoken");
@@ -57,7 +57,7 @@ namespace DuskHost {
     token.Text=Token();
     Button save=Theme.Button("SAVE SETUP",25,288,300,42,true),close=Theme.Button("CLOSE",341,288,284,42);f.Controls.Add(save);f.Controls.Add(close);
     bool busy=false;
-    Action refresh=()=>{bool ok=Find(root).Length>0;status.Text=ok?"ngrok agent found. Paste your auth token below.":"ngrok agent not installed yet. Click Install ngrok.";status.ForeColor=ok?Theme.Cyan:Theme.Muted;download.Enabled=!ok&&!busy;save.Enabled=ok&&!busy;};
+    Action refresh=()=>{bool ok=Find(root).Length>0;status.Text=ok?"Paste only your authtoken (no command or API key).":"ngrok agent not installed yet. Click Install ngrok.";status.ForeColor=ok?Theme.Cyan:Theme.Muted;download.Enabled=!ok&&!busy;save.Enabled=ok&&!busy;};
     refresh();
     download.Click+=(s,e)=>{
      busy=true;download.Enabled=false;save.Enabled=false;close.Enabled=false;status.Text="Downloading official ngrok agent...";status.ForeColor=Theme.Muted;

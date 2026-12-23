@@ -1,7 +1,7 @@
-# Game testing
+# Duskline Blackout
 
-Keep all automated and interactive testing silent. Use Node.js 22.4 or newer from PATH, or tools\node.exe if present. Run `node --test tests/*.test.js` from the repository root. No npm install, ngrok account or tunnel is needed for development.
+Every playable session requires ngrok. Follow [Host online on Windows](README.md#host-online-on-windows) for installation, authentication, hosting and shutdown. Use Duskline Holdout.exe only when the host requests a live session. Never launch a local game, open a browser for testing or start a separate tunnel.
 
-Use `node tests/silent-room.js` for local browser playtests. This temporary room disconnects audio output before the first sound. Use in-memory buffers for audio tests. Preserve normal player volume preferences. Close test tabs and stop the temporary room when finished.
+Run `node --test tests/*.test.js` from the repository root with Node.js 22.4 or newer. Use tools/node.exe if present. Keep audio tests in memory and preserve player volume preferences.
 
-For online hosting, follow the Windows launcher instructions in README.md. Start a public tunnel only when the host requests it. The host enters their own ngrok token in Setup. Keep credentials, session invites, logs and local tools out of Git.
+Each host enters their own authtoken directly in Setup. Never request it in chat. Keep credentials, invites, logs and local tools out of Git.

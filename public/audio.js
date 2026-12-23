@@ -1,7 +1,6 @@
 'use strict';
 window.DuskAudio=(()=>{
  let ctx,master,musicBus,sfxBus,room,noise,keys,strings,night=false,music=true,sfx=true;
- const silentTest=!!window.document?.documentElement?.hasAttribute('data-silent-test');
  const levels={music:74,sfx:84};
  const storageKey='dusk-audio-v1';
  try{
@@ -28,7 +27,7 @@ window.DuskAudio=(()=>{
  function setConnected(value){
   connected=value;
   if(!ctx)return;
-  const audible=connected&&!silentTest&&!window.document?.hidden;
+  const audible=connected&&!window.document?.hidden;
   if(audible===routed)return;
   if(audible)master.connect(ctx.destination);
   else master.disconnect();
@@ -354,7 +353,6 @@ window.DuskAudio=(()=>{
    const volume=(key==='music'?musicBus:sfxBus).gain;
    volume.setTargetAtTime(on?level/100:0,ctx.currentTime,.025);
   }
-  if(silentTest)return;
   try{localStorage.setItem(storageKey,JSON.stringify({...levels,musicMuted:!music,sfxMuted:!sfx}));}catch{}
  }
  function toggle(key){

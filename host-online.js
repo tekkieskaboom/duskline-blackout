@@ -3,7 +3,8 @@ const fs=require('fs'),path=require('path'),crypto=require('crypto'),http=requir
 const {createRoomServer}=require('./server');
 const {verifyPublic,endpointURL,URL_RE}=require('./tunnel-ready');
 const nonce=crypto.randomBytes(12).toString('hex'),probePath='/__dusk-health-'+nonce,expected='dusk-ready:'+nonce;
-const room=createRoomServer({port:0,tunnel:'ngrok',code:crypto.randomBytes(8).toString('hex').toUpperCase(),probe:{path:probePath,body:expected}});
+let verified=false;
+const room=createRoomServer({isVerified:()=>verified,port:0,tunnel:'ngrok',code:crypto.randomBytes(8).toString('hex').toUpperCase(),probe:{path:probePath,body:expected}});
 const statusFile=process.env.NEON_STATUS_FILE||'',inviteFile=process.env.NEON_INVITE_FILE||'',logPath=path.join(__dirname,'latest-host.log');
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let child=null,stopping=false,lastState='',stopPromise=null;
@@ -11,7 +12,7 @@ function write(file,value){if(!file)return;try{fs.writeFileSync(file+'.tmp',valu
 function log(s){try{fs.appendFileSync(logPath,new Date().toISOString()+' '+s+'\n','utf8');}catch{}}
 function status(state,message){const line=state+'\n'+message;if(line!==lastState){lastState=line;write(statusFile,line);log(state+': '+message);}}
 async function stop(code=0,message='Hosting stopped.'){
- if(stopPromise)return stopPromise;stopping=true;
+ if(stopPromise)return stopPromise;stopping=true;verified=false;
  stopPromise=(async()=>{
   if(inviteFile)try{fs.unlinkSync(inviteFile);}catch{}
   if(child&&child.exitCode===null&&!child.signalCode)try{child.kill();}catch{}
@@ -43,9 +44,12 @@ function errorMessage(code){
  return 'ngrok could not connect'+(code?' ('+code+')':'')+'. Check your account or network, then press Play.';
 }
 async function launch(){
- try{fs.writeFileSync(logPath,'','utf8');}catch{}
  const exe=process.env.NEON_NGROK_EXE;
- if(!statusFile||!inviteFile||!exe||!fs.existsSync(exe)||!process.env.NGROK_AUTHTOKEN)return stop(1,'Open the desktop launcher and complete ngrok Setup.');
+ if(!statusFile||!inviteFile||!exe||!fs.existsSync(exe)||!process.env.NGROK_AUTHTOKEN?.trim()){
+  const help='ngrok is required. Open Duskline Holdout.exe > Setup > Install ngrok > Get My Auth Token. Paste only your authtoken, click Save Setup, then Play.';
+  console.error(help);process.exitCode=1;if(statusFile)status('error',help);return;
+ }
+ try{fs.writeFileSync(logPath,'','utf8');}catch{}
  status('starting','Starting the private game server...');
  const info=await room.start();if(stopping)return;
  const apiPort=await freePort();if(stopping)return;
@@ -64,7 +68,7 @@ async function launch(){
  }
  child.stdout.on('data',output);child.stderr.on('data',output);
  child.on('error',()=>{closed=true;err='';});
- child.on('close',()=>{closed=true;});
+ child.on('close',()=>{closed=true;if(verified)stop(1,'ngrok disconnected. Check Setup and press Play to reconnect.');});
  let url='';
  while(!stopping&&!closed&&Date.now()<deadline){
   url=endpointURL(await getLocal(apiPort,'/api/endpoints'),info.port)||endpointURL(await getLocal(apiPort,'/api/tunnels'),info.port)||loggedURL;
@@ -81,6 +85,7 @@ async function launch(){
  }
  if(stopping)return;
  if(!passed||closed)return stop(1,closed?errorMessage(err):'The ngrok address did not reach this game in time. Hosting stopped. Check your connection.');
+ verified=true;
  const invite=url+'/#code='+info.code;
  write(inviteFile,invite);status('ready','ONLINE - invite verified. Share it with up to four squadmates.');
  let misses=0;

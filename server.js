@@ -13,14 +13,10 @@ const publicFiles=new Map([
   ['/',['index.html','text/html; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/world.js',['world.js','text/javascript; charset=utf-8']],['/audio.js',['audio.js','text/javascript; charset=utf-8']]
 ].map(([url,[name,type]])=>[url,{type,body:fs.readFileSync(path.join(__dirname,'public',name))}]));
 function createRoomServer(options={}){
-  const assets=new Map(publicFiles);
-  if(options.silentTest){
-    const html=assets.get('/');
-    if(!html.body.includes('<html lang="en">'))throw Error('Cannot verify silent mode. Test room stopped.');
-    assets.set('/',{...html,body:Buffer.from(html.body.toString().replace('<html lang="en">','<html lang="en" data-silent-test>'))});
-  }
+  if(options.tunnel!=='ngrok'||!options.probe||typeof options.isVerified!=='function')throw Error('Hosting requires a verified ngrok tunnel.');
+  const ready=()=>!closing&&options.isVerified()===true;
   const code=(options.code||crypto.randomBytes(8).toString('hex')).toUpperCase();
-  const host='127.0.0.1', port=options.port??Number(process.env.PORT||3000), tunnel=options.tunnel??(process.env.TUNNEL_MODE==='1');
+  const host='127.0.0.1', port=options.port??0, tunnel=options.tunnel;
   const game=new Game({duration:options.duration}), peers=new Set(), byToken=new Map(), ipBuckets=new Map();
   const global={tokens:70,last:Date.now()},httpGlobal={tokens:160,last:Date.now()};let interval,heartbeat,closing=false,ticks=0;
   function consume(bucket,rate,burst){const now=Date.now();bucket.tokens=Math.min(burst,bucket.tokens+Math.max(0,now-bucket.last)*rate/1000);bucket.last=now;if(bucket.tokens<1)return false;bucket.tokens--;return true;}
@@ -77,13 +73,16 @@ function createRoomServer(options={}){
     let pathname;try{pathname=new URL(req.url,'http://localhost').pathname;}catch{pathname='';}
     if(req.method==='GET'&&options.probe&&pathname===options.probe.path){
       const body=options.probe.body;res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Content-Length':Buffer.byteLength(body)});res.end(body);
+    }else if(!ready()){
+      res.writeHead(503,{'Content-Type':'text/plain'});res.end('Waiting for ngrok verification.');
     }else if(req.method==='GET'&&publicFiles.has(pathname)){
-      const asset=assets.get(pathname);res.writeHead(200,{'Content-Type':asset.type,'Content-Length':asset.body.length});res.end(asset.body);
+      const asset=publicFiles.get(pathname);res.writeHead(200,{'Content-Type':asset.type,'Content-Length':asset.body.length});res.end(asset.body);
     }else if(req.method==='GET'&&pathname==='/favicon.ico'){res.writeHead(204);res.end();}
     else{res.writeHead(404,{'Content-Type':'text/plain'});res.end('Not found');}
   });
   server.requestTimeout=10000;server.headersTimeout=10000;server.keepAliveTimeout=5000;server.maxConnections=60;server.maxHeadersCount=48;
   server.on('upgrade',(req,socket,head)=>{
+    if(!ready())return socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
     let pathname;try{pathname=new URL(req.url,'http://localhost').pathname;}catch{return socket.destroy();}
     if(pathname!=='/socket'||closing)return socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     if(req.headers.origin){let same=false;try{same=new URL(req.headers.origin).host===req.headers.host;}catch{}if(!same)return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');}
@@ -109,7 +108,7 @@ function createRoomServer(options={}){
           }
           for(const [ip,b] of ipBuckets)if(now-b.last>180000)ipBuckets.delete(ip);
         },5000);
-        resolve({port:actual,code,local:'http://127.0.0.1:'+actual+'/#code='+encodeURIComponent(code)});
+        resolve({port:actual,code});
       });
     });
   }
@@ -121,8 +120,7 @@ function createRoomServer(options={}){
   return {server,game,start,close,code};
 }
 if(require.main===module){
-  const room=createRoomServer();
-  room.start().then(info=>{console.log('DUSKLINE HOLDOUT\nRoom code: '+info.code+'\nLocal invite: '+info.local);}).catch(e=>{console.error(e.message);process.exitCode=1;});
-  for(const sig of ['SIGINT','SIGTERM','SIGHUP'])process.on(sig,()=>room.close());
+  console.error('ngrok is required. Open Duskline Holdout.exe > Setup > Install ngrok > Get My Auth Token. Paste only your authtoken, click Save Setup, then Play.');
+  process.exitCode=1;
 }
 module.exports={createRoomServer};

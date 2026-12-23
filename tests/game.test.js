@@ -18,17 +18,20 @@ const {EventEmitter}=require('node:events');
  p.interact=0;game.interact(p);assert.equal(game.phase,'ended');
  game.lobbyAction(p,{type:'lobby'});assert.equal(game.phase,'lobby');
  console.log('PASS: party ready, revive, locked extraction and team seal.');
- const room=createRoomServer({port:0,code:'0123456789ABCDEF',probe:{path:'/__dusk-health-0123456789abcdef01234567',body:'dusk-ready:0123456789abcdef01234567'}}),info=await room.start();
+ for(const file of ['server.js','host-online.js']){
+  const result=require('node:child_process').spawnSync(process.execPath,[require.resolve('../'+file)],{env:{...process.env,NEON_STATUS_FILE:'',NEON_INVITE_FILE:'',NGROK_AUTHTOKEN:'',NEON_NGROK_EXE:''},encoding:'utf8',timeout:3000,windowsHide:true});
+  assert.equal(result.status,1);assert.match(result.stderr,/ngrok/);
+ }
+ assert.throws(()=>createRoomServer(),/ngrok/);let verified=false;
+ const room=createRoomServer({port:0,tunnel:'ngrok',isVerified:()=>verified,code:'0123456789ABCDEF',probe:{path:'/__dusk-health-0123456789abcdef01234567',body:'dusk-ready:0123456789abcdef01234567'}}),info=await room.start();
  const url='http://127.0.0.1:'+info.port;let sockets=[];
  function client(name,code=info.code){return new Promise((resolve,reject)=>{const socket=new WebSocket(url.replace('http','ws')+'/socket');sockets.push(socket);let history=[];socket.onopen=()=>socket.send(JSON.stringify({type:'join',name,code}));socket.onerror=reject;socket.onmessage=e=>{let m=JSON.parse(e.data);history.push(m);if(m.type==='welcome'||m.type==='error')resolve({socket,history,answer:m});};});}
  async function until(client,predicate){for(let i=0;i<120;i++){let r=client.history.find(predicate);if(r)return r;await new Promise(r=>setTimeout(r,20));}throw Error('Expected message did not arrive');}
  try{
-  assert.doesNotMatch(await (await fetch(url)).text(),/data-silent-test/);
-  const silent=createRoomServer({port:0,silentTest:true});
-  try{
-   const test=await silent.start();
-   assert.match(await (await fetch(test.local)).text(),/data-silent-test/);
-  }finally{await silent.close();}
+  assert.equal((await fetch(url)).status,503);
+  assert.equal((await fetch(url+'/__dusk-health-0123456789abcdef01234567')).status,200);
+  await assert.rejects(client('Before verification'));
+  verified=true;
   for(const asset of ['/','/style.css','/portraits.png','/app.js','/world.js','/audio.js'])assert.equal((await fetch(url+asset)).status,200);
   assert.equal((await fetch(url+'/__dusk-health-0123456789abcdef01234567')).status,200);
   assert.equal((await fetch(url+'/server.js')).status,404);
