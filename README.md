@@ -6,6 +6,12 @@ A real-time zombie survival game for **1–5 players**, built with JavaScript, N
 
 The lobby barricade at Mercy General just gave way. Fight through Security for a stairwell badge, climb to fire control on 3F and release the east door. Hold the top floor while the roof lock cycles, then get every living teammate to the hatch.
 
+## Inside Mercy General
+
+The ground floor connects reception, emergency care and Security. On 2F, the ward corridors loop around the nurses' station between radiology and the pharmacy. The 3F route crosses pre-op, two operating rooms and surgical intensive care. On 4F, the blood bank and microbiology lab flank the pathology override. The roof hatch is west of decontamination.
+
+Look for infected patients in gowns, doctors in coats, nurses in scrubs and janitors in reflective workwear. Some are slumped beside the waiting seats. Sprinting or firing nearby wakes them.
+
 ## Host online on Windows
 
 **Every session requires a verified ngrok connection**, including a solo run. Only the host needs to install anything. Friends join from a desktop browser using the current invite.

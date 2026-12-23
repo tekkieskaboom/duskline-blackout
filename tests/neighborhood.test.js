@@ -2,11 +2,25 @@
 const assert=require('node:assert/strict'),{Game,TICK}=require('../game'),W=require('../public/world');
 const g=new Game(),p=g.join('Medic','').p;g.start();
 assert(g.zombies.length>=24);
-assert.equal(W.field(217,6,3)[W.cell(239,19)],-1);
-assert.equal(W.field(35,5,0)[W.cell(p.x,p.y)],-1);
+assert.equal(W.field(W.goals[4].x,W.goals[4].y,3)[W.cell(W.goals[2].x,W.goals[2].y)],-1);
+assert.equal(W.field(W.links[0].x,W.links[0].y,0)[W.cell(p.x,p.y)],-1);
 for(const item of W.pickups){
  assert(!W.blocked(item.x,item.y,.27,4),item.type+' intersects scenery');
- assert(W.field([7,92,136,214][W.level(item.x)],8,4)[W.cell(item.x,item.y)]>=0);
+ const start=[p,W.links[1],W.links[3],W.links[5]][W.level(item.x)];
+ assert(W.field(start.x,start.y,4)[W.cell(item.x,item.y)]>=0);
+}
+assert.equal(W.rooms[W.roomAt(p.x,p.y)].name,'MAIN LOBBY');
+assert(W.props.some(o=>o.kind==='reception'&&Math.hypot(o.x-p.x,o.y-p.y)<9));
+for(const sprite of [11,12,13,14]){
+ const z=g.zombies.find(z=>z.sprite===sprite);
+ assert(z&&g.frame(p).z.some(row=>row[0]===z.id&&row[8]===sprite));
+ g.hit(p,z,z.hp);assert.equal(g.events.at(-1).sprite,sprite);
+}
+for(const [floor,start] of [p,W.links[1],W.links[3],W.links[5]].entries()){
+ const d=W.field(start.x,start.y,4),bounds=W.levels[floor];
+ for(let x=bounds.x;x<bounds.x+bounds.w;x++)for(let y=0;y<W.H;y++){
+  if(!W.solid(x,y,4))assert(d[W.cell(x,y)]>=0,'Isolated tile at '+x+','+y);
+ }
 }
 g.zombies=[];
 for(const stair of W.links){
@@ -41,7 +55,7 @@ function travel(goal){
   assert(!p.stairs);assert.equal(W.level(p.x)-floor,1);
  }
 }
-assert(!W.passage(W.links[0],0));assert(!W.passage({x:157.5,y:6.5},2));
+assert(!W.passage(W.links[0],0));assert(!W.passage(W.links[4],1));
 for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,3],[3,3]]){
  travel(W.objective(p,g.stage));assert.equal(g.stage,stage);assert.equal(W.level(p.x),floor);
  if(floor&&g.visitedFloors.size===floor&&stage===1)assert(g.zombies.length>0);
@@ -89,7 +103,7 @@ console.log('PASS: split squad, return stairs, no lift shortcut, rescue and full
 
 const group=new Game(),scout=group.join('Scout').p,guard=group.join('Guard').p;
 group.start();group.stage=2;group.zombies=[];
-Object.assign(guard,W.goals[2]);Object.assign(scout,{x:92.5,y:7.5});
+Object.assign(guard,W.goals[2]);Object.assign(scout,{x:W.links[1].x,y:W.links[1].y});
 group.interact(guard);assert.equal(group.stage,2);
 group.interact(scout);
 for(let i=0;i<12;i++)group.step(TICK);

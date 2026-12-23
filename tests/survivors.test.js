@@ -37,7 +37,7 @@ leon.guns.pistol=10;game.reload(leon);assert(leon.rl<1);
 const lines=game.events.filter(e=>e.type==='talk');
 assert.equal(lines.length,1);
 assert.equal(new Set(W.dialogue.flat()).size,W.rooms.length*W.cast.length);
-assert.equal(lines[0].text,W.dialogue[0][squad.find(p=>p.id===lines[0].actor).role]);
+assert.equal(lines[0].text,W.dialogue[W.roomAt(7,8)][squad.find(p=>p.id===lines[0].actor).role]);
 assert.equal(game.events.filter(e=>e.type==='kill').length,7);
 console.log('PASS: five offensive Q attacks, cooldowns, impact timing, passives and dialogue.');
 for(const prop of W.props){
@@ -45,7 +45,7 @@ for(const prop of W.props){
  assert(W.blocked(prop.x,prop.y,.24,4),prop.kind);
  assert(W.field(7,8,4)[W.cell(prop.x,prop.y)]===-1);
 }
-Object.assign(june,{x:6.5,y:4.5});
+Object.assign(june,{x:6.5,y:5.5});
 act(june,'input',{x:1,y:0,a:Math.PI});act(june,'roll');
 assert.equal(june.stamina,76);
 const voices=()=>game.events.filter(e=>e.type==='bite'&&e.actor===june.id);
@@ -66,9 +66,9 @@ const first=speak();assert.equal(first.length,1);
 for(const p of party)Object.assign(p,{x:17,y:10});
 const second=speak();assert.equal(second.length,2);
 assert.notEqual(first[0].actor,second[1].actor);
-for(const p of party)Object.assign(p,{x:7,y:8});
+for(const p of party)Object.assign(p,{x:26,y:31});
 assert.equal(speak().length,2);
-for(const p of party)Object.assign(p,{x:8,y:33});
+for(const p of party)Object.assign(p,{x:7,y:8});
 team.stage=1;assert.equal(speak().length,2);
 console.log('PASS: one shared speaker per area, rotation and completed objective suppression.');
 
@@ -91,10 +91,10 @@ room.zombies=[];a.x=7;room.spawn(11,8,0,false,Math.PI);a.aim=Math.PI;
 room.shoot(a);wait(1);assert(room.zombies[0].rise>0);
 room.hit(a,room.zombies[0],100);
 assert(room.events.some(e=>e.type==='kill'&&e.seated));
-room.zombies=[];room.spawn(28,12,0,false,0);
-Object.assign(a,{x:28,y:17});room.noise(a);wait(1);assert.equal(room.zombies[0].rise,-1);
+room.zombies=[];room.spawn(43.5,8,0,false,0);
+Object.assign(a,{x:39,y:8});room.noise(a);wait(1);assert.equal(room.zombies[0].rise,-1);
 room.stage=1;room.noise(a);wait(1);assert(room.zombies[0].rise>0);
-room.zombies=[];room.spawn(28,19,0,false,0);wait(1);assert(room.zombies[0].rise>0);
+room.zombies=[];room.spawn(38,8,0,false,0);wait(1);assert(room.zombies[0].rise>0);
 console.log('PASS: seated ambushes, walking, sprint, noise, locked doors, co-op rise timing and attack delay.');
 
 {

@@ -4,7 +4,7 @@
 window.Figures=(()=>{
  const cache=new Map(),size=144,N=size*size;
  const depth=new Float32Array(N),pigment=new Uint32Array(N),light=new Float32Array(N);
- const coats=[0xef4926,0xe99e29,0x33c9ac,0x5883ae,0x9051b2,0xa2bbb4,0x9a463d,0x888255,0x62787d,0xc7af98,0x53684e];
+ const coats=[0xef4926,0xe99e29,0x33c9ac,0x5883ae,0x9051b2,0xa2bbb4,0x9a463d,0x888255,0x62787d,0xc7af98,0x53684e,0xa5d5d6,0xf8f3dc,0x13af9e,0x34579b];
  function bake(kind,angle,phase,act,weapon,t,run,heading,still){
   const z=kind>=5,heavy=kind===7,runner=kind===6;
   const C=Math.cos(angle),S=Math.sin(angle),stride=Math.sin(phase);
@@ -48,8 +48,9 @@ window.Figures=(()=>{
   const freeRun=(run&&!act)||dash;
   let muzzle;
   
+  const patient=kind===11,doctor=kind===12,nurse=kind===13,janitor=kind===14;
   const skin=z?0xb0ad81:[0xcc8862,0x9d603e,0xdba47d,0x855033,0xc89168][kind];
-  const cloth=coats[kind],pants=z?0x393736:[0x253348,0x76512b,0x202332,0x172539,0x435775][kind],leather=0x30261f,steel=0x56616b,black=0x171e25,blood=0x8e1711;
+  const cloth=coats[kind],pants=patient?skin:nurse||janitor?cloth:z?0x393736:[0x253348,0x76512b,0x202332,0x172539,0x435775][kind],leather=0x30261f,steel=0x56616b,black=0x171e25,blood=0x8e1711;
   depth.fill(-999);
   function ball(x,y,h,r,color){
    if(down){
@@ -104,8 +105,8 @@ window.Figures=(()=>{
   const chest=heavy?14:z?10:[9,13,8,11,9][kind];
   const sleeve=z?5.9:[5.5,7.4,4.8,6.2,5.1][kind];
   const cuff=kind===0?0xecebdc:kind===1?0xe7f457:kind===2?0x151924:kind===3?0x1c2a44:0xc2aed6;
-  const forearm=z||kind===4||kind===2?skin:cloth;
-  const shoe=kind===2?0xf3eada:kind===4?0x50372d:leather;
+  const forearm=doctor||janitor?cloth:z||kind===4||kind===2?skin:cloth;
+  const shoe=patient?skin:nurse?0xe3f3eb:kind===2?0xf3eada:kind===4?0x50372d:leather;
   for(const side of [-1,1]){
    const foot=side*stride*(run?21:13)-(still&&ready&&!run?side*brace*1.55:0),lift=Math.max(0,Math.cos(phase)*side)*(run?17:7);
    const reach=foot*.54+5+(run?lift*.56:0),stance=side*(6+brace*.8+(focus||axe?6*pulse:0));
@@ -132,7 +133,7 @@ window.Figures=(()=>{
     ankle[0]+=38*pulse;ankle[2]+=33*pulse;
    }
    rod([0,side*5,hip],knee,kind===1?7:kind===2?4.8:6,pants,kind===1?6:4.8);
-   rod(knee,ankle,kind===1?5.8:4.7,z&&side>0?skin:pants,kind===1?5:3.6);
+   rod(knee,ankle,kind===1?5.8:4.7,z&&kind<11&&side>0?skin:pants,kind===1?5:3.6);
    rod(ankle,[ankle[0]+7*dx,ankle[1]+7*dy,ankle[2]-1],kind===1?5:4,shoe);
    if(kind===1||kind===2){
     const band=knee.map((v,i)=>v*.36+ankle[i]*.64);
@@ -147,7 +148,7 @@ window.Figures=(()=>{
    const shoulder=[lean-(ready?side*brace:0),side*(chest+1),h],swing=side*stride*5;
    const attack=act==='strike',reload=act==='reload';
    const reach=z?(attack?21+12*pulse:20+swing):15+18*pulse;
-   let hand=z?[lean+reach,side*12,h+swing-6]:[grip,side*2,gun-3];
+   let hand=z?[lean+reach,side*12,h+swing-6-(doctor&&side===1?18:0)-(patient?7:0)]:[grip,side*2,gun-3];
    if(!z){
     if(axe)hand=swingPoint(side>0?24:12);
     else if(healing){
@@ -199,7 +200,15 @@ window.Figures=(()=>{
    }
    rod(shoulder,elbow,heavy?8:sleeve,cloth,sleeve*.8);
    rod(elbow,hand,kind===1?5.6:4.5,forearm,3.3);
-   ball(...hand,3.8,z?blood:leather);
+   ball(...hand,3.8,janitor?0xffc332:nurse?0x4d93c9:z?blood:leather);
+   if(janitor&&side===1){
+    // A broken mop handle follows the grasp even during a fall.
+    const [a,b,z0]=hand;
+    rod([a-11,b+8,z0-20],[a+6,b+5,z0+14],1.45,0xcb903d);
+    rod([a-7,b+7,z0-12],[a-4,b+7,z0-6],1.8,0x222734);
+   }
+   if(patient)ball(...hand.map((v,i)=>v*.77+elbow[i]*.23),4.6,0xf9f6f0);
+   if(janitor)ball(...elbow,5.3,0xffcc39);
    ball(...shoulder,heavy?9:sleeve+.6,cloth);
    if(!z){
     const trim=shoulder.map((v,i)=>v*.34+elbow[i]*.66);
@@ -210,6 +219,36 @@ window.Figures=(()=>{
     ball(lean+1,side*8,h+6,4,blood);
     for(let i=0;i<4;i++)rod([hand[0],hand[1]+i-2,hand[2]],[hand[0]+6-i*.4,hand[1]+i*2-3,hand[2]-1],.94,skin);
    }
+  }
+  if(patient||doctor){
+   // Split coat tails and a loose patterned gown move with the hips.
+   for(const s of [-1,1]){
+    rod([lean*.7,s*5,h-5],[stride*s*3,s*6,hip-8],6.8,cloth,7.6);
+    if(patient){
+     for(let j=0;j<3;j++)ball(lean*.65+6,s*5,h-5-j*7,1.45,0x42768a);
+     rod([lean-10,0,h-5],[-9,0,hip-7],1.6,0x4a747b);
+    }else{
+     rod([lean+6,s*7,h+5],[lean+10,s*2,h-7],2.4,0xc1d1d8);
+     rod([lean+3,s*9,h+6],[lean+11,s*3,h-10],1.5,0x182e3d);
+    }
+   }
+   if(doctor){
+    rod([lean-5,-9,h+5],[lean-10,0,h+5],1.8,0x203948);
+    rod([lean-10,0,h+5],[lean-5,9,h+5],1.8,0x203948);
+    ball(lean+11,3,h-10,3,0x5f8797);
+    rod([lean+9,-7,h-4],[lean+9,-7,h-10],2.2,0x1576b0);
+   }
+  }
+  if(nurse){
+   rod([lean-8,-5,h],[lean-10,5,h-4],2,0xcbeeed);
+   ball(lean+8,6,h-4,3,0xf4ffff);
+  }
+  if(janitor){
+   for(const s of [-1,1]){
+    rod([lean-7,s*6,h+5],[-9,s*6,hip],2,0xd2f54a);
+    rod([lean+7,s*6,h+5],[9,s*6,hip],2,0xd2f54a);
+   }
+   for(let i=0;i<3;i++)rod([0,12+i,hip],[0,14+i,hip-8+i],1.1,0xe5bd64);
   }
   if(!z){
    // Role-specific equipment stays attached to the torso through every pose.
@@ -383,6 +422,28 @@ window.Figures=(()=>{
     ball(x-1,0,top+15,1.4,0x82a5ce);
    }
   }else{ball(x-2,-3,top+6,3.6,blood);ball(x+1,-4,top+6,1.7,0x65302a);}
+  if(patient){
+   rod([x-7,-5,top+3],[x+6,-5,top+7],3.3,0xf4e7cb);
+   ball(x-1,-5,top+6,2.6,blood);
+  }
+  if(doctor){
+   ball(x-5,0,top+4,6.7,0x818485);
+   for(const side of [-1,1]){
+    ball(x-3,side*6,top+3,4.3,0x969591);
+    rod([x+7,side*2,top+2],[x+7,side*6,top+2],1.5,0x234455);
+   }
+  }else if(nurse){
+   ball(x-2,0,top+5,8.7,0x124d57);
+   ball(x-12,0,top+7,6.6,0x252127);
+   rod([x-2,-7,top+10],[x-2,7,top+10],5,0xe4fff9);
+   rod([x-5,0,top+14],[x+1,0,top+15],1.8,0xdb313c);
+   rod([x-2,-3,top+14],[x-2,3,top+15],1.8,0xdb313c);
+   rod([x+7,-5,top-4],[x+7,5,top-4],3,0x5cb8c0);
+  }else if(janitor){
+   ball(x-1,0,top+5,9,0x193664);
+   rod([x+9,-7,top+5],[x+9,7,top+5],3,0xfcb832);
+   ball(x+5,0,top+10,2.7,0xffdd3a);
+  }
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
   const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size);
   for(let p=size;p<N-size;p++){

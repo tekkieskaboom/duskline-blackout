@@ -38,8 +38,8 @@ game.step(TICK);assert.equal(game.phase,'ended');assert.match(game.result,/Roof 
 assert(game.kills>10);
 const shoveGame=new Game(),survivor=shoveGame.join('Scout','').p;
 shoveGame.start();shoveGame.zombies=[];
-Object.assign(survivor,{x:12,y:5,aim:0});
-shoveGame.spawn(12.6,5,0);shoveGame.spawn(11.2,5,0);
+Object.assign(survivor,{x:12,y:6,aim:0});
+shoveGame.spawn(12.6,6,0);shoveGame.spawn(11.2,6,0);
 shoveGame.lobbyAction(survivor,{type:'shove'});
 const [front,back]=shoveGame.zombies;
 assert(front.stun>0&&front.x<13&&!W.blocked(front.x,front.y,.24));

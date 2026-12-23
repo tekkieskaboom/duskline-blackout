@@ -89,6 +89,15 @@ console.log('PASS: WASD, arrows, immediate release, diagonal sprint and focus lo
 
 // Exercise the real sprite rasterizer and event timeline with a mock canvas.
 const bake=env.Figures;
+for(const sprite of [11,12,13,14]){
+ for(const action of ['rise','','strike','slump','fall']){
+  for(const frame of [0,6,12])assert(bake(sprite,Math.PI/4,3,action,'',frame).shade);
+ }
+ const z={x:26,y:31,data:[sprite,26,31,0,0,46,false,null,sprite],moving:true,gait:2};
+ env.actor(ctx,z,true,now);
+ env.fallen(ctx,{enemy:sprite,kind:0,a:1,x:26,y:31,sprite},310);
+}
+console.log('PASS: patient, doctor, nurse and janitor poses.');
 for(let role=0;role<5;role++){
  const data=g.frame(p).players[0];data[12]=role;data[15]=true;
  const v={x:7,y:8,data,special:500,castAngle:.5,moving:true,gait:4,travelAngle:1};
@@ -118,7 +127,7 @@ for(const type of ['ammo','med','rifle','shotgun','badge','generator','shutter',
 env.speech(ctx,{x:7,y:8,data:[],speech:{text:world.dialogue[0][0],at:0}},450);
 console.log('PASS: Space roll, corpse rendering, speech and cached equipment sprites.');
 
-const speaker={x:10,y:8.9,data:[],speech:{text:world.dialogue[0][0],at:0}};
+const speaker={x:world.pickups[0].x-1.5,y:world.pickups[0].y+2.4,data:[],speech:{text:world.dialogue[0][0],at:0}};
 env.speech(ctx,speaker,450,[0]);
 assert(speaker.speech.shift<0);
 
@@ -194,7 +203,7 @@ for(const link of world.links){
  assert.equal(get('objective').textContent,world.objective(patient,demo.stage).title);
 }
 demo.stage=2;
-Object.assign(patient,{x:204.5,y:25.5,interact:0});
+Object.assign(patient,{x:world.links[4].x,y:world.links[4].y,interact:0});
 demo.interact(patient);
 for(let i=0;i<36;i++){
  demo.step(TICK);env.__message=demo.frame(patient);

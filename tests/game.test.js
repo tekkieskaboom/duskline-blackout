@@ -36,7 +36,7 @@ const {EventEmitter}=require('node:events');
  game.hurt(q,110);game.interact(p);assert(!q.down);
  Object.assign(p,W.goals[4]);p.interact=0;game.interact(p);assert.equal(game.stage,0);
  game.stage=4;p.interact=0;game.interact(p);assert.equal(game.phase,'playing');
- for(const a of ps)Object.assign(a,{x:218,y:7});
+ for(const a of ps)Object.assign(a,{x:W.goals[4].x+1,y:W.goals[4].y});
  p.interact=0;game.interact(p);assert.equal(game.phase,'cutscene');
  assert.equal(game.frame(q).scene,'roof');
  assert.throws(()=>game.lobbyAction(q,{type:'skipScene'}),/host/);
