@@ -87,3 +87,69 @@ body,.shell{background:radial-gradient(ellipse at 38% 25%,#382f26,#12120f 78%)}
  #profile-story{margin:0;font-size:13px}
  .trait{grid-column:1/-1}
 }
+
+/* Mercy General title screen */
+#lobby:has(> #intro:not([hidden])){max-width:none;padding:0}
+#intro:not([hidden]) ~ *{display:none}
+#intro{
+  position:relative;isolation:isolate;display:flex;align-items:center;
+  min-height:100vh;min-height:100svh;padding:6vh 7vw;
+  background:linear-gradient(90deg,#06090afb 0%,#070a0b98 28%,transparent 54%),
+    linear-gradient(0deg,#050707e6,transparent 26%),#090c0c url('/mercy.jpg') center center/cover no-repeat;
+  color:#efeade;--accent:#ff513e
+}
+#intro::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(ellipse at 93% 10%,#fa301738,transparent 23%);
+  animation:alarm 4s ease-in-out infinite
+}
+@keyframes alarm{0%,55%,100%{opacity:.1}70%,85%{opacity:1}}
+#intro .entry{width:clamp(338px,33vw,590px);max-width:100%}
+#intro h1{margin:0 0 clamp(22px,5vh,64px);font:normal 1rem Impact,Haettenschweiler,"Arial Black",sans-serif}
+#intro h1 svg{display:block;width:100%;height:auto;overflow:visible}
+#join-form{width:90%;margin-left:1.5%}
+#join-form label,.chapter span{
+  display:block;font:700 12px/1.2 "Courier New",monospace;
+  letter-spacing:.17em;text-transform:uppercase;color:#d0cec4;margin:0 0 9px
+}
+#join-form input{
+  display:block;width:100%;height:clamp(44px,6vh,60px);padding:0 16px;
+  color:#fffaf0;background:#101616cd;border:1px solid #838c855e;border-left:3px solid #989e93;
+  border-radius:0;font-size:16px;margin-bottom:clamp(16px,2.6vh,34px)
+}
+#join-form #code{font-family:Consolas,monospace;letter-spacing:.09em;text-transform:uppercase}
+#join-form input::placeholder{color:#959d98;letter-spacing:0;text-transform:none}
+#join-form input:focus{border-color:#ebe6d6;outline:none}
+#join-form button{
+  width:100%;height:clamp(52px,7vh,72px);margin-top:1vh;padding:0 22px;
+  display:flex;justify-content:space-between;align-items:center;
+  border:0;background:#ed432f;color:#100d0a;text-transform:uppercase;
+  font:normal clamp(21px,1.7vw,30px) Impact,"Arial Black",sans-serif;letter-spacing:.065em;
+  clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%)
+}
+#join-form button:is(:hover,:focus-visible){background:#ffeeda}
+#join-form button:active{background:#ff7760}
+#entry-status{min-height:2.6em;margin-top:12px;color:#ffb59e;font-weight:600}
+.chapter{position:absolute;right:5vw;bottom:6vh;text-align:right;text-transform:uppercase;text-shadow:0 2px 8px #000}
+.chapter svg{display:block;color:#ff4c38;margin:0 0 6px auto}
+.chapter span{color:#ff715a;margin-bottom:5px}
+.chapter strong{font:normal clamp(24px,2.2vw,40px) Impact,"Arial Black",sans-serif;letter-spacing:.05em}
+@media(max-aspect-ratio:5/4){
+  #intro{background-position:68% center}
+  #intro::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#060807e6,transparent);z-index:-1}
+}
+@media(max-width:700px){
+  #intro{align-items:flex-end;padding:clamp(144px,29svh,340px) 7vw 0;background-position:80% top}
+  #intro::after{background:linear-gradient(0deg,#080b0b 12%,#080b0bd9 52%,transparent 88%)}
+  #intro .entry{width:min(100%,360px)}
+  #intro h1{margin-bottom:24px}
+  #join-form{width:100%;margin:0}
+  .chapter{display:none}
+}
+@media(max-height:640px) and (min-width:701px){
+  #intro{padding:18px 6vw}
+  #intro h1{width:min(100%,270px);margin-bottom:14px}
+  #join-form input{margin-bottom:12px;height:40px}
+  #join-form button{height:46px}
+}
+@media(prefers-reduced-motion:reduce){#intro::before{animation:none}}
