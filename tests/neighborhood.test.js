@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),{Game,TICK}=require('../game'),W=require('../public/world');
 const g=new Game(),p=g.join('Medic','').p;g.start();
 assert(g.zombies.length>=24);
-assert.equal(W.field(80,10,0)[W.cell(p.x,p.y)],-1);
+assert.equal(W.field(217,6,3)[W.cell(239,19)],-1);
 assert.equal(W.field(35,5,0)[W.cell(p.x,p.y)],-1);
 for(const item of W.pickups){
  assert(!W.blocked(item.x,item.y,.27,4),item.type+' intersects scenery');
@@ -13,14 +13,17 @@ for(const stair of W.links){
  assert(!W.blocked(stair.x,stair.y,.27,stair.min),'stair landing blocked: '+stair.title);
  assert(!W.passage(stair,stair.min-1));assert.equal(W.passage(stair,stair.min),stair);
 }
-const engine=W.goals[1],east=W.objective(engine,2);
-assert.equal(W.route(engine,east,1).length,0);
-const outward=W.route(engine,east,2);
-assert(outward.length>40&&outward.every(point=>point.x>=engine.x));
-const morgue={x:east.tx,y:east.ty},bay=W.objective(morgue,2);
-assert(W.route(morgue,bay,2).length>40);
-assert.equal(W.route(morgue,W.links[1],2).length,0);
-assert.equal(W.level(bay.tx),0);
+const release=W.goals[1],east=W.objective(release,2);
+assert.equal(W.route(release,east,1).length,0);
+const outward=W.route(release,east,2);
+assert(outward.length>40&&outward.every(point=>point.x>=release.x));
+const recovery={x:east.tx,y:east.ty},panel=W.objective(recovery,2);
+assert.equal(panel,W.goals[2]);
+assert(W.route(recovery,panel,2).length>30);
+assert.equal(W.route(panel,W.goals[4],3).length,0);
+assert(W.route(panel,W.goals[4],4).length>20);
+assert(g.zombies.length===0);
+g.skipCutscenes=true;
 function travel(goal){
  const path=W.route(p,goal,g.stage);assert(path.length);
  for(const node of path){
@@ -35,11 +38,11 @@ function travel(goal){
  if(p.stairs){
   const floor=W.level(p.x);
   for(let i=0;i<36;i++)g.step(TICK);
-  assert(!p.stairs);assert.equal(Math.abs([0,1,2,1][W.level(p.x)]-[0,1,2,1][floor]),1);
+  assert(!p.stairs);assert.equal(W.level(p.x)-floor,1);
  }
 }
 assert(!W.passage(W.links[0],0));assert(!W.passage({x:157.5,y:6.5},2));
-for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,3],[2,0],[3,0]]){
+for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,3],[3,3]]){
  travel(W.objective(p,g.stage));assert.equal(g.stage,stage);assert.equal(W.level(p.x),floor);
  if(floor&&g.visitedFloors.size===floor&&stage===1)assert(g.zombies.length>0);
  g.zombies=[];
@@ -47,7 +50,7 @@ for(const [stage,floor] of [[1,0],[1,1],[1,2],[2,2],[2,3],[2,0],[3,0]]){
 g.step(TICK);assert(g.zombies.length>0);
 g.lobbyAction(p,{type:'shove'});assert(g.frame(p).shove>0);
 for(let n=0;n<665;n++){g.zombies=[];g.step(TICK);}
-assert.equal(g.stage,4);travel(W.goals[4]);assert.equal(g.phase,'ended');assert.match(g.result,/Evacuation/);
+assert.equal(g.stage,4);travel(W.goals[4]);assert.equal(g.phase,'ended');assert.match(g.result,/Roof reached/);
 console.log('PASS: route through every objective, pickups, door locks, alarm, shove and evacuation.');
 
 const rifle=W.pickups.find(o=>o.type==='rifle');
@@ -72,7 +75,7 @@ use(first,0);assert.equal(W.level(first.x),1);assert.equal(W.level(second.x),0);
 const population=rescue.zombies.length;
 use(second,0);assert.equal(rescue.zombies.length,population);
 use(first,2);assert.equal(W.level(first.x),2);assert(rescue.wall(first,second));
-assert.equal(W.objective(first,2),W.links[5]);
+assert.equal(W.objective(first,2),W.links[4]);
 use(first,3);use(first,1);assert.equal(W.level(first.x),0);
 rescue.zombies=[];rescue.hurt(second,200);rescue.step(TICK);
 assert.equal(rescue.frame(first).players[1][17],rescue.frame(second).players[1][17]);
@@ -94,4 +97,4 @@ assert.equal(W.level(scout.x),1);assert.equal(group.frame(scout).stairs.to,'Grou
 group.hurt(scout,150);assert(!scout.stairs);assert.equal(W.level(scout.x),1);
 group.remove([...group.players.keys()][0]);guard.interact=0;
 group.interact(guard);assert.equal(group.stage,3);
-console.log('PASS: regroup at ground level, interrupted climb and departed teammate.');
+console.log('PASS: regroup on 4F, interrupted climb and departed teammate.');

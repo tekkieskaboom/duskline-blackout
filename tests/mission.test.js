@@ -30,7 +30,11 @@ for(let i=0;i<30*230&&game.phase==='playing';i++){
  game.step(TICK);
 }
 console.log(game.result,p.x,p.y,p.hp,p.reserve,game.kills);
-assert.match(game.result,/Evacuation/);
+assert.equal(game.phase,'cutscene');assert.equal(game.frame(p).scene,'roof');
+const time=game.elapsed;
+while(game.sceneTime<20.95)game.step(TICK);
+assert.equal(game.phase,'cutscene');assert.equal(game.elapsed,time);
+game.step(TICK);assert.equal(game.phase,'ended');assert.match(game.result,/Roof reached/);
 assert(game.kills>10);
 const shoveGame=new Game(),survivor=shoveGame.join('Scout','').p;
 shoveGame.start();shoveGame.zombies=[];

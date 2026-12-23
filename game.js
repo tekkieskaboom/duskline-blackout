@@ -11,19 +11,19 @@ const GUNS={pistol:{name:'Sidearm',damage:25,cap:18,cool:.19,range:10,reload:1.3
 const tiers=Array.from({length:MAX},(_,n)=>({
  hp:[46+3*n,34+4*n,155+25*n],
  speed:[1.72,3.55,1.48].map(speed=>speed*(1+.04*n)),
- wave:4+2*n,interval:4-.22*n,yard:4+2*n
+ wave:4+2*n,interval:4-.22*n,rush:4+2*n
 }));
 // Fixed ambush positions against walls, beds or vehicles. Angles face the open aisle.
 const sleepers=new Map([
- ['23,19',Math.PI/2],['44,17',Math.PI],['51,24',0],['15,35',0],
- ['73,14',Math.PI],['91,25',Math.PI],['114,13',Math.PI],
+ ['23,19',Math.PI/2],['44,17',Math.PI],['7,29',0],['31,20',Math.PI],['15,35',0],
+ ['91,25',Math.PI],['114,13',Math.PI],
  ['146,15',Math.PI],['140,34',0],['164,13',0]
 ]);
 const packs=[
- [ [16,11],[11,19],[8,34],[24,22],[31,9],[39,30],[58,14] ],
- [ [17,7],[6,22],[9,37],[30,19],[26,9],[43,33],[68,11] ],
- [ [18,15],[4,20],[6,32],[27,24],[34,8],[37,28],[54,27] ],
- [ [16,10],[11,21],[10,29],[23,20],[30,5],[42,31],[71,13] ]
+ [ [16,11],[11,19],[8,34],[24,22],[31,9],[39,30],[41,30] ],
+ [ [17,7],[6,22],[9,37],[30,19],[26,9],[43,33],[7,30] ],
+ [ [18,15],[4,20],[6,32],[27,24],[34,8],[37,28],[30,22] ],
+ [ [16,10],[11,21],[10,29],[23,20],[30,5],[42,31],[38,22] ]
 ];
 
 class Game{
@@ -37,7 +37,7 @@ class Game{
  }
  join(name,resume){
   if(typeof resume==='string'&&this.players.has(resume)){let p=this.players.get(resume);p.connected=true;p.last=Date.now();this.chooseHost();return{token:resume,p};}
-  if(this.players.size>=MAX)throw Error('Safehouse is full (5 survivors).');
+  if(this.players.size>=MAX)throw Error('Squad is full (5 survivors).');
   if(this.phase!=='lobby')throw Error('A run is in progress. Rejoin using your previous session.');
   const token=crypto.randomBytes(20).toString('hex');let id=++this.counter;
   const role=W.cast.findIndex((_,i)=>![...this.players.values()].some(a=>a.role===i));
@@ -61,12 +61,12 @@ class Game{
    this.skipCutscenes=msg.skip===true;return;
   }
   if(t==='skipScene'&&this.phase==='cutscene'){
-   if(p.id!==this.host)throw Error('Only the host can skip the intro.');
-   this.start();return;
+   if(p.id!==this.host)throw Error('Only the host can skip a scene.');
+   this.finishScene();return;
   }
   if(t==='start'&&this.phase==='lobby'){if(p.id!==this.host)throw Error('Only the room host can begin.');if(![...this.players.values()].filter(a=>a.connected).every(a=>a.id===this.host||a.ready))throw Error('All connected survivors must ready up.');
    if(this.skipCutscenes)this.start();
-   else{this.phase='cutscene';this.sceneTime=0;}
+   else this.beginScene('opening');
    return;
   }
   if(t==='lobby'&&this.phase==='ended'){if(p.id!==this.host)throw Error('Only the room host can return to lobby.');this.phase='lobby';this.resetWorld();for(const a of this.players.values()){this.resetPlayer(a);a.ready=false;}return;}
@@ -160,16 +160,25 @@ class Game{
    if(role===4&&dist({x,y},z)<3.2)this.hit(p,z,180);
   }
  }
+ beginScene(scene){
+  this.phase='cutscene';this.scene=scene;this.sceneTime=0;
+ }
+ finishScene(){
+  if(this.scene==='roof')this.phase='ended';
+  else this.start();
+ }
  start(){
   this.resetWorld();this.phase='playing';
   for(const p of this.players.values()){this.resetPlayer(p);p.shove=0;}
   this.scaleTo(this.fighters().length);
-  const locations=[[15,8],[18,5],[17,34],[23,19],[29,9],[40,38],[44,17],[51,24],[55,28],[66,17],[72,10],[17,13],[16,18],[7,20],[11,18],[18,27],[15,35],[9,32],[7,29],[23,22],[27,17],[31,20],[27,34],[32,36],[24,10],[32,6],[36,9],[39,17],[42,23],[38,27],[41,35],[50,27],[53,32],[58,22],[61,17],[65,12],[70,8],[73,14],[65,31],[57,12],[60,30]];
-  for(const [x,y] of locations)this.placeResident(x+.5,y+.5,x>50&&x%5===0?2:x>14&&(y%3===0||y%5===0)?1:0);
+  const locations=[[15,8],[18,5],[17,34],[23,19],[29,9],[40,38],[44,17],[17,13],[16,18],[7,20],[11,18],[18,27],[15,35],[9,32],[7,29],[23,22],[27,17],[31,20],[27,34],[32,36],[24,10],[32,6],[36,9],[39,17],[42,23],[38,27],[41,35]];
+  for(const [x,y] of locations)this.placeResident(x+.5,y+.5,x===40&&y===38?2:x>14&&(y%3===0||y%5===0)?1:0);
+  // The lobby barricade has failed. The first attackers already know where we are.
+  for(const z of this.zombies)if(z.x<20&&z.y<16)z.alert=true;
   for(let i=0;i<this.fighters().length-1;i++){
    packs[i].forEach(([x,y],j)=>this.spawn(x+.5,y+.5,j===5?2:(j+i)%3===0?1:0));
   }
-  this.event('notice',7,8,'Find the security card. Follow the amber route.');
+  this.event('notice',7,8,'Lobby breached! Grab the access card and take the stairs.');
  }
  fighters(){
   return [...this.players.values()].filter(p=>p.connected&&!p.down&&!p.dead);
@@ -187,7 +196,7 @@ class Game{
   const squad=this.fighters();
   this.scaleTo(squad.length);
   if(this.stage===2){
-   // The engine draws a single wave into each return leg, even for a solo run.
+   // The alarm draws a wave into both upper wings, even for a solo run.
    const packs=[
     [[182,15],[176,25],[188,30],[195,35],[204,32],[185,22],[177,38],[199,26],[204,38],[181,12],[175,13]],
     [[224,32],[233,30],[239,20],[239,13],[225,8],[220,27],[236,35],[244,22],[231,6],[216,27]]
@@ -204,8 +213,9 @@ class Game{
    }
   }
   if(squad.length<2)return;
-  // Approach from the halls beyond the card room or generator.
-  const doors=this.stage===1?[[16,23],[19,30],[11,19],[23,35]]:[[27,17],[19,20],[33,22],[23,24]];
+  // Approach from the halls beyond the card room.
+  if(this.stage!==1)return;
+  const doors=[[16,23],[19,30],[11,19],[23,35]];
   for(let i=0;i<4*(squad.length-1);i++){
    const [u,v]=doors[i%4],x=u+.5-Math.floor(i/8),y=v+.5+Math.floor(i/4)%2;
    if(squad.some(p=>Math.hypot(x-p.x,y-p.y)<6||!this.wall(p,{x,y})))continue;
@@ -249,19 +259,22 @@ class Game{
   }
   const goal=W.goals[this.stage];
   if(near(goal)&&this.stage!==3){
-   if(this.stage===2&&[...this.players.values()].some(a=>a.connected&&!a.dead&&W.level(a.x)!==0)){
-    this.event('notice',p.x,p.y,'Regroup on the ground floor before opening the bay.');return;
+   if(this.stage===2&&[...this.players.values()].some(a=>a.connected&&!a.dead&&W.level(a.x)!==3)){
+    this.event('notice',p.x,p.y,'Get everyone to 4F before starting the override.');return;
    }
    if(this.stage===4){
     if([...this.players.values()].some(a=>a.connected&&!a.dead&&!W.safe(a))){
-     this.event('notice',p.x,p.y,'Bring every living squad member inside Firehouse 9.');return;
+     this.event('notice',p.x,p.y,'Gather the squad in decontamination by the roof hatch.');return;
     }
-    this.phase='ended';this.result='Evacuation complete. Firehouse 9 sealed.';return;
+    this.result='Roof reached. No sign of rescue.';
+    if(this.skipCutscenes)this.phase='ended';
+    else this.beginScene('roof');
+    return;
    }
    this.stage++;
    if(this.stage<=2)this.reinforce();
    if(this.stage===3){this.hold=22;this.wave=0;this.waveIndex=0;}
-   this.event('notice',p.x,p.y,['','Card acquired. Take the service stairs down to B1.','Power online! East fire door open. Push through the cooling plant.','Alarm triggered! Hold for 22 seconds.'][this.stage]);
+   this.event('notice',p.x,p.y,['','Card acquired. Take the service stairs up to 2F.','East fire door open. Push through to the stairs to 4F.','Roof override started. Hold for 22 seconds!'][this.stage]);
    this.event('repair',p.x,p.y);return;
   }
   const item=W.nearestPickup(p,this.loot,this.stage);
@@ -358,7 +371,7 @@ class Game{
  step(dt){
   if(this.phase==='cutscene'){
    this.sceneTime+=dt;
-   if(this.sceneTime+1e-8>=W.introDuration)this.start();
+   if(this.sceneTime+1e-8>=(this.scene==='roof'?W.endingDuration:W.introDuration))this.finishScene();
    return;
   }
   if(this.phase!=='playing')return;
@@ -409,17 +422,17 @@ class Game{
    if(this.wave<=0){
     const round=this.waveIndex++;
     for(let i=0;i<this.tier.wave;i++){
-     const x=i<4?32+i%2:36+Math.floor((i-4)/2),y=i<4?((round+i)%2?19:34)+(i%3)*.7:((round+i)%2?17:38);
+     const x=i<4?231+i%2:242+Math.floor((i-4)/2),y=i<4?((round+i)%2?27:32)+Math.floor(i/2):((round+i)%2?24:32)+i%3;
      if(alive.every(p=>Math.hypot(p.x-x,p.y-y)>2.4))this.spawn(x+.5,y+.5,i===1&&round===1?2:i%3===0?1:0,true);
     }
     this.wave=this.tier.interval;
    }
    if(this.hold<=0){this.stage=4;this.hold=0;
-    for(let i=0;i<this.tier.yard;i++){
-     const x=49.5+i%2,y=i<4?25+i:29+Math.floor((i-4)/2);
+    for(let i=0;i<this.tier.rush;i++){
+     const x=226.5+i%4,y=5.5+Math.floor(i/4)*2;
      if(alive.every(p=>Math.hypot(x-p.x,y-p.y)>2.4))this.spawn(x,y,1,true);
     }
-    this.event('notice',44,29,'Shutter open. Cross the yard to Firehouse 9.');}
+    this.event('notice',239,19,'Roof access unlocked! North through decontamination!');}
   }
   for(let i=this.pending.length-1;i>=0;i--){
    if(this.pending[i].at<=this.elapsed+1e-8)this.resolveSpecial(this.pending.splice(i,1)[0]);
@@ -429,7 +442,7 @@ class Game{
  }
  lobbyView(p){return{type:'lobby',skipCutscenes:this.skipCutscenes,phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
  frame(p){
-  if(this.phase==='cutscene')return {type:'cutscene',time:this.sceneTime,host:this.host,you:p.id};
+  if(this.phase==='cutscene')return {type:'cutscene',scene:this.scene,time:this.sceneTime,host:this.host,you:p.id};
   return {type:this.phase==='ended'?'ended':'state',phase:this.phase,stairs:p.stairs?{to:p.stairs.link.location,up:p.stairs.link.up,progress:round(p.stairs.time/W.stairSeconds)}:null,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed)]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?W.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?W.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

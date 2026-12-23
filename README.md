@@ -4,7 +4,7 @@ A real-time zombie survival game for **1–5 players**, built with JavaScript, N
 
 ![Mara, Cal, June, Leon and Theo](public/portraits.png)
 
-The lights are out at Mercy General. Your squad has to find a security badge, descend two floors and restart the generator. Push through the newly powered east door, cross the cooling plant and climb through the morgue and pathology wing, defend the ambulance bay for 22 seconds and get every living teammate across the yard to Firehouse 9.
+The lobby barricade at Mercy General just gave way. Fight through Security for a stairwell badge, climb to fire control on 3F and release the east door. Hold the top floor while the roof lock cycles, then get every living teammate to the hatch.
 
 ## Host online on Windows
 
@@ -37,9 +37,9 @@ For an existing clone, close the launcher and run `git pull --ff-only` from the 
 4. Friends open that link, enter their names and join. Choose survivors, ready up and start the mission. Keep the launcher running for the entire session.
 5. Click **Stop** or exit the launcher to end hosting. Closing a game tab leaves the host running. After restarting, send a fresh invite.
 
-### Opening comic
+### Mission comics
 
-The squad gets an 18-second hospital intro before the mission clock starts. The host can check **Skip all cutscenes** in survivor selection for repeat runs. This setting lasts for the room session. **Skip intro** during playback starts the mission immediately for everyone without changing the setting.
+The 18-second lobby breach and 21-second rooftop ending play in sync for the squad. Combat pauses during both scenes. The host can check **Skip all cutscenes** in survivor selection for repeat runs. This setting lasts for the room session. Use **Skip intro** or **Skip ending** to skip just the current scene for everyone.
 
 ### If hosting fails
 

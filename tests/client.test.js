@@ -45,7 +45,7 @@ env.__message=g.frame(p);vm.runInContext('handle(__message); draw(1500);',c);ass
  assert.equal(env.pose(healed,false,healed.heal+950,p.role)[0],'');
  p.meds=before;
 }
-g.stage=3;g.hold=22;env.__message=g.frame(p);vm.runInContext('handle(__message);draw(1600)',c);
+g.stage=3;g.hold=22;Object.assign(p,world.goals[3]);env.__message=g.frame(p);vm.runInContext('handle(__message);draw(1600)',c);
 assert.equal(get('objective').textContent,world.goals[3].title);
 console.log('PASS: hospital, objective, rendering and HUD.');
 const music=get('music-level'),effects=get('sfx-level');
@@ -201,7 +201,7 @@ for(let i=0;i<36;i++){
  vm.runInContext('handle(__message);draw(performance.now()+10)',c);
 }
 assert.equal(world.level(patient.x),3);
-assert.equal(get('objective').textContent,'Climb to Ambulance bay');
+assert.equal(get('objective').textContent,world.goals[2].title);
 demo.hurt(patient,200);
 for(const role of [0,1,2,3,4]){
  patient.role=role;
@@ -223,3 +223,14 @@ for(const progress of [-1,0,.25,.5,.75,1,null]){
 }
 for(const ms of [0,240,520,1100])env.fallen(ctx,{enemy:51,kind:0,a:0,x:7,y:8,seated:true},ms);
 console.log('PASS: dormant, rising, fully active and seated death poses.');
+
+for(const [time,index] of [[1,0],[6,1],[12,2],[16,3],[19,3]]){
+ env.handle({type:'cutscene',scene:'roof',time,host:1,you:1});
+ assert.equal(get('comic').dataset.scene,'roof');
+ assert.equal(get('comic-frame').dataset.page,String(index));
+ assert.equal(get('fragments').children.length,0);
+}
+assert(get('comic-dialogue').hidden);
+g.phase='ended';g.result='Roof reached. No sign of rescue.';
+env.handle(g.frame(p));
+assert(get('comic').hidden);assert.equal(get('end-title').textContent,'The city has fallen.');

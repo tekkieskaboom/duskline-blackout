@@ -41,8 +41,8 @@ for(let size=1;size<=5;size++){
  }
  counts.push(g.zombies.length);
  if(prev)counts.forEach((count,i)=>assert(count>prev.counts[i],JSON.stringify({size,counts,previous:prev.counts})));
- else assert.deepEqual(counts,[0,10,24,2]);
- console.log('Squad',size,'starting population',initial,'card, power, bay, yard',counts);
+ else assert.deepEqual(counts,[0,10,24,4]);
+ console.log('Squad',size,'starting population',initial,'card, fire door, override, roof',counts);
  prev={initial,stats,counts};
 }
 const {g,players:[one,two]}=room(2);
@@ -70,6 +70,6 @@ for(let n=1;n<=5;n++){
 }
 const lobby=new Game(),host=lobby.join('Host'),absent=lobby.join('Absent');
 lobby.disconnect(absent.token);lobby.start();
-assert.equal(lobby.zombies.length,39);
+assert.equal(lobby.zombies.length,26);
 assert.equal(lobby.tier.hp[0],46);
 console.log('PASS: actual movement and spawn HP at all team sizes, offline lobby slots ignored.');
