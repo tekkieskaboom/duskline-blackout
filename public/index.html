@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duskline | Blackout</title><link rel="stylesheet" href="/style.css"></head><body>
+<div class="shell" id="lobby">
+  <header class="brand"><div class="emblem"><span></span></div><div><b>DUSKLINE</b><small>B L A C K O U T</small></div><div class="tag">ZOMBIE SURVIVAL &middot; 1-5 PLAYERS</div></header>
+  <main class="lobby-grid">
+    <section class="hero" id="intro"><canvas id="hero"></canvas><div class="hero-overlay"></div><div class="hero-copy"><span class="overline">OUTBREAK  /  DAY 01   /   MERCY GENERAL</span><h1>Blackout</h1><p>Zombies have overrun the hospital. Get the power back,<br>open the ambulance bay and reach Firehouse 9.</p><div class="hero-line"></div><div class="hero-meta"><span>01   HOSPITAL</span><span>02   SERVICE YARD</span><span>03   SAFEHOUSE</span></div></div></section>
+    <section id="profiles" hidden aria-live="polite">
+      <div id="profile-art" class="portrait" role="img"></div>
+      <div class="dossier">
+        <div id="profile-index"></div><h2 id="profile-name"></h2>
+        <strong id="profile-job"></strong><p id="profile-story"></p>
+        <div class="trait"><span>PASSIVE</span><b id="profile-passive"></b></div>
+        <div class="trait"><span>Q &nbsp; / &nbsp; SPECIAL</span><b id="profile-attack"></b><p id="profile-desc"></p></div>
+      </div>
+    </section>
+    <section class="lobby-card"><span class="overline">SURVIVORS</span><h2 id="room-title">Join the squad</h2><p id="room-help">Enter your name and room code.</p>
+      <form id="join-form"><label for="name">PLAYER NAME</label><input id="name" maxlength="20" placeholder="Enter your name" autocomplete="nickname" required><label for="code">ROOM ACCESS CODE</label><input id="code" maxlength="16" placeholder="16-character room code" autocomplete="off" spellcheck="false" required><button class="primary" type="submit">JOIN SQUAD <span>&gt;</span></button></form>
+      <div id="room" hidden><div id="cast"></div><div class="slots" id="slots"></div><div class="room-actions"><button id="ready" class="secondary">READY UP</button><button class="primary" id="start" disabled>START ESCAPE &gt;</button></div><button id="copy" class="quiet">COPY PRIVATE INVITE</button><button id="leave" class="quiet subtle">LEAVE ROOM</button></div>
+      <p id="lobby-status" aria-live="polite"></p>
+      <footer>NO ACCOUNTS REQUIRED &middot; SESSION IS PRIVATE</footer>
+    </section>
+  </main>
+  <section class="lobby-bottom"><div><b>01 / ACCESS</b><p>Get the Security card. Descend two floors to the B2 generator.</p></div><div><b>02 / HOLD OUT</b><p>Ride the lift up. Open the shutter and defend the bay for 22 seconds.</p></div><div><b>03 / ESCAPE</b><p>Get everyone inside Firehouse 9 and seal the door.</p></div></section>
+</div>
+<div id="game" hidden>
+<header class="game-header"><div class="game-brand"><span class="status-dot"></span><b>DUSKLINE</b><small>BLACKOUT</small></div><div class="phase-info"><div id="phase-name">OP 01</div><div id="timer">00:00</div><small id="phase-caption">TIME ALIVE</small></div><div class="game-actions"><div class="volume-mixer" role="group" aria-label="Game volume"><button id="music" aria-label="Mute music"></button><input type="range" id="music-level" min="0" max="100" step="1" aria-label="Music volume"><output id="music-value" for="music-level"></output><button id="sound" aria-label="Mute sound effects"></button><input type="range" id="sfx-level" min="0" max="100" step="1" aria-label="Sound effects volume"><output id="sfx-value" for="sfx-level"></output></div><button id="help">? CONTROLS</button></div></header>
+ <main class="game-grid">
+  <section class="viewport"><canvas id="view" tabindex="0" aria-label="Hospital extraction mission"></canvas><div class="top-left"><span id="connection">CONNECTED</span><div id="location">SAFEHOUSE</div></div><div id="notice" class="notice" aria-live="polite"></div><div id="prompt" class="prompt"></div><div id="combat" class="combat-hud"><div class="hud-health"><small>HEALTH</small><b id="hp">100</b><div class="meter"><span id="hpbar"></span></div></div><div class="hud-stamina"><small id="stamina-label">STAMINA</small><b id="stamina">100</b><div class="meter"><span id="stamina-bar"></span></div></div><div class="hud-ammo"><small id="weapon-name">SIDEARM</small><b><span id="mag">12</span><span class="ammo-sep"> / </span><span id="reserve">36</span></b><div id="reload-indicator">R / RELOAD</div></div><div class="hud-med"><small>FIRST AID</small><b id="meds">1</b><small>H / HEAL</small></div></div>
+  <div class="mission"><small id="step"></small><strong id="objective"></strong><span id="range"></span></div>
+<div class="radar"><canvas id="minimap" width="420" height="230" aria-label="Mission map"></canvas><div id="location2"></div></div>
+<div id="squad"></div><div class="ability"><small id="identity"></small><b id="skill"></b><small>F &nbsp; / &nbsp; SHOVE</small><b id="shove"></b><small id="dodge"></small><span id="kills"></span></div>
+<aside id="controls"  hidden><h2>Controls</h2><div class="keylist"><span>W A S D</span> Move<span>Hold Shift</span> Sprint<span>Mouse</span> Aim / hold left to fire<span>Space</span> Dodge roll (24 stamina)<span>Right click</span> Melee<span>R</span> Reload<span>E</span> Interact / loot / revive<span>Q</span> Survivor special<span>F</span> Shove nearby zombies<span>H</span> Use first aid<span>1 / 2 / 3</span> Switch weapons</div><button class="secondary" id="close-help">RETURN TO GAME</button></aside>
+  <div id="end-screen" hidden><div class="end-card"><span class="overline">SURVIVOR REPORT</span><h2 id="end-title">Mission report</h2><p id="end-text"></p><button class="primary" id="back">RETURN TO LOBBY</button></div></div>
+  </section>
+ </main>
+ <footer class="game-footer"><span>WASD MOVE &middot; SHIFT SPRINT &middot; SPACE ROLL &middot; RMB MELEE &middot; AIM & FIRE &middot; E INTERACT &middot; Q SPECIAL / F SHOVE &middot; R RELOAD</span><span id="fpslabel">FPS</span></footer>
+</div>
+<script src="/world.js"></script><script src="/audio.js"></script><script src="/figures.js"></script><script src="/app.js"></script>
+</body></html>
