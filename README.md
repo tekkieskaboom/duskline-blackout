@@ -37,6 +37,10 @@ For an existing clone, close the launcher and run `git pull --ff-only` from the 
 4. Friends open that link, enter their names and join. Choose survivors, ready up and start the mission. Keep the launcher running for the entire session.
 5. Click **Stop** or exit the launcher to end hosting. Closing a game tab leaves the host running. After restarting, send a fresh invite.
 
+### Opening comic
+
+The squad gets an 18-second hospital intro before the mission clock starts. The host can check **Skip all cutscenes** in survivor selection for repeat runs. This setting lasts for the room session. **Skip intro** during playback starts the mission immediately for everyone without changing the setting.
+
 ### If hosting fails
 
 - **Authentication rejected** (4018, 105, 107). Verify your ngrok account and save a fresh authtoken in **Setup**.
