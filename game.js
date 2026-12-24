@@ -4,7 +4,8 @@ const TICK=1/30,MAX=5;
 const NAMES=['Mara','Ellis','Rook','Vera','Silas'];
 const COLORS=['#ca774a','#91a9b2','#bda05c','#869b66','#af8091'];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),round=n=>Math.round(n*100)/100;
-const GUNS={pistol:{name:'Sidearm',damage:25,cap:18,cool:.19,range:10,reload:1.3},shotgun:{name:'Pump shotgun',damage:18,cap:5,cool:.85,range:6.6,reload:1.85},rifle:{name:'Carbine',damage:34,cap:30,cool:.11,range:14,reload:1.65}};
+const GUNS={pistol:{name:'Sidearm',damage:25,cap:18,cool:.19,range:10,reload:1.3},shotgun:{name:'Pump shotgun',damage:18,cap:5,cool:.85,range:6.6,reload:1.85},rifle:{name:'Carbine',damage:34,cap:30,cool:.11,range:14,reload:1.65},
+ nailgun:{name:'Nail gun',damage:19,cap:36,cool:.32,range:8,reload:1.15,pierces:true}};
 
 // Extra survivors bring another weapon, ammo reserve and area attack.
 // Put most of the extra health on brutes. A sprint can still outrun a runner.
@@ -28,23 +29,23 @@ const packs=[
 
 class Game{
  constructor(){
-  this.skipCutscenes=false;this.players=new Map();this.phase='lobby';this.host=null;this.counter=0;this.tick=0;this.resetWorld();
+  this.world=W;this.skipCutscenes=false;this.players=new Map();this.phase='lobby';this.host=null;this.counter=0;this.tick=0;this.resetWorld();
  }
  resetWorld(){
-  this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
-  this.tier=tiers[0];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
-  this.zombies=[];this.loot=W.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
+  this.departing=false;this.batterySeen=false;this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
+  this.tier=tiers[0];this.packReadyAt=0;this.axes=[];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
+  this.zombies=[];this.loot=this.world.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
  }
  join(name,resume){
   if(typeof resume==='string'&&this.players.has(resume)){let p=this.players.get(resume);p.connected=true;p.last=Date.now();this.chooseHost();return{token:resume,p};}
   if(this.players.size>=MAX)throw Error('Safehouse is full (5 survivors).');
   if(this.phase!=='lobby')throw Error('A run is in progress. Rejoin using your previous session.');
   const token=crypto.randomBytes(20).toString('hex');let id=++this.counter;
-  const role=W.cast.findIndex((_,i)=>![...this.players.values()].some(a=>a.role===i));
+  const role=this.world.cast.findIndex((_,i)=>![...this.players.values()].some(a=>a.role===i));
   const p={id,role,name:String(name||NAMES[(id-1)%5]).trim().slice(0,20)||'Survivor',color:COLORS[(id-1)%5],connected:true,last:Date.now(),ready:false,x:24+(id%3-1)*.8,y:19+(id%2)*.8};
   this.resetPlayer(p);this.players.set(token,p);if(!this.host)this.host=p.id;return{token,p};
  }
- resetPlayer(p){Object.assign(p,{hp:100,stamina:100,rest:0,winded:false,sprinting:false,down:false,dead:false,bleed:0,x:6+(p.id%3)*.8,y:8+(p.id%2)*.9,aim:0,guns:{pistol:18},weapon:'pistol',reserve:74,meds:1,special:0,rolling:0,rollCD:0,rollAngle:0,kills:0,cd:0,rl:0,interact:0,input:{x:0,y:0,a:0,fire:false},lastAttack:0});}
+ resetPlayer(p){Object.assign(p,{boarded:false,hp:100,stamina:100,rest:0,winded:false,sprinting:false,down:false,dead:false,bleed:0,x:6+(p.id%3)*.8,y:8+(p.id%2)*.9,aim:0,guns:{pistol:18},weapon:'pistol',reserve:74,meds:this.world.courts&&p.role===0?2:1,special:0,rolling:0,rollCD:0,rollAngle:0,kills:0,cd:0,rl:0,interact:0,input:{x:0,y:0,a:0,fire:false},lastAttack:0});}
  disconnect(t){let p=this.players.get(t);if(p){p.connected=false;p.last=Date.now();p.input={x:0,y:0,a:p.aim,fire:false};this.chooseHost();}}
  remove(t){let p=this.players.get(t);if(!p)return;this.players.delete(t);this.chooseHost();}
  chooseHost(){if(![...this.players.values()].some(p=>p.id===this.host&&p.connected))this.host=[...this.players.values()].find(p=>p.connected)?.id||null;}
@@ -52,17 +53,25 @@ class Game{
  lobbyAction(p,msg){
   const t=msg.type;if(t==='input'){if(this.phase!=='playing')return;const x=Number(msg.x),y=Number(msg.y),a=Number(msg.a);p.input={at:Number.isFinite(msg.at)?msg.at:0,tick:this.tick,x:Number.isFinite(x)?clamp(x,-1,1):0,y:Number.isFinite(y)?clamp(y,-1,1):0,a:Number.isFinite(a)?clamp(a,-Math.PI,Math.PI):p.aim,sprint:msg.sprint===true,fire:msg.fire===true};return;}
   if(t==='choose'&&this.phase==='lobby'){
-   if(!Number.isInteger(msg.role)||!W.cast[msg.role]||[...this.players.values()].some(a=>a!==p&&a.role===msg.role))throw Error('Survivor unavailable.');
+   if(!Number.isInteger(msg.role)||!this.world.cast[msg.role]||[...this.players.values()].some(a=>a!==p&&a.role===msg.role))throw Error('Survivor unavailable.');
    p.role=msg.role;p.ready=false;return;
   }
   if(t==='ready'&&this.phase==='lobby'){p.ready=!p.ready;return;}
+  if(t==='mission'&&this.phase==='lobby'){
+   if(p.id!==this.host)throw Error('Only the host can change missions.');
+   if(typeof msg.courts!=='boolean'||msg.courts===this.world.courts)return;
+   this.world=msg.courts?W.createWorld(true):W;
+   this.resetWorld();
+   for(const member of this.players.values())member.ready=false;
+   return;
+  }
   if(t==='cutscenes'&&this.phase==='lobby'){
    if(p.id!==this.host)throw Error('Only the host can change cutscenes.');
    this.skipCutscenes=msg.skip===true;return;
   }
   if(t==='skipScene'&&this.phase==='cutscene'){
-   if(p.id!==this.host)throw Error('Only the host can skip the intro.');
-   this.start();return;
+   if(p.id!==this.host)throw Error('Only the host can skip the cutscene.');
+   this.finishScene();return;
   }
   if(t==='start'&&this.phase==='lobby'){if(p.id!==this.host)throw Error('Only the room host can begin.');if(![...this.players.values()].filter(a=>a.connected).every(a=>a.id===this.host||a.ready))throw Error('All connected survivors must ready up.');
    if(this.skipCutscenes)this.start();
@@ -71,20 +80,24 @@ class Game{
   }
   if(t==='lobby'&&this.phase==='ended'){if(p.id!==this.host)throw Error('Only the room host can return to lobby.');this.phase='lobby';this.resetWorld();for(const a of this.players.values()){this.resetPlayer(a);a.ready=false;}return;}
   if(this.phase!=='playing'||p.down||p.dead)return;
+  if(p.boarded){
+   if(t==='interact'&&p.interact<=0){p.boarded=false;p.interact=.35;}
+   return;
+  }
   if(p.rolling>0)return;
   if(t==='roll'){
-   if(p.rollCD>0||p.stamina<W.roll.cost||p.winded||this.pending.some(e=>e.p===p&&e.role!==4))return;
+   if(p.rollCD>0||p.stamina<this.world.roll.cost||p.winded||this.pending.some(e=>e.p===p&&e.role!==4))return;
    const {x,y,a}=p.input;
    p.rollAngle=x||y?Math.atan2(y,x):a;
-   p.rolling=W.roll.time;p.rollCD=W.roll.cool;p.stamina-=W.roll.cost;p.rest=.95;
-   p.sprinting=false;p.cd=Math.max(p.cd,W.roll.time);
+   p.rolling=this.world.roll.time;p.rollCD=this.world.roll.cool;p.stamina-=this.world.roll.cost;p.rest=.95;
+   p.sprinting=false;p.cd=Math.max(p.cd,this.world.roll.time);
    this.event('roll',p.x,p.y,'',{actor:p.id,a:p.rollAngle});return;
   }
   if(t==='special'&&!p.special)return this.special(p);
   if(t==='interact')return this.interact(p);
   if(t==='reload')return this.reload(p);
   if(t==='melee')return this.melee(p);
-  if(t==='heal'){if(p.meds<=0||p.hp>=100)throw Error('No first aid needed or available.');p.meds--;p.hp=Math.min(100,p.hp+(p.role===0?55:38));this.event('heal',p.x,p.y,'',{actor:p.id});return;}
+  if(t==='heal'){if(p.meds<=0||p.hp>=100)throw Error('No first aid needed or available.');p.meds--;p.hp=Math.min(100,p.hp+(!this.world.courts&&p.role===0?55:38));this.event('heal',p.x,p.y,'',{actor:p.id});return;}
   if(t==='weapon'){if(!GUNS[msg.weapon]||!Object.hasOwn(p.guns,msg.weapon))return;p.weapon=msg.weapon;p.rl=0;return;}
 
   if(t==='shove'&&!(p.shove>0)){
@@ -93,19 +106,107 @@ class Game{
     const a=Math.atan2(z.y-p.y,z.x-p.x);
     if(z.hp<=0||dist(z,p)>1.8||Math.cos(a-p.aim)<.25||this.wall(p,z))continue;
     z.alert=true;
-    z.stun=z.type===2?.36:1.1;
+    if(this.world.courts&&p.role===3){
+     z.rise=null;z.knockdown=1.5;z.stun=1.5;
+    }else z.stun=Math.max(z.stun||0,z.type===2?.36:1.1);
     const force=z.type===2?.04:.13;
-    for(let i=0;i<10;i++)W.move(z,Math.cos(a)*force,Math.sin(a)*force,.24,this.stage);
+    for(let i=0;i<10;i++)this.world.move(z,Math.cos(a)*force,Math.sin(a)*force,.24,this.stage);
    }
    this.event('shove',p.x,p.y,'',{actor:p.id,a:p.aim});
   }
  }
+ residentAbility(p){
+  const {role,x,y}=p,a=p.input.a??p.aim,skill=this.world.cast[role];
+  const targets=[],dx=Math.cos(a),dy=Math.sin(a);
+  const point=o=>({x:round(o.x),y:round(o.y)});
+  if(role===1){
+   p.special=skill.cool;
+   this.axes.push({owner:p.id,x,y,a,travel:0,windup:.2,landed:false});
+   this.event('ability',x,y,'',{actor:p.id,role,a,targets});
+   return;
+  }
+  if(role===0||role===2){
+   for(const ally of this.fighters()){
+    if(ally.boarded||dist(p,ally)>(role===0?5:6)||this.wall(p,ally))continue;
+    if(role===0){
+     if(ally.hp>=100)continue;
+     ally.hp=Math.min(100,ally.hp+35);
+    }else{
+     if(ally.stamina>=100&&!ally.rollCD&&!ally.winded)continue;
+     ally.stamina=100;ally.rollCD=0;ally.winded=false;ally.rest=0;
+    }
+    targets.push(point(ally));
+   }
+  }else if(role===4){
+   let from=p;
+   const struck=new Set();
+   for(let i=0;i<4;i++){
+    let next=null,range=i?3:5;
+    for(const z of this.zombies){
+     const d=dist(from,z);
+     if(z.hp<=0||struck.has(z)||d>range||this.wall(from,z))continue;
+     next=z;range=d;
+    }
+    if(!next)break;
+    struck.add(next);targets.push(point(next));this.hit(p,next,90);from=next;
+   }
+  }else{
+   for(const z of this.zombies){
+    if(z.hp<=0)continue;
+    const u=z.x-x,v=z.y-y,forward=u*dx+v*dy;
+    const d=Math.hypot(u,v);
+    if(d>7||forward<d*Math.cos(Math.PI/4)||!this.world.canSee(x,y,z.x,z.y,this.stage))continue;
+    z.alert=true;z.rise=null;z.confused=2;z.turnIn=0;
+    targets.push(point(z));
+   }
+  }
+  if(!targets.length){
+   this.event('notice',x,y,skill.skill+' — '+(role===0?'No injured survivors nearby.':role===2?'Squad already rested.':'No enemies in reach.'),{recipient:p.id});
+   return;
+  }
+  p.special=skill.cool;
+  this.event('ability',x,y,'',{actor:p.id,role,a,targets});
+ }
+ stepAxes(dt){
+  for(const axe of this.axes){
+   if(axe.landed)continue;
+   let time=dt;
+   if(axe.windup>0){
+    const owner=[...this.players.values()].find(p=>p.id===axe.owner);
+    if(owner){axe.x=owner.x;axe.y=owner.y;}
+    time-=axe.windup;axe.windup=Math.max(0,-time);
+    if(time<=0)continue;
+   }
+   const dx=Math.cos(axe.a),dy=Math.sin(axe.a);
+   const step=Math.min(10-axe.travel,time*16);
+   const wall=this.world.ray(axe.x,axe.y,axe.a,step+.08,this.stage);
+   let reach=Math.max(0,wall-.08),target=null;
+   // Sweep this tick's segment against enemy hit circles, keeping the first contact.
+   for(const z of this.zombies){
+    if(z.hp<=0)continue;
+    const x=z.x-axe.x,y=z.y-axe.y,r=z.type===2?.61:.42;
+    const along=x*dx+y*dy,across=x*dy-y*dx;
+    if(along<0||Math.abs(across)>r)continue;
+    const hit=Math.max(0,along-Math.sqrt(r*r-across*across));
+    if(hit>reach||this.wall(axe,z))continue;
+    reach=hit;target=z;
+   }
+   axe.x+=dx*reach;axe.y+=dy*reach;axe.travel+=reach;
+   if(target||wall<step+.08||axe.travel>=10-1e-8){
+    axe.landed=true;
+    const owner=[...this.players.values()].find(p=>p.id===axe.owner);
+    if(target)this.hit(owner,target,145);
+    this.event('bash',axe.x,axe.y);
+   }
+  }
+ }
  special(p){
-  const role=p.role,skill=W.cast[role];
+  if(this.world.courts)return this.residentAbility(p);
+  const role=p.role,skill=this.world.cast[role];
   let x=p.x,y=p.y;
   const a=p.input.a??p.aim;
   if(role===4){
-   const reach=Math.max(0,W.ray(x,y,a,6,this.stage)-.1);
+   const reach=Math.max(0,this.world.ray(x,y,a,6,this.stage)-.1);
    x+=reach*Math.cos(a);y+=reach*Math.sin(a);
   }
   this.pending.push({p,role,x,y,a,at:this.elapsed+skill.impact/1000});
@@ -120,7 +221,7 @@ class Game{
    x=p.x;y=p.y;
   }
   if(role===3){
-   const {range,halfAngle,damage}=W.cast[role].blast;
+   const {range,halfAngle,damage}=this.world.cast[role].blast;
    const dx=Math.cos(a),dy=Math.sin(a),limit=Math.cos(halfAngle);
    // One hit per target. Pellet trails show the spread without stacking damage.
    for(const z of this.zombies){
@@ -130,14 +231,14 @@ class Game{
    }
    const rays=Array.from({length:13},(_,i)=>{
     const angle=a+halfAngle*(i-6)/6;
-    return {angle,reach:W.ray(x,y,angle,range,this.stage)};
+    return {angle,reach:this.world.ray(x,y,angle,range,this.stage)};
    });
    this.noise({x,y});
    this.event('impact',x,y,'',{actor:p.id,role,a,rays});
    return;
   }
   const rays=(role===0?[-.48,-.24,0,.24,.48]:[]).map(off=>{
-   const angle=a+off,reach=W.ray(x,y,angle,7,this.stage);
+   const angle=a+off,reach=this.world.ray(x,y,angle,7,this.stage);
    return {angle,reach};
   });
   for(const ray of rays){
@@ -162,14 +263,22 @@ class Game{
  }
  start(){
   this.resetWorld();this.phase='playing';
+  if(this.world.courts){
+   const {layout,layouts,batteries:sites}=this.world.neighborhood;
+   // Skip the previous layout when restarting in the same room.
+   const draw=crypto.randomInt(layouts-(layout==null?0:1));
+   this.world.setRoadblocks(layout!=null&&draw>=layout?draw+1:draw);
+   Object.assign(this.world.goals[0],sites[crypto.randomInt(sites.length)]);
+  }
   for(const p of this.players.values()){this.resetPlayer(p);p.shove=0;}
   this.scaleTo(this.fighters().length);
   const locations=[[15,8],[18,5],[17,34],[23,19],[29,9],[40,38],[44,17],[51,24],[55,28],[66,17],[72,10],[17,13],[16,18],[7,20],[11,18],[18,27],[15,35],[9,32],[7,29],[23,22],[27,17],[31,20],[27,34],[32,36],[24,10],[32,6],[36,9],[39,17],[42,23],[38,27],[41,35],[50,27],[53,32],[58,22],[61,17],[65,12],[70,8],[73,14],[65,31],[57,12],[60,30]];
+  if(this.world.courts)locations.push([6,49],[11,50],[17,46],[17,59],[5,61],[10,54],[23,50],[31,50],[33,55],[38,48],[40,59],[52,48],[54,56],[60,50],[65,55],[70,48],[79,54],[74,61]);
   for(const [x,y] of locations)this.placeResident(x+.5,y+.5,x>50&&x%5===0?2:x>14&&(y%3===0||y%5===0)?1:0);
   for(let i=0;i<this.fighters().length-1;i++){
    packs[i].forEach(([x,y],j)=>this.spawn(x+.5,y+.5,j===5?2:(j+i)%3===0?1:0));
   }
-  this.event('notice',7,8,'Find the security card. Follow the amber route.');
+  this.event('notice',7,8,this.world.courts?'Search buildings and garages for a working car battery.':'Find the security card. Follow the amber route.');
  }
  fighters(){
   return [...this.players.values()].filter(p=>p.connected&&!p.down&&!p.dead);
@@ -200,16 +309,16 @@ class Game{
   this.spawn(x,y,type,false,sleepers.get(Math.floor(x)+','+Math.floor(y)));
  }
  spawn(x,y,type=0,alert=false,seatAngle){
-  if(W.blocked(x,y,.27,this.stage)||(this.zombies.length>=70&&this.zombies.filter(z=>W.level(z.x)===W.level(x)).length>=70))return;
+  if(this.world.blocked(x,y,.27,this.stage)||(this.zombies.length>=70&&this.zombies.filter(z=>this.world.level(z.x)===this.world.level(x)).length>=70))return;
   this.zombies.push({id:++this.nextZombie,x,y,hp:this.tier.hp[type],type,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0});
  }
- wall(a,b){return W.crossesWall(a.x,a.y,b.x,b.y,this.stage);}
+ wall(a,b){return this.world.crossesWall(a.x,a.y,b.x,b.y,this.stage);}
  event(type,x,y,text='',other={}){this.events.push({id:++this.eventId,time:round(this.elapsed),type,x:round(x),y:round(y),text,...other});if(this.events.length>48)this.events.shift();}
 
  enterFloor(p,link){
   if(this.pending.some(e=>e.p===p))return;
   p.x=link.tx;p.y=link.ty;p.interact=.6;
-  const n=W.level(p.x);
+  const n=this.world.level(p.x);
   if(!n||this.visitedFloors.has(n))return;
   this.visitedFloors.add(n);
   const ambush=n===1?
@@ -218,17 +327,50 @@ class Game{
   const count=ambush.length-8+2*(this.fighters().length-1);
   ambush.slice(0,count).forEach(([x,y],i)=>this.placeResident(x+.5,y+.5,i===6||i===13?2:i%3===1?1:0));
  }
+ finishScene(){
+  if(this.departing)this.phase='ended';
+  else this.start();
+ }
+ checkVan(){
+  if(!this.world.courts||this.stage!==3)return false;
+  const team=[...this.players.values()].filter(a=>a.connected&&!a.dead);
+  if(!team.length||team.some(a=>!a.boarded))return false;
+  this.departing=true;this.sceneTime=0;
+  this.phase=this.skipCutscenes?'ended':'cutscene';
+  this.result='Evacuation complete. Everyone is aboard. The van pulls away.';
+  return true;
+ }
+ courtsAction(p){
+  const goal=this.world.goals[this.stage];
+  this.event('repair',goal.x,goal.y);
+  if(this.stage===3){
+   p.boarded=true;p.sprinting=false;p.x=goal.x;p.y=goal.y;
+   if(!this.checkVan())this.event('notice',p.x,p.y,p.name+' boarded. Waiting for the squad.');
+   return;
+  }
+  this.stage++;
+  if(this.stage===2){
+   for(let i=0;i<this.tier.yard;i++)this.spawn(48.5+i%2,25.5+Math.floor(i/2),1,true);
+  }
+  this.event('notice',p.x,p.y,['','Battery secured. Release the town gate.','Gate open. Take the battery east to County Auto.','Engine running. Everyone must board the van.'][this.stage]);
+ }
+ nearbyPack(p){
+  if(!this.world.courts||p.role===4||!p.connected||p.down||p.dead||p.boarded)return false;
+  return this.fighters().some(a=>a.role===4&&!a.boarded&&dist(p,a)<1.8&&!this.wall(p,a));
+ }
+ packWait(){return Math.max(0,Math.ceil(this.packReadyAt-this.elapsed-1e-8));}
  interact(p){
   if(p.interact>0)return;p.interact=.28;
   const near=o=>dist(p,o)<1.8&&!this.wall(p,o);
   const friend=[...this.players.values()].find(a=>a.connected&&a.down&&near(a));
   if(friend){friend.down=false;friend.bleed=0;friend.hp=45;this.event('notice',p.x,p.y,friend.name+' revived');return;}
-  const link=W.passage(p,this.stage);
+  const link=this.world.passage(p,this.stage);
   if(link)return this.enterFloor(p,link);
-  const goal=W.goals[this.stage];
-  if(near(goal)&&this.stage!==3){
+  const goal=this.world.goals[this.stage];
+  if(near(goal)&&(this.world.courts||this.stage!==3)){
+   if(this.world.courts)return this.courtsAction(p);
    if(this.stage===4){
-    if([...this.players.values()].some(a=>a.connected&&!a.dead&&!W.safe(a))){
+    if([...this.players.values()].some(a=>a.connected&&!a.dead&&!this.world.safe(a))){
      this.event('notice',p.x,p.y,'Bring every living squad member inside Firehouse 9.');return;
     }
     this.phase='ended';this.result='Evacuation complete. Firehouse 9 sealed.';return;
@@ -239,30 +381,64 @@ class Game{
    this.event('notice',p.x,p.y,['','Card acquired. Take the service stairs down to B1.','Power online. Freight lift unlocked in B2 and the bay.','Alarm triggered! Hold for 22 seconds.'][this.stage]);
    this.event('repair',p.x,p.y);return;
   }
-  const item=W.nearestPickup(p,this.loot,this.stage);
-  if(!item)return;
+  if(this.world.courts&&p.role===1){
+   const index=this.axes.findIndex(o=>o.landed&&o.owner===p.id&&near(o));
+   if(index>=0){
+    this.axes.splice(index,1);p.special*=.5;
+    this.event('loot',p.x,p.y,'Axe recovered · '+Math.ceil(p.special)+'s remaining');
+    return;
+   }
+  }
+  const item=this.world.nearestPickup(p,this.loot,this.stage);
+  if(!item){
+   if(this.nearbyPack(p)&&!this.packWait()){
+    const {rounds,cooldown}=this.world.pack;
+    this.packReadyAt=this.elapsed+cooldown;
+    p.reserve+=rounds;
+    this.event('loot',p.x,p.y,'+'+rounds+' ammo from Priya’s backpack',{recipient:p.id});
+   }
+   return;
+  }
   if(item.type==='med')p.meds++;
-  else if(item.type==='ammo')p.reserve+=p.role===4?72:48;
+  else if(item.type==='ammo')p.reserve+=!this.world.courts&&p.role===4?72:48;
   else{p.guns[item.type]=GUNS[item.type].cap;p.weapon=item.type;p.rl=0;}
   this.loot.splice(this.loot.indexOf(item),1);
-  this.event('loot',p.x,p.y,({ammo:p.role===4?'+72 ammo':'+48 ammo',med:'+1 first aid',rifle:'Carbine equipped',shotgun:'Shotgun equipped'})[item.type]);
+  this.event('loot',p.x,p.y,({ammo:!this.world.courts&&p.role===4?'+72 ammo':'+48 ammo',med:'+1 first aid',rifle:'Carbine equipped',shotgun:'Shotgun equipped',nailgun:'Nail gun equipped · 4'})[item.type]);
  }
- reload(p){const g=GUNS[p.weapon];if(p.rl<=0&&p.reserve>0&&p.guns[p.weapon]<g.cap){p.rl=g.reload*(p.role===3?.65:1);this.event('reload',p.x,p.y);}}
+ reload(p){const g=GUNS[p.weapon];if(p.rl<=0&&p.reserve>0&&p.guns[p.weapon]<g.cap){p.rl=g.reload*(!this.world.courts&&p.role===3?.65:1);this.event('reload',p.x,p.y);}}
  noise(p){
   for(const z of this.zombies){
-   if(z.alert||W.level(p.x)!==W.level(z.x)||dist(z,p)>=13)continue;
-   if(z.rise===-1&&W.field(p.x,p.y,this.stage)[W.cell(z.x,z.y)]<0)continue;
+   if(z.alert||this.world.level(p.x)!==this.world.level(z.x)||dist(z,p)>=13)continue;
+   if(z.rise===-1&&this.world.field(p.x,p.y,this.stage)[this.world.cell(z.x,z.y)]<0)continue;
    z.alert=true;
   }
  }
- shoot(p){const g=GUNS[p.weapon];if(p.cd>0||p.rl>0||p.guns[p.weapon]<=0){if(p.guns[p.weapon]<=0)this.reload(p);return;}p.guns[p.weapon]--;p.cd=g.cool;
+ shoot(p){
+  const g=GUNS[p.weapon];
+  if(p.cd>0||p.rl>0||p.guns[p.weapon]<=0){if(p.guns[p.weapon]<=0)this.reload(p);return;}p.guns[p.weapon]--;p.cd=g.cool;
   this.noise(p);
-  let rays=p.weapon==='shotgun'?[-.18,-.09,0,.09,.18]:[0];for(let off of rays){let a=p.aim+off,dx=Math.cos(a),dy=Math.sin(a),target=null,best=W.ray(p.x,p.y,a,g.range,this.stage);for(const z of this.zombies){if(z.hp<=0)continue;let vx=z.x-p.x,vy=z.y-p.y,t=vx*dx+vy*dy,perp=Math.abs(vx*dy-vy*dx);if(t>.08&&t<best&&perp<(z.type===2?.56:.34)&&!this.wall(p,z)){best=t;target=z;}}if(target)this.hit(p,target,g.damage);if(off===0)this.event('shot',p.x,p.y,'',{a:round(a),range:round(best),actor:p.id,gun:p.weapon});}}
- melee(p){if(p.cd>0)return;p.cd=.65;let best=this.zombies.filter(z=>z.hp>0&&!this.wall(p,z)&&dist(p,z)<1.5&&Math.cos(Math.atan2(z.y-p.y,z.x-p.x)-p.aim)>.15).sort((a,b)=>dist(a,p)-dist(b,p))[0];this.event('melee',p.x,p.y,'',{actor:p.id,a:round(p.aim)});if(best)this.hit(p,best,34);}
- hit(p,z,dmg){z.alert=true;z.hp-=dmg;if(z.hp<=0){p.kills++;this.kills++;this.event('kill',z.x,z.y,'',{enemy:z.id,kind:z.type,a:z.aim,seated:z.rise!=null&&z.rise<.55});}else this.event('hit',z.x,z.y,'',{enemy:z.id});}
+
+  const rays=p.weapon==='shotgun'?[-.18,-.09,0,.09,.18]:[0];
+  for(const off of rays){
+   const a=p.aim+off,dx=Math.cos(a),dy=Math.sin(a);
+   let target=null,best=this.world.ray(p.x,p.y,a,g.range,this.stage);
+   for(const z of this.zombies){
+    if(z.hp<=0)continue;
+    const vx=z.x-p.x,vy=z.y-p.y,t=vx*dx+vy*dy,perp=Math.abs(vx*dy-vy*dx);
+    if(t<=.08||t>=best||perp>=(z.type===2?.56:.34)||this.wall(p,z))continue;
+    // A nail keeps the full ray to the first obstacle. Other rounds stop at the nearest enemy.
+    if(g.pierces)this.hit(p,z,g.damage);
+    else{best=t;target=z;}
+   }
+   if(target)this.hit(p,target,g.damage);
+   if(off===0)this.event('shot',p.x,p.y,'',{a:round(a),range:round(best),actor:p.id,gun:p.weapon});
+  }
+ }
+ melee(p){if(p.cd>0)return;p.cd=.65;let best=this.zombies.filter(z=>z.hp>0&&!this.wall(p,z)&&dist(p,z)<1.5&&Math.cos(Math.atan2(z.y-p.y,z.x-p.x)-p.aim)>.15).sort((a,b)=>dist(a,p)-dist(b,p))[0];this.event('melee',p.x,p.y,'',{actor:p.id,a:round(p.aim)});if(best)this.hit(p,best,this.world.courts&&p.role===1?55:34);}
+ hit(p,z,dmg){z.alert=true;z.hp-=dmg;if(z.hp<=0){if(p)p.kills++;this.kills++;this.event('kill',z.x,z.y,'',{enemy:z.id,kind:z.type,a:z.aim,seated:z.rise!=null&&z.rise<.55});}else this.event('hit',z.x,z.y,'',{enemy:z.id});}
  hurt(p,dmg,enemy){
-  if(p.down||p.dead||p.rolling>.09||!(dmg>0))return;
-  const lost=Math.min(p.hp,Math.round(dmg*(p.role===1?.75:1)));
+  if(p.boarded||p.down||p.dead||p.rolling>.09||!(dmg>0))return;
+  const lost=Math.min(p.hp,Math.round(dmg*(!this.world.courts&&p.role===1?.75:1)));
   if(!lost)return;
   p.hp-=lost;
   this.event('bite',p.x,p.y,'',{enemy,actor:p.id,role:p.role,lost});
@@ -272,10 +448,26 @@ class Game{
   }
  }
  zombieStep(z,dt,alive){
-  z.cd-=dt;z.stun=Math.max(0,z.stun-dt);if(z.stun)return;
+  z.cd-=dt;
+  const knocked=z.knockdown>1e-8;
+  z.stun=Math.max(0,z.stun-dt);
+  if(z.knockdown)z.knockdown=Math.max(0,z.knockdown-dt);
+  if(z.confused>1e-8){
+   z.confused=Math.max(0,z.confused-dt);
+   if(knocked||z.stun>0)return;
+   if(z.turnIn<=0){
+    z.aim=Math.random()*Math.PI*2;z.turnIn=.25+Math.random()*.35;
+   }
+   z.turnIn-=dt;
+   const x=z.x,y=z.y,speed=this.tier.speed[z.type]*.75;
+   this.world.move(z,Math.cos(z.aim)*speed*dt,Math.sin(z.aim)*speed*dt,.24,this.stage);
+   if(x===z.x&&y===z.y)z.turnIn=0;
+   return;
+  }
+  if(knocked||z.stun>0)return;
   if(z.rise!=null){
    if(z.rise<0){
-    if(!z.alert&&!alive.some(p=>!p.down&&W.level(p.x)===W.level(z.x)&&dist(z,p)<(p.sprinting?5:2.65)&&!this.wall(z,p)))return;
+    if(!z.alert&&!alive.some(p=>!p.down&&this.world.level(p.x)===this.world.level(z.x)&&dist(z,p)<(p.sprinting?5:2.65)&&!this.wall(z,p)))return;
     z.alert=true;z.rise=0;
    }
    z.rise+=dt/(z.type===1?.82:1.22);
@@ -284,10 +476,10 @@ class Game{
   }
   let target=null,best=Infinity;
   for(const p of alive){
-   if(W.level(p.x)!==W.level(z.x))continue;
+   if(this.world.level(p.x)!==this.world.level(z.x))continue;
    const d=dist(p,z);
    if(!z.alert&&(d>10||this.wall(z,p)))continue;
-   const cost=W.field(p.x,p.y,this.stage)[W.cell(z.x,z.y)];
+   const cost=this.world.field(p.x,p.y,this.stage)[this.world.cell(z.x,z.y)];
    if(cost>=0&&cost+d*.1<best){best=cost+d*.1;target=p;}
   }
   if(!target)return;
@@ -295,24 +487,24 @@ class Game{
   if(dist(z,target)<.82&&!this.wall(z,target)){
    if(z.cd<=0){this.hurt(target,[14,10,28][z.type],z.id);z.cd=.83;}return;
   }
-  const dest=this.wall(z,target)?W.route(z,target,this.stage,1)[0]||target:target;
+  const dest=this.wall(z,target)?this.world.route(z,target,this.stage,1)[0]||target:target;
   z.aim=Math.atan2(dest.y-z.y,dest.x-z.x);
   const speed=this.tier.speed[z.type];
   let dx=Math.cos(z.aim),dy=Math.sin(z.aim);
   for(const o of this.zombies){
-   if(o===z||W.level(o.x)!==W.level(z.x))continue;
+   if(o===z||this.world.level(o.x)!==this.world.level(z.x))continue;
    const a=z.x-o.x,b=z.y-o.y,d=a*a+b*b;
    if(d<.43&&d>.001){dx+=a*.33/d;dy+=b*.33/d;}
   }
   const len=Math.max(1,Math.hypot(dx,dy));
-  W.move(z,dx*speed*dt/len,dy*speed*dt/len,.24,this.stage);
+  this.world.move(z,dx*speed*dt/len,dy*speed*dt/len,.24,this.stage);
  }
  dialogueStep(alive){
   // Let the squad enter together before choosing. Every client gets the same speaker.
   const rooms=new Map();
   for(const p of alive){
-   const area=W.roomAt(p.x,p.y);
-   if(!W.dialogue[area]||this.roomVisits.get(area)===Infinity)continue;
+   const area=this.world.roomAt(p.x,p.y);
+   if(!this.world.dialogue[area]||this.roomVisits.get(area)===Infinity)continue;
    if(!rooms.has(area))rooms.set(area,[]);
    rooms.get(area).push(p);
    if(!this.roomVisits.has(area))this.roomVisits.set(area,this.elapsed+.65);
@@ -325,7 +517,7 @@ class Game{
    if((area===3&&this.stage>0)||(area===4&&this.stage>1)||(area===7&&this.stage>3))continue;
    const options=party.length>1?party.filter(p=>p.id!==this.lastSpeaker):party;
    const p=options[Math.floor(Math.random()*options.length)];
-   this.event('talk',p.x,p.y,W.dialogue[area][p.role],{actor:p.id,area});
+   this.event('talk',p.x,p.y,this.world.dialogue[area][p.role],{actor:p.id,area});
    this.lastSpeaker=p.id;this.nextLine=this.elapsed+4.6;
    break;
   }
@@ -333,7 +525,7 @@ class Game{
  step(dt){
   if(this.phase==='cutscene'){
    this.sceneTime+=dt;
-   if(this.sceneTime+1e-8>=W.introDuration)this.start();
+   if(this.sceneTime+1e-8>=(this.departing?this.world.outroDuration:this.world.introDuration))this.finishScene();
    return;
   }
   if(this.phase!=='playing')return;
@@ -341,35 +533,41 @@ class Game{
   const all=[...this.players.values()];
   if(!all.some(p=>p.connected))return;
   this.elapsed+=dt;
-  const alive=all.filter(p=>p.connected&&!p.down&&!p.dead);
+  if(this.checkVan())return;
+  const alive=all.filter(p=>p.connected&&!p.down&&!p.dead&&!p.boarded);
+  if(this.world.courts&&this.stage===0&&!this.batterySeen){
+   const battery=this.world.goals[0];
+   this.batterySeen=alive.some(p=>dist(p,battery)<5&&this.world.canSee(p.x,p.y,battery.x,battery.y,this.stage));
+   if(this.batterySeen)this.event('notice',battery.x,battery.y,'Working battery spotted. Follow the amber route.');
+  }
   this.scaleTo(alive.length);
-  if(!alive.length){
+  if(!alive.length&&!all.some(p=>p.connected&&p.boarded)){
    if(!this.wipeAt)this.wipeAt=this.elapsed+1.55;
    for(const p of all)if(p.down&&p.connected)p.bleed=Math.max(0,p.bleed-dt);
    if(this.elapsed<this.wipeAt)return;
-   this.phase='ended';this.result='Squad lost. The hospital remains under quarantine.';return;}
+   this.phase='ended';this.result=this.world.courts?'Squad lost. Cedar Courts has fallen.':'Squad lost. The hospital remains under quarantine.';return;}
   this.wipeAt=0;this.dialogueStep(alive);
-  for(const p of all){if(!p.connected||p.dead)continue;p.special=Math.max(0,p.special-dt);p.rollCD=Math.max(0,p.rollCD-dt);p.shove=Math.max(0,p.shove-dt);p.cd=Math.max(0,p.cd-dt);p.interact=Math.max(0,p.interact-dt);if(p.down){p.bleed-=dt;if(p.bleed<=0){p.down=false;p.dead=true;}continue;}if(p.rl>0){p.rl-=dt;if(p.rl<=0){let g=GUNS[p.weapon],n=Math.min(g.cap-p.guns[p.weapon],p.reserve);p.reserve-=n;p.guns[p.weapon]+=n;p.rl=0;}}let {x,y,a,fire}=p.input;p.aim=a;let l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}const running=l>.1&&p.input.sprint&&!p.winded&&p.stamina>0;
+  for(const p of all){if(!p.connected||p.dead)continue;if(p.boarded){p.interact=Math.max(0,p.interact-dt);continue;}p.special=Math.max(0,p.special-dt);p.rollCD=Math.max(0,p.rollCD-dt);p.shove=Math.max(0,p.shove-dt);p.cd=Math.max(0,p.cd-dt);p.interact=Math.max(0,p.interact-dt);if(p.down){p.bleed-=dt;if(p.bleed<=0){p.down=false;p.dead=true;}continue;}if(p.rl>0){p.rl-=dt;if(p.rl<=0){let g=GUNS[p.weapon],n=Math.min(g.cap-p.guns[p.weapon],p.reserve);p.reserve-=n;p.guns[p.weapon]+=n;p.rl=0;}}let {x,y,a,fire}=p.input;p.aim=a;let l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}const running=l>.1&&p.input.sprint&&!p.winded&&p.stamina>0;
    if(p.rolling>0){
-    const d=W.roll.speed*Math.min(dt,p.rolling);
-    W.move(p,d*Math.cos(p.rollAngle),d*Math.sin(p.rollAngle),.27,this.stage);
+    const d=this.world.roll.speed*Math.min(dt,p.rolling);
+    this.world.move(p,d*Math.cos(p.rollAngle),d*Math.sin(p.rollAngle),.27,this.stage);
     p.rolling=Math.max(0,p.rolling-dt-1e-10);
     continue;
    }
    const speed=running?4.55:2.7,px=p.x,py=p.y;
-   W.move(p,x*speed*dt,y*speed*dt,.27,this.stage);
+   this.world.move(p,x*speed*dt,y*speed*dt,.27,this.stage);
    p.sprinting=!!running&&(p.x!==px||p.y!==py);
    if(p.sprinting){
-    p.stamina=Math.max(0,p.stamina-(p.role===2?12:18)*dt);p.rest=.85;
+    p.stamina=Math.max(0,p.stamina-(!this.world.courts&&p.role===2?12:18)*dt);p.rest=.85;
     if(!p.stamina)p.winded=true;
    }else{
     p.rest=Math.max(0,p.rest-dt);
-    if(!p.rest)p.stamina=Math.min(100,p.stamina+14*dt);
+    if(!p.rest)p.stamina=Math.min(100,p.stamina+(this.world.courts&&p.role===2?22:14)*dt);
     if(p.stamina>=25)p.winded=false;
    }
    if(fire)this.shoot(p);}
 
-  if(this.stage===3){
+  if(!this.world.courts&&this.stage===3){
    this.hold-=dt;this.wave-=dt;
    if(this.wave<=0){
     const round=this.waveIndex++;
@@ -389,12 +587,15 @@ class Game{
   for(let i=this.pending.length-1;i>=0;i--){
    if(this.pending[i].at<=this.elapsed+1e-8)this.resolveSpecial(this.pending.splice(i,1)[0]);
   }
+  this.stepAxes(dt);
   for(const z of this.zombies)if(z.hp>0)this.zombieStep(z,dt,alive);
   this.zombies=this.zombies.filter(z=>z.hp>0);
  }
- lobbyView(p){return{type:'lobby',skipCutscenes:this.skipCutscenes,phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
+ lobbyView(p){return{courts:this.world.courts,type:'lobby',skipCutscenes:this.skipCutscenes,phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
  frame(p){
-  if(this.phase==='cutscene')return {type:'cutscene',time:this.sceneTime,host:this.host,you:p.id};
-  return {type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed)]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?W.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?W.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  if(this.phase==='cutscene')return {courts:this.world.courts,type:'cutscene',departing:this.departing,time:this.sceneTime,host:this.host,you:p.id};
+  const effects={};
+  for(const z of this.zombies)if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
+  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};
