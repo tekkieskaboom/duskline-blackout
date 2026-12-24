@@ -2,7 +2,7 @@
  const w=factory(false);if(typeof module==='object')module.exports=w;else root.WORLD=w;
 })(globalThis,function createWorld(courts){
  'use strict';
- const W=174,H=courts?66:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
+ const W=courts?250:174,H=courts?66:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
  function rect(x,y,w,h,t){for(let j=y;j<y+h;j++)tiles.fill(t,j*W+x,j*W+x+w);}
  function room(x,y,w,h,name,t=1){rect(x,y,w,h,t);rooms.push({x,y,w,h,name});}
  room(2,3,11,11,'ICU  /  04');room(15,4,5,34,'NORTH SPINE');
@@ -16,7 +16,7 @@
  for(const a of [[52,9,4,13],[58,26,5,12],[48,35,6,4],[62,5,3,9],[67,18,2,10],[24,6,6,2],[29,32,2,5],[39,20,2,5]])rect(...a,0);
  // Disconnected tile ranges keep collision, pathfinding and sight on one floor.
  const levels=[{x:0,w:86,name:'G'},{x:86,w:44,name:'B1'},{x:130,w:44,name:'B2'}];
- const level=x=>courts||x<86?0:x<130?1:2;
+ const level=x=>courts?(x<124?0:1+Math.floor((x-124)/42)):x<86?0:x<130?1:2;
  room(89,4,12,11,'B1 / LANDING',2);
  room(89,18,15,23,'LAUNDRY');
  room(107,24,19,17,'LINEN DEPOT');
@@ -69,7 +69,10 @@
  connect(42,19,157,6,'Ambulance bay','B2',2);
  function objective(p,stage){
   const n=level(p.x);
-  if(courts)return goals[stage];
+  if(courts){
+   if(stage>=2&&(n||p.x<85))return neighborhood.club.forward[n];
+   return goals[stage];
+  }
   if(stage===1&&n!==2)return links[n*2];
   if(stage>=2&&n)return links[n===1?1:5];
   return goals[stage];
@@ -122,7 +125,8 @@
   lot(21,2,9,8,'108',25);lot(30,3,4,7,'108A',31,1,true);
   lot(21,31,11,8,'PIZZA',26,-1);
   lot(56,3,7,8,'112',59);lot(69,2,5,7,'114A',70,1,true);
-  lot(75,3,10,10,'CLUBHOUSE',79);entry(75,9,1,3,true);
+  // Solid facade and walkable portico. Only the main doors lead inside.
+  rect(75,3,10,7,0);rect(75,10,10,3,2);
   lot(56,19,8,7,'116',59,-1);lot(70,19,11,6,'118',74,-1);
   // Side entrances and attached garages have interior connecting doors.
   for(const a of [[9,6,2,2],[29,6,2,2],[5,23,2,1],[12,34,1,2],[31,34,1,2],[63,22,1,2]])entry(...a,a[3]>1);
@@ -135,7 +139,7 @@
   rect(55,32,9,3,2);rect(64,32,5,2,6);rect(57,29,7,7,6);rect(60,35,2,5,2);
   site.water=site.water.filter(([x,y])=>!tiles[x+y*W]);
   for(const x of [57,63])for(const y of [29,35])asset('post',x,y);
-  for(const [x,y] of [[4,5],[4,19],[10,36],[23,4],[29,35],[57,5],[57,22],[77,21],[82,7]])asset('sofa',x,y,1,2);
+  for(const [x,y] of [[4,5],[4,19],[10,36],[23,4],[29,35],[57,5],[57,22],[77,21],[83,10]])asset('sofa',x,y,1,2);
   for(const [x,y] of [[11,4],[31,4],[70,4]])asset('bench',x,y,2,1);
   for(const [x,y] of [[4,11],[9,30],[23,11],[29,30],[57,12],[73,12],[61,18],[72,18],[81,13]])asset('mail',x,y);
   for(const [x,y] of [[2,12],[13,22],[3,42],[13,38],[21,20],[33,23],[33,37],[41,7],[43,16],[48,6],[48,35],[56,27],[58,38],[66,27],[70,26],[82,27],[63,41],[81,43],[83,20]])asset('tree',x,y);
@@ -143,7 +147,7 @@
   asset('swings',23,19,4,1);asset('slide',30,20,2,3);
   asset('table',58,31,2,1);asset('table',7,5,2,1);asset('table',24,34,2,1);
   for(const [x,y] of [[6,8],[17,12],[17,27],[7,34],[7,20],[25,20],[35,8],[40,28],[42,35],[50,28],[53,16],[61,33],[67,13],[80,10]])lights.push({x,y});
-  const zones=[[2,3,12,8,'104 / CEDAR'],[15,2,5,42,'CEDAR AVE'],[2,18,11,6,'LAUNDRY'],[3,31,10,9,'GUARD OFFICE'],[34,2,10,10,'POWER COURT'],[22,18,12,6,'PLAYGROUND'],[21,31,11,8,'PIZZA SHOP'],[36,20,9,19,'CAR PARK'],[47,1,9,44,'MARKET ST'],[56,14,28,4,'MURAL LANE'],[75,3,10,10,'CLUBHOUSE'],[57,29,7,7,'LAKE GAZEBO'],[21,2,13,8,'108 / CEDAR'],[56,3,7,8,'112 / MARKET'],[69,3,5,8,'114 / GARAGE'],[56,19,8,7,'116 / MURAL'],[70,19,11,6,'118 / MURAL']];
+  const zones=[[2,3,12,8,'104 / CEDAR'],[15,2,5,42,'CEDAR AVE'],[2,18,11,6,'LAUNDRY'],[3,31,10,9,'GUARD OFFICE'],[34,2,10,10,'POWER COURT'],[22,18,12,6,'PLAYGROUND'],[21,31,11,8,'PIZZA SHOP'],[36,20,9,19,'CAR PARK'],[47,1,9,44,'MARKET ST'],[56,14,28,4,'MURAL LANE'],[75,3,10,10,'COUNTRY CLUB'],[57,29,7,7,'LAKE GAZEBO'],[21,2,13,8,'108 / CEDAR'],[56,3,7,8,'112 / MARKET'],[69,3,5,8,'114 / GARAGE'],[56,19,8,7,'116 / MURAL'],[70,19,11,6,'118 / MURAL']];
   for(const [x,y,w,h,name] of zones)rooms.push({x,y,w,h,name});
   // Mural Lane continues past the town boundary to a roadside repair shop.
   rect(85,6,20,17,4);road(83,14,22,4);rect(105,13,1,6,0);
@@ -193,12 +197,93 @@
   pickups.splice(11);
   for(const [id,x,y] of [[0,11,7],[1,6,21],[4,26,22],[6,32,8],[9,60,33],[10,67,16]])Object.assign(pickups[id],{x:x+.5,y:y+.5});
   for(const [type,spots] of [
-   ['ammo',[[11,8],[24,6],[9,32],[29,21],[5,48],[10,60],[24,50],[39,51],[58,8],[77,7],[61,49],[74,50],[92,10]]],
+   ['ammo',[[11,8],[24,6],[9,32],[29,21],[5,48],[10,60],[24,50],[39,51],[58,8],[76,11],[61,49],[74,50],[92,10]]],
    ['shotgun',[[11,49],[71,7],[70,49]]],
-   ['rifle',[[25,5],[27,49],[81,10]]],
+   ['rifle',[[25,5],[27,49],[82,11]]],
    ['nailgun',[[12,5],[7,47],[63,49]]],
    ['med',[[17,51],[38,58],[71,51]]]
   ])for(const [x,y] of spots)pickups.push({id:pickups.length,type,x:x+.5,y:y+.5});
+  // The county line has no walkable shoulder. Keep sight open over the barricades.
+  site.closure=[[85,6,1,6],[85,12,1,6],[85,18,1,5]];
+  for(let y=6;y<23;y++)obstacles[y*W+85]=LOW_COVER;
+  site.club={fixtures:[],supplies:[],guards:[],exits:[]};
+  const club=site.club;
+  function floor(x,name,guards){
+   levels.push({x,w:42,h:36,name});
+   club.guards.push(guards.map(([u,v])=>[x+u+.5,v+.5]));
+   return x;
+  }
+  // Each room offers two provision sites. The server selects one per run.
+  function hall(x,y,w,h,name,style=1){
+   room(x,y,w,h,name,style);
+   lights.push({x:x+w/2,y:y+h/2});
+   club.supplies.push([[x+1,y+1,'ammo'],[x+w-2,y+h-2,'med']].map(([i,j,type])=>{
+    const item={id:pickups.length,x:i+.5,y:j+.5,type};
+    pickups.push(item);return item.id;
+   }));
+  }
+  function fixture(kind,x,y,w,h){
+   club.fixtures.push({kind,x,y,w,h});
+   for(let j=y;j<y+h;j++)obstacles.fill(kind==='pool'?LOW_COVER:1,j*W+x,j*W+x+w);
+  }
+  function doors(base,...openings){
+   for(const [x,y,w=1,h=3] of openings)rect(base+x,y,w,h,2);
+  }
+  const g=floor(124,'CLUB 1F',[[6,16],[19,10],[32,23],[37,6],[12,27],[22,18]]);
+  hall(g+2,21,15,13,'GRAND FOYER');
+  hall(g+2,2,15,18,'GYM',2);
+  hall(g+18,2,22,13,'INDOOR POOL',3);
+  hall(g+18,16,12,18,'DINING ROOM');
+  hall(g+31,16,9,18,'KITCHEN',2);
+  doors(g,[6,20,3,1],[17,7],[23,15,3,1],[30,21],[30,29]);
+  fixture('desk',g+6,25,6,2);
+  for(const x of [5,9,13])fixture('treadmill',g+x,5,2,5);
+  fixture('weights',g+11,14,4,2);
+  fixture('pool',g+22,5,14,7);
+  for(const y of [19,25,30])for(const x of [20,26])fixture('banquet',g+x,y,2,2);
+  fixture('range',g+37,18,2,9);fixture('island',g+33,23,2,4);
+
+  const u=floor(166,'CLUB 2F',[[6,17],[24,14],[32,18],[27,29],[12,7],[21,24]]);
+  hall(u+2,2,11,9,'BOARDROOM');
+  hall(u+14,2,12,9,'MEETING ROOM');
+  hall(u+27,2,13,9,'CONFERENCE ROOM');
+  hall(u+2,12,7,22,'WEST GALLERY');
+  hall(u+10,12,22,12,'GRAND BALLROOM',4);
+  hall(u+33,12,7,22,'SERVICE LANDING');
+  for(let i=0;i<3;i++){
+   const x=u+10+i*8;
+   hall(x,25,6,9,'GUEST BEDROOM 20'+(i+1));
+   fixture('bed',x+2,27,3,4);
+  }
+  for(const x of [5,17,30])fixture('desk',u+x,5,5,2);
+  for(const x of [13,27])for(const y of [14,20])fixture('banquet',u+x,y,2,2);
+  fixture('piano',u+22,12,4,2);
+  doors(u,[5,11,3,1],[19,11,3,1],[35,11,3,1],[9,16],[32,18],
+   [12,24,3,1],[20,24,3,1],[28,24,3,1]);
+
+  const b=floor(208,'CLUB B1',[[12,24],[19,9],[26,17],[38,26],[7,8],[25,29]]);
+  hall(b+2,19,13,15,'DRY STORAGE',2);
+  hall(b+2,2,13,16,'MAINTENANCE',2);
+  hall(b+16,2,12,12,'SWITCHGEAR',2);
+  hall(b+16,15,12,19,'ELECTRICAL',2);
+  hall(b+29,2,11,15,'NORTH STORE',2);
+  hall(b+29,18,11,16,'SOUTH STORE',2);
+  doors(b,[9,18,3,1],[15,6],[20,14,3,1],[28,15,1,2],[28,27]);
+  for(const x of [5,10,31,35])fixture('crates',b+x,22,2,5);
+  for(const x of [31,35])fixture('crates',b+x,7,2,5);
+  for(const x of [5,10])fixture('boiler',b+x,9,3,4);
+  for(const y of [5,19,25])for(const x of [17,24])fixture('panel',b+x,y,3,3);
+
+  function passagePair(x,y,tx,ty,title,back,stairs=false){
+   for(const [i,j,a,d,action] of [[x,y,tx,ty,title],[tx,ty,x,y,back]])
+    links.push({x:i+.5,y:j+.5,tx:a+.5,ty:d+.5,min:2,stairs,action,title:action,location:action});
+  }
+  passagePair(79,10,g+8,31,'Enter Country Club','Return to Cedar Courts');
+  passagePair(g+35,31,u+5,30,'Up to the ballroom','Down to the kitchen',true);
+  passagePair(u+36,30,b+6,30,'Service stairs to B1','Up to the gallery',true);
+  club.exits=[{x:b+37.5,y:4.5},{x:b+37.5,y:30.5}];
+  passagePair(b+37,4,87,10,'Exit to County Auto','Return to basement');
+  club.forward=[links[0],links[2],links[4],links[6]];
   goals.splice(0,5,
    {...site.batteries[0],title:'Find a working car battery',location:'Search buildings and garages',action:'Take car battery'},
    {x:43.5,y:28.5,title:'Open the town gate',location:'Car park',action:'Release gate'},
@@ -254,6 +339,9 @@
   };
   n.barriers.forEach(b=>mark(b,0));
   n.layout=id;
+  const exit=n.club.exits[id%2];
+  Object.assign(links[6],exit,{title:'Find the '+(id%2?'south':'north')+' service exit'});
+  Object.assign(links[7],{tx:exit.x,ty:exit.y});
   n.barriers=n.zones.map((zone,i)=>zone[Math.floor(id/3**i)%3]);
   n.barriers.forEach(b=>mark(b,LOW_COVER));
   cache.clear();

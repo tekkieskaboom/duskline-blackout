@@ -268,6 +268,9 @@ class Game{
    // Skip the previous layout when restarting in the same room.
    const draw=crypto.randomInt(layouts-(layout==null?0:1));
    this.world.setRoadblocks(layout!=null&&draw>=layout?draw+1:draw);
+   const {club}=this.world.neighborhood;
+   this.loot=this.loot.filter(item=>!this.world.level(item.x));
+   for(const options of club.supplies)this.loot.push(this.world.pickups[options[crypto.randomInt(options.length)]]);
    Object.assign(this.world.goals[0],sites[crypto.randomInt(sites.length)]);
   }
   for(const p of this.players.values()){this.resetPlayer(p);p.shove=0;}
@@ -321,6 +324,11 @@ class Game{
   const n=this.world.level(p.x);
   if(!n||this.visitedFloors.has(n))return;
   this.visitedFloors.add(n);
+  if(this.world.courts){
+   const guards=this.world.neighborhood.club.guards[n-1];
+   guards.slice(0,2+this.fighters().length).forEach(([x,y],i)=>this.placeResident(x,y,i%3===1?1:0));
+   return;
+  }
   const ambush=n===1?
    [[95,16],[91,25],[96,32],[103,33],[110,37],[120,35],[119,22],[114,13],[121,10],[102,25],[90,38],[109,28],[123,38],[113,18],[122,16],[97,23],[116,34]]:
    [[146,15],[140,19],[135,28],[140,34],[148,30],[155,34],[163,27],[158,17],[164,13],[168,7],[134,37],[145,28],[168,32],[159,20],[168,18],[158,10],[154,27],[166,22]];
@@ -352,7 +360,7 @@ class Game{
   if(this.stage===2){
    for(let i=0;i<this.tier.yard;i++)this.spawn(48.5+i%2,25.5+Math.floor(i/2),1,true);
   }
-  this.event('notice',p.x,p.y,['','Battery secured. Release the town gate.','Gate open. Take the battery east to County Auto.','Engine running. Everyone must board the van.'][this.stage]);
+  this.event('notice',p.x,p.y,['','Battery secured. Release the town gate.','Road blocked. Cut through the Country Club on Mural Lane.','Engine running. Everyone must board the van.'][this.stage]);
  }
  nearbyPack(p){
   if(!this.world.courts||p.role===4||!p.connected||p.down||p.dead||p.boarded)return false;

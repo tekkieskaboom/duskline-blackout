@@ -250,7 +250,21 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  room.lobbyAction(host,{type:'interact'});
  receive(room.frame(host));assert.match(get('prompt').textContent,/PACK.*30s/);
  receive(room.frame(carrier));assert.match(get('identity').textContent,/PACK 30s/);
+ room.stage=2;
+ for(const link of room.world.neighborhood.club.forward){
+  Object.assign(host,{x:link.x,y:link.y,interact:0});
+  receive(room.frame(host));
+  assert.equal(get('objective').textContent,link.title);
+  assert(get('prompt').textContent.includes(link.action.toUpperCase()));
+  room.lobbyAction(host,{type:'interact'});
+  receive(room.frame(host));
+  vm.runInContext('draw(performance.now()+100);drawMini()',c);
+  assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.tx));
+ }
+ assert.equal(get('objective').textContent,'Install the battery');
  room.stage=3;
+ receive(room.frame(guest));
+ assert.equal(get('objective').textContent,'Enter Country Club');
  for(const player of team)player.boarded=true;
  room.checkVan();
  for(const elapsed of [0,2,5,7.5]){

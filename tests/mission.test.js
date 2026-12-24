@@ -1,12 +1,24 @@
 'use strict';
 const assert=require('node:assert/strict'),{Game,TICK}=require('../game'),W=require('../public/world');
+// Flood each area only after reaching its entrance from the preceding area.
+function connectedAreas(map,stage){
+ const reached=map.field(6,8,stage).slice();
+ for(const link of map.neighborhood.club.forward){
+  assert(reached[map.cell(link.x,link.y)]>=0,link.title);
+  assert.equal(map.passage(link,stage),link);
+  assert(!map.blocked(link.tx,link.ty,.27,stage));
+  const next=map.field(link.tx,link.ty,stage);
+  for(let i=0;i<next.length;i++)if(next[i]>=0)reached[i]=next[i];
+ }
+ return reached;
+}
 for(const courts of [false,true]){
 const game=new Game(),p=game.join('Solo','').p;
 game.lobbyAction(p,{type:'choose',role:3});
 game.lobbyAction(p,{type:'mission',courts});
 const W=game.world;
 if(courts){
- const access=W.field(p.x,p.y,4);
+ const access=connectedAreas(W,4);
  assert.equal(W.field(p.x,p.y,1)[W.cell(95,7)],-1);
  for(const {x,y} of W.pickups)assert(access[W.cell(x,y)]>=0);
  for(const {door,dy,dw} of W.neighborhood.lots){
@@ -21,7 +33,7 @@ if(courts){
  for(const [x,y] of W.neighborhood.water)assert(W.solid(x,y,4));
  for(const [x,y] of [[28,21],[60,33],[68,33],[12,10]])assert(access[W.cell(x,y)]>=0);
  for(const item of W.props)assert(W.solid(item.x,item.y,4),item.kind);
- for(let y=1;y<W.H-1;y++)for(let x=1;x<105;x++){
+ for(let y=1;y<W.H-1;y++)for(let x=1;x<W.W;x++){
   if(!W.solid(x,y,4))assert(access[W.cell(x,y)]>=0,'Unreachable lot '+x+','+y);
  }
 }
@@ -62,6 +74,54 @@ if(courts){
 console.log(game.result,p.x,p.y,p.hp,p.reserve,game.kills);
 assert.match(game.result,/Evacuation/);
 assert(game.kills>10);
+}
+// A teammate may trail behind, loot a room, or backtrack after the van is running.
+{
+ const room=new Game(),a=room.join('Lead','').p,b=room.join('Scout','').p;
+ room.lobbyAction(a,{type:'mission',courts:true});room.start();
+ const map=room.world,{club}=map.neighborhood;
+ const use=(player,{x,y})=>{
+  Object.assign(player,{x,y,interact:0});
+  room.lobbyAction(player,{type:'interact'});
+ };
+ const travel=(player,link)=>{
+  assert(map.route(player,link,room.stage).length);
+  use(player,link);
+  assert.equal(player.x,link.tx);assert.equal(player.y,link.ty);
+ };
+ for(const [x,y] of club.guards.flat())assert(!map.blocked(x,y,.27,2));
+ for(const ids of club.supplies){
+  assert.equal(room.loot.filter(item=>ids.includes(item.id)).length,1);
+  for(const id of ids)assert(!map.passage(map.pickups[id],2));
+ }
+ assert(!map.passage(map.links[0],1));
+ use(a,map.goals[0]);use(a,map.goals[1]);
+ for(const link of club.forward){
+  assert.equal(map.objective(a,room.stage),link);
+  travel(a,link);
+ }
+ assert.equal(room.visitedFloors.size,3);
+ const count=room.zombies.length;
+ assert(map.route(a,map.goals[2],2).length);
+ use(a,map.goals[2]);assert.equal(room.stage,3);
+ use(a,map.goals[3]);assert(a.boarded);
+ for(const link of club.forward){
+  assert.equal(map.objective(b,3),link);
+  travel(b,link);
+  if(map.level(b.x)){
+   const item=room.loot.find(o=>map.level(o.x)===map.level(b.x));
+   use(b,item);
+   assert(!room.frame(a).loot.includes(item.id));
+  }
+ }
+ for(const i of [7,5,3,1]){
+  const link=map.links[i];
+  use(b,link);assert.equal(b.x,link.tx);assert.equal(b.y,link.ty);
+ }
+ for(const link of club.forward)use(b,link);
+ assert.equal(room.zombies.length,count);
+ use(b,map.goals[3]);assert.equal(room.phase,'cutscene');
+ console.log('PASS: split squad, shared provisions, return doors and late boarding.');
 }
 // The battery travels with the squad. Each living player must board personally.
 {
@@ -175,11 +235,13 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
   for(const [x,y,w,h] of site.barriers){
    checkLowCover(x+Math.ceil(w/2)-.5,y+Math.ceil(h/2)-.5,w===1?1:0,h===1?1:0);
   }
-  const before=map.field(6,8,0),after=map.field(6,8,2);
+  const before=map.field(6,8,0),after=connectedAreas(map,2);
   assert(site.batteries.every(p=>reach(before,p))&&reach(before,map.goals[1]));
   assert(!reach(before,map.goals[2]));
+  assert(!reach(before,map.links[0]));
+  assert(!reach(map.field(6,8,2),map.goals[2]),'Direct route bypasses club');
   assert([...map.pickups,...map.goals].every(p=>reach(after,p)),'Blocked objective or pickup '+id);
-  for(let y=1;y<map.H-1;y++)for(let x=1;x<105;x++){
+  for(let y=1;y<map.H-1;y++)for(let x=1;x<map.W;x++){
    if(!map.solid(x,y,2))assert(after[map.cell(x,y)]>=0,'Stranded tile '+id+' '+x+','+y);
   }
  }
