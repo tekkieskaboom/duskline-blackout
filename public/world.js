@@ -210,7 +210,7 @@
   const club=site.club;
   function floor(x,name,guards){
    levels.push({x,w:42,h:36,name});
-   club.guards.push(guards.map(([u,v])=>[x+u+.5,v+.5]));
+   club.guards.push(guards.map(([u,v,uniform])=>[x+u+.5,v+.5,uniform]));
    return x;
   }
   // Each room offers two provision sites. The server selects one per run.
@@ -230,7 +230,9 @@
   function doors(base,...openings){
    for(const [x,y,w=1,h=3] of openings)rect(base+x,y,w,h,2);
   }
-  const g=floor(124,'CLUB 1F',[[6,16],[19,10],[32,23],[37,6],[12,27],[22,18]]);
+  const g=floor(124,'CLUB 1F',[
+   [6,16,'golfer'],[19,10,'golfer'],[32,23,'chef'],[37,6,'golfer'],[12,27,'waiter'],[22,18,'waiter']
+  ]);
   hall(g+2,21,15,13,'GRAND FOYER');
   hall(g+2,2,15,18,'GYM',2);
   hall(g+18,2,22,13,'INDOOR POOL',3);
@@ -259,7 +261,9 @@
   fixture('cabinet',g+34,16,5,1);
   fixture('rack',g+39,28,1,3);
 
-  const u=floor(166,'CLUB 2F',[[6,17],[24,14],[32,18],[27,29],[12,7],[21,24]]);
+  const u=floor(166,'CLUB 2F',[
+   [6,17,'waiter'],[24,14,'waiter'],[32,18,'waiter'],[27,29,'golfer'],[12,7,'golfer'],[21,24,'waiter']
+  ]);
   hall(u+2,2,11,9,'BOARDROOM');
   hall(u+14,2,12,9,'MEETING ROOM');
   hall(u+27,2,13,9,'CONFERENCE ROOM');
@@ -301,7 +305,10 @@
   doors(u,[5,11,3,1],[19,11,3,1],[35,11,3,1],[9,16],[32,18],
    [12,24,3,1],[20,24,3,1],[28,24,3,1]);
 
-  const b=floor(208,'CLUB B1',[[12,24],[19,9],[26,17],[38,26],[7,8],[25,29]]);
+  const b=floor(208,'CLUB B1',[
+   [12,24,'maintenance'],[19,9,'maintenance'],[26,17,'maintenance'],
+   [38,26,'maintenance'],[7,8,'maintenance'],[25,29,'maintenance']
+  ]);
   hall(b+2,19,13,15,'DRY STORAGE',2);
   hall(b+2,2,13,16,'MAINTENANCE',2);
   hall(b+16,2,12,12,'SWITCHGEAR',2);

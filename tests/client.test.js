@@ -250,6 +250,8 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  room.lobbyAction(host,{type:'interact'});
  receive(room.frame(host));assert.match(get('prompt').textContent,/PACK.*30s/);
  receive(room.frame(carrier));assert.match(get('identity').textContent,/PACK 30s/);
+ const uniforms=new Set();
+ assert(room.zombies.every(z=>!z.uniform));
  room.stage=2;
  for(const link of room.world.neighborhood.club.forward){
   Object.assign(host,{x:link.x,y:link.y,interact:0});
@@ -262,6 +264,24 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.tx));
  }
  assert.equal(get('objective').textContent,'Install the battery');
+ const members=room.zombies.filter(z=>room.world.level(z.x));
+ for(const z of members){
+  uniforms.add(z.uniform);
+  const model=env.enemyModel(z.type,z.id,z.uniform);
+  assert.equal(model,{golfer:11,waiter:12,chef:13,maintenance:14}[z.uniform]);
+  z.knockdown=1;
+  const status=room.frame(host).effects[z.id];
+  assert.deepEqual(status,room.frame(guest).effects[z.id]);
+  assert.equal(status.down,1);
+  assert.equal(status.uniform,z.uniform);
+ }
+ assert.deepEqual(uniforms,new Set(['golfer','waiter','chef','maintenance']));
+ for(const uniform of uniforms){
+  const z=members.find(enemy=>enemy.uniform===uniform);
+  room.hit(host,z,z.hp);
+  assert.equal(room.events.at(-1).uniform,uniform);
+ }
+
  room.stage=3;
  receive(room.frame(guest));
  assert.equal(get('objective').textContent,'Enter Country Club');
@@ -290,13 +310,14 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  env.DuskAudio.effect('shot',tool,1,0);
 }
 
-for(let kind=5;kind<=10;kind++){
+for(let kind=5;kind<=14;kind++){
  for(const act of ['','strike','rise','fall','slump']){
   const pose=[kind,.72,3,act,'',7,false,0];
   const local=env.Figures(...pose,true);
   assert(local.shade);
-  assert.notEqual(local,env.Figures(...pose,false));
+  if(kind<=10)assert.notEqual(local,env.Figures(...pose,false));
+  else assert.notEqual(local,env.Figures(...pose,true,true));
   assert.equal(local,env.Figures(...pose,true));
  }
 }
-console.log('PASS: six Cedar Courts enemy models use distinct cached sprites in every pose.');
+console.log('PASS: ten Cedar Courts enemy models use distinct cached sprites in every pose.');

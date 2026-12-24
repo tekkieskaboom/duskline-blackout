@@ -1500,11 +1500,13 @@ function speech(c,v,now,loot=[],occupied=[]){
  }
  c.restore();
 }
-function enemyModel(type,id){
+const clubModels={golfer:11,waiter:12,chef:13,maintenance:14};
+function enemyModel(type,id,uniform){
+ if(world.courts&&clubModels[uniform])return clubModels[uniform];
  return type===2?7:type===1?6:[5,8,9,10][id%4];
 }
 function fallen(c,e,ms){
- const heavy=e.kind===2,kind=enemyModel(e.kind,e.enemy);
+ const heavy=e.kind===2,kind=enemyModel(e.kind,e.enemy,e.uniform);
  const t=Math.min(1,ms/(heavy?820:e.kind===1?520:680)),scale=heavy?1.32:1;
  c.save();c.translate(e.x,e.y);c.scale(scale,scale/Y);
  c.globalAlpha=Math.min(1,(5800-ms)/1050);
@@ -1513,7 +1515,7 @@ function fallen(c,e,ms){
   const r=Math.min(.68,(ms-180)*.00065);
   oval(c,-.28*Math.cos(e.a),.32-.21*Math.sin(e.a),r,r*.7,'#500d10be');
  }
- const body=Figures(kind,e.a,0,e.seated?'slump':'fall','',Math.round(t*12),false,0,world.courts);
+ const body=Figures(kind,e.a,0,e.seated?'slump':'fall','',Math.round(t*12),false,0,world.courts,e.kind===1);
  c.drawImage(body,-1.5,-1.5,3,3);c.restore();
 }
 function drawHatchet(c,o,now){
@@ -1670,7 +1672,7 @@ function pose(v,z,now,kind){
 }
 function actor(c,v,z,now,me=false){
  const a=v.data,id=a[0],rot=z?a[4]:me&&!a[5]?aim:a[6],big=z&&a[3]===2;
- const kind=z?enemyModel(a[3],id):a[12]??(id-1)%5;
+ const kind=z?enemyModel(a[3],id,v.status?.uniform):a[12]??(id-1)%5;
  const frame=v.moving&&!(!z&&(a[14]||a[5]))?Math.floor(v.gait||0)%12:-1;
  const [action,progress]=pose(v,z,now,kind);
  const running=!!(!z&&a[15]&&v.moving);
@@ -1687,7 +1689,7 @@ function actor(c,v,z,now,me=false){
   if(a[5]===2)c.globalAlpha=.66;
   else glow(c,0,.36,1.12,'#e22b283b');
  }
- const sprite=Figures(kind,facing,frame,action,z?'':action==='fire'?v.lastShot.gun:a[10],Math.round(progress*12),running,heading,world.courts);
+ const sprite=Figures(kind,facing,frame,action,z?'':action==='fire'?v.lastShot.gun:a[10],Math.round(progress*12),running,heading,world.courts,z&&a[3]===1);
  if(running){
   const trail=v.travelAngle??rot;
   for(let j=1;j<=3;j++){

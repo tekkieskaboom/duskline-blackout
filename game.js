@@ -308,12 +308,12 @@ class Game{
    this.spawn(x,y,i%6===5?2:i%3===0?1:0,true);
   }
  }
- placeResident(x,y,type){
-  this.spawn(x,y,type,false,sleepers.get(Math.floor(x)+','+Math.floor(y)));
+ placeResident(x,y,type,uniform){
+  this.spawn(x,y,type,false,sleepers.get(Math.floor(x)+','+Math.floor(y)),uniform);
  }
- spawn(x,y,type=0,alert=false,seatAngle){
+ spawn(x,y,type=0,alert=false,seatAngle,uniform){
   if(this.world.blocked(x,y,.27,this.stage)||(this.zombies.length>=70&&this.zombies.filter(z=>this.world.level(z.x)===this.world.level(x)).length>=70))return;
-  this.zombies.push({id:++this.nextZombie,x,y,hp:this.tier.hp[type],type,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0});
+  this.zombies.push({id:++this.nextZombie,x,y,hp:this.tier.hp[type],type,uniform,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0});
  }
  wall(a,b){return this.world.crossesWall(a.x,a.y,b.x,b.y,this.stage);}
  event(type,x,y,text='',other={}){this.events.push({id:++this.eventId,time:round(this.elapsed),type,x:round(x),y:round(y),text,...other});if(this.events.length>48)this.events.shift();}
@@ -326,7 +326,7 @@ class Game{
   this.visitedFloors.add(n);
   if(this.world.courts){
    const guards=this.world.neighborhood.club.guards[n-1];
-   guards.slice(0,2+this.fighters().length).forEach(([x,y],i)=>this.placeResident(x,y,i%3===1?1:0));
+   guards.slice(0,2+this.fighters().length).forEach(([x,y,uniform],i)=>this.placeResident(x,y,i%3===1?1:0,uniform));
    return;
   }
   const ambush=n===1?
@@ -443,7 +443,7 @@ class Game{
   }
  }
  melee(p){if(p.cd>0)return;p.cd=.65;let best=this.zombies.filter(z=>z.hp>0&&!this.wall(p,z)&&dist(p,z)<1.5&&Math.cos(Math.atan2(z.y-p.y,z.x-p.x)-p.aim)>.15).sort((a,b)=>dist(a,p)-dist(b,p))[0];this.event('melee',p.x,p.y,'',{actor:p.id,a:round(p.aim)});if(best)this.hit(p,best,this.world.courts&&p.role===1?55:34);}
- hit(p,z,dmg){z.alert=true;z.hp-=dmg;if(z.hp<=0){if(p)p.kills++;this.kills++;this.event('kill',z.x,z.y,'',{enemy:z.id,kind:z.type,a:z.aim,seated:z.rise!=null&&z.rise<.55});}else this.event('hit',z.x,z.y,'',{enemy:z.id});}
+ hit(p,z,dmg){z.alert=true;z.hp-=dmg;if(z.hp<=0){if(p)p.kills++;this.kills++;this.event('kill',z.x,z.y,'',{enemy:z.id,kind:z.type,uniform:z.uniform,a:z.aim,seated:z.rise!=null&&z.rise<.55});}else this.event('hit',z.x,z.y,'',{enemy:z.id});}
  hurt(p,dmg,enemy){
   if(p.boarded||p.down||p.dead||p.rolling>.09||!(dmg>0))return;
   const lost=Math.min(p.hp,Math.round(dmg*(!this.world.courts&&p.role===1?.75:1)));
@@ -603,7 +603,10 @@ class Game{
  frame(p){
   if(this.phase==='cutscene')return {courts:this.world.courts,type:'cutscene',departing:this.departing,time:this.sceneTime,host:this.host,you:p.id};
   const effects={};
-  for(const z of this.zombies)if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
+  for(const z of this.zombies){
+   if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
+   if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
+  }
   return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};
