@@ -59,7 +59,8 @@ window.Figures=(()=>{
   let muzzle;
   
   const neighbor=courts&&z?neighbors[kind-5]:null;
-  const skin=z?0xb0ad81:[0xcc8862,0x9d603e,0xdba47d,0x855033,0xc89168][kind];
+  const resident=courts&&!z;
+  const skin=resident?[0xc1825d,0xe0a284,0xd89871,0x915639,0xb27150][kind]:z?0xb0ad81:[0xcc8862,0x9d603e,0xdba47d,0x855033,0xc89168][kind];
   const cloth=neighbor?neighbor.coat:courts?[0x178f88,0x786555,0xd64129,0x25466b,0x8658c1][kind]:coats[kind],pants=neighbor?neighbor.pants:z?0x393736:[0x253348,0x76512b,0x202332,0x172539,0x435775][kind],leather=0x30261f,steel=0x56616b,black=0x171e25,blood=0x8e1711;
   depth.fill(-999);
   function ball(x,y,h,r,color){
@@ -112,10 +113,10 @@ window.Figures=(()=>{
    origin[1]+n*(freeRun&&long?-.72:loading?-.42*pulse:0),
    origin[2]+n*(freeRun?(long?-.25:-.63):pitch/len)+up
   ];
-  const chest=heavy?14:z?10:[9,13,8,11,9][kind];
-  const sleeve=z?5.9:[5.5,7.4,4.8,6.2,5.1][kind];
-  const cuff=kind===0?0xecebdc:kind===1?0xe7f457:kind===2?0x151924:kind===3?0x1c2a44:0xc2aed6;
-  const forearm=z||kind===4||kind===2?skin:cloth;
+  const chest=resident?[11,11,8,12,9][kind]:heavy?14:z?10:[9,13,8,11,9][kind];
+  const sleeve=resident?[6,5.7,4.6,6.1,5.3][kind]:z?5.9:[5.5,7.4,4.8,6.2,5.1][kind];
+  const cuff=resident?[0xc4dbbc,0xf9eedf,0xffe4c2,0xcede55,0x684491][kind]:kind===0?0xecebdc:kind===1?0xe7f457:kind===2?0x151924:kind===3?0x1c2a44:0xc2aed6;
+  const forearm=resident&&kind===4?cloth:z||kind===4||kind===2?skin:cloth;
   const shoe=neighbor&&(runner||kind===10)?neighbor.trim:kind===2?0xf3eada:kind===4?0x50372d:leather;
   for(const side of [-1,1]){
    const foot=side*stride*(run?21:13)-(still&&ready&&!run?side*brace*1.55:0),lift=Math.max(0,Math.cos(phase)*side)*(run?17:7);
@@ -276,19 +277,39 @@ window.Figures=(()=>{
    // Role-specific equipment stays attached to the torso through every pose.
    const back=lean-chest;
    if(courts){
+    // Apron ties, lapels, bag straps and reflective webbing wrap over the shoulders.
+    const strap=[0xf3d6a4,0xa2846c,black,0xe2ed66,0x39bdc2][kind];
+    for(const side of [-1,1]){
+     const y=side*(kind===3?10:8);
+     rod([back,y,h],[lean-3,y,h+7],2.1,strap);
+     rod([lean-3,y,h+7],[lean+7,y,h+5],2.1,strap);
+     rod([lean+7,y,h+5],[lean+chest,kind===1?0:y,h-7],2.1,strap);
+    }
     if(kind===0){
-     rod([lean+9,0,h],[9,0,h-15],6,0xf0d19e);
+     rod([lean+10,0,h],[9,0,h-16],7,0xf0d19e);
      rod([9,-8,h-14],[9,8,h-14],3,0xcf7848);
+     for(const side of [-1,1])rod([back,side*9,h-11],[back-2,0,h-7],1.8,strap);
+     for(const y of [-3,0,3])ball(lean+16,y,h-4+Math.abs(y),1.8,0xaf4652);
     }else if(kind===1){
-     for(const side of [-1,1])rod([lean+11,side*6,h+4],[lean+11,0,h-6],2.5,0xffefce);
-     rod([lean+13,0,h],[lean+12,0,h-14],2.3,0x862533);
+     for(const side of [-1,1]){
+      rod([lean+8,side*6,h+5],[lean+12,0,h-6],2.8,0xffefce);
+      rod([lean+6,side*8,h+4],[lean+12,side*2,h-10],2.5,0x503e36,1);
+     }
+     rod([lean+14,0,h+1],[lean+12,0,h-14],2.6,0x862533,1.6);
     }else if(kind===2){
-     for(let j=0;j<3;j++)rod([back-6,-10,h-j*5],[back-6,10,h-j*5],5,j===1?0xfcd160:0xc02a20);
-     ball(back-12,0,h-4,4,0xffd366);
+     // Insulated delivery box with a piped lid and a pizza slice.
+     for(let j=0;j<4;j++)rod([back-7,-10,h+2-j*5],[back-7,10,h+2-j*5],5,j===1?black:0xb52120);
+     rod([back-10,-11,h+5],[back-10,11,h+5],2,0xf45834);
+     rod([back-12,0,h+1],[back-12,0,h-9],5,0xffc44c,1);
+     ball(back-16,1,h,1.6,0xac2421);
     }else if(kind===3){
-     for(const side of [-1,1])rod([lean-7,side*7,h],[lean+8,side*7,h],3,0xe4e856);
-     ball(lean+10,-5,h,3,0xffc454);
+     rod([back,-7,h-4],[back,7,h-4],5,0x17273c);
+     rod([back-4,-9,h-4],[back-4,9,h-4],2,strap);
+     ball(lean+12,-6,h,3,0xffc454);
+     rod([lean+7,12,h+3],[lean+11,12,h-3],3.4,black);
+     rod([lean+7,12,h+3],[lean+5,12,h+12],1,steel);
     }else{
+     rod([back,-9,h+4],[back,9,h+4],5,0x633985);
      // Priya's expanded pack with a teal flap and three brass cartridge loops.
      rod([back-5,0,h-13],[back-5,0,h+3],9,0x253352);
      rod([back-11,-6,h+2],[back-11,6,h+2],4,0x53cdd6);
@@ -462,17 +483,63 @@ window.Figures=(()=>{
    for(const side of [-1,1])ball(x+8,side*3,top+1,1.4,0xffda88);
    ball(x+10,-1,top-5,2.6,blood);
   }else if(courts){
-   const color=kind===1?0xbfbcaf:0x291e22;
-   ball(x-3,0,top+4,8.4,color);
-   if(kind===0)ball(x-8,0,top+10,6,color);
-   if(kind===1||kind===4)for(const s of [-1,1])ball(x+7,s*3,top+1,2.4,0x233242);
-   if(kind===2||kind===3){
-    const cap=kind===2?0xe03923:0x142948;
-    ball(x,0,top+6,9,cap);
-    rod([x+9,-6,top+5],[x+9,6,top+5],3,cap);
-    ball(x+7,0,top+10,2.5,0xffda65);
+   const locks=[0x39221e,0xbcb8b5,0x211b20,0x201925,0x281e29][kind];
+   ball(x-3,0,top+4,8.6,locks);
+   for(const side of [-1,1]){
+    ball(x,side*7.5,top,2,skin);
+    rod([x+7,side*1.5,top+3],[x+6,side*5,top+3.6],1.1,locks,.7);
+    if(kind===0||kind===4)ball(x,side*8.5,top-2,1.5,0xffc35c);
+    if(kind===1||kind===4){
+     const frame=kind===1?black:0xeaba77;
+     rod([x,side*8,top+1],[x+8,side*6,top+1],.95,frame);
+     ball(x+8,side*3.4,top+1,3.2,frame);
+     ball(x+9,side*3.4,top+1,2.4,0x344554);
+     ball(x+10,side*3,top+2.3,.9,0xc4e4ed);
+    }
    }
-   if(kind===4)for(const s of [-1,1])rod([x-3,s*6,top+4],[x-8,s*8,top-12],4,color);
+   if(kind===0){
+    // Loose curls around a high bun.
+    ball(x-9,0,top+11,7,locks);
+    rod([x-11,-6,top+9],[x-11,6,top+9],2.3,0xdf9957);
+    for(let i=0;i<11;i++){
+     const a=i*.54;
+     ball(x-2+7*Math.cos(a),9*Math.sin(a),top+6+1.5*Math.sin(3*a),3.6,i%2?locks:0x543329);
+     ball(x-9+5*Math.cos(a),5*Math.sin(a),top+13,3.1,i%2?0x472922:locks);
+    }
+   }else if(kind===1){
+    for(let j=-2;j<=2;j++){
+     const lift=11-Math.abs(j)*2;
+     rod([x+4-Math.abs(j),j*3,top+lift],[x-9+Math.abs(j),j*3+2,top+4],3.3,j%2?0xb0a9a2:0xddd8cc,1.6);
+    }
+    for(const side of [-1,1]){
+     rod([x+9,0,top-3],[x+8,side*4,top-4],1.6,0xe2dbce,1);
+     rod([x-6,side*6,top+5],[x,side*7,top],3,locks,1.5);
+    }
+    ball(x+7,0,top-7,3.4,0xd3cfc6);
+   }else if(kind===2){
+    ball(x,0,top+6,9.5,0xc92126);
+    for(let j=0;j<4;j++)rod([x+6+j*2,-7,top+5],[x+6+j*2,7,top+5],2,0xe63828);
+    ball(x,0,top+15,1.5,0x891c25);
+    rod([x+6,0,top+14],[x+9,0,top+9],1,0xffd154,3.4);
+    ball(x+11,0,top+10,1.2,0xad191a);
+   }else if(kind===3){
+    // Cornrows gather into a ponytail that swings with the stride.
+    for(let j=-2;j<=2;j++){
+     rod([x+4,j*3.4,top+8-Math.abs(j)],[x-3,j*3,top+12-Math.abs(j)],2,locks);
+     rod([x-3,j*3,top+12-Math.abs(j)],[x-11,0,top+9],2,0x342732);
+     for(let i=0;i<9-Math.abs(j);i++){
+      const sway=j*(1+i*.48)+stride*i*.6;
+      ball(x-12-1.65*i,sway,top+11-i*i*.42+(i%2)-Math.abs(j),2.4,j%2?locks:0x44313c);
+     }
+    }
+    ball(x-11,0,top+10,4.4,black);
+   }else{
+    for(const side of [-1,1]){
+     rod([x+3,0,top+10],[x-3,side*7,top+4],4,locks);
+     for(let i=0;i<9;i++)ball(x-3+i*1.6,side*(8+i*.95+(i%2)),top+3-i*2.6,3.4-i*.13,i%2?locks:0x3b2936);
+     ball(x+9,side*15,top-16,2.8,0x36d2ca);
+    }
+   }
   }else if(!z||kind===8||runner){
    ball(x-2,0,top+3,8.1,hair);
    if(kind===0){
@@ -529,6 +596,12 @@ window.Figures=(()=>{
    const occlusion=depth[p-size*3]>depth[p]+4||depth[p-3]>depth[p]+4;
    const f=light[p]*(occlusion?.62:1)*(edge?.54:1)+((p*73%37)/37-.5)*.085;
    const rim=depth[p-1]<depth[p]-6?46:0;
+   if(resident){
+    // Warm edge light and cool reflected light in the shadows.
+    const fill=Math.max(0,1-f);
+    img.data.set([(col>>16)*f+rim*1.4,((col>>8)&255)*f+rim*.91+fill*9,(col&255)*f+rim*.55+fill*26,255],p*4);
+    continue;
+   }
    img.data.set([(col>>16)*f+rim,((col>>8)&255)*f+rim,(col&255)*f+rim+4,255],p*4);
   }
   ctx.putImageData(img,0,0);

@@ -227,11 +227,6 @@ function returnLobby(inRoom){
 let castKey='';
 function portrait(node,i){
  node.dataset.role=String(i);node.dataset.resident=String(world.courts);
- node.replaceChildren();
- if(!world.courts)return;
- const art=document.createElement('canvas');art.width=art.height=144;
- art.getContext('2d').drawImage(Figures(i,1.25,-1,'','pistol',0,false,0,true),0,0);
- node.append(art);
 }
 function showProfile(i){
  const k=world.cast[i];
