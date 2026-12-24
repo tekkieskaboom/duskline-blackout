@@ -1,7 +1,30 @@
 'use strict';
 const assert=require('node:assert/strict'),{Game,TICK}=require('../game'),W=require('../public/world');
+for(const courts of [false,true]){
 const game=new Game(),p=game.join('Solo','').p;
 game.lobbyAction(p,{type:'choose',role:3});
+game.lobbyAction(p,{type:'mission',courts});
+const W=game.world;
+if(courts){
+ const access=W.field(p.x,p.y,4);
+ assert.equal(W.field(p.x,p.y,1)[W.cell(95,7)],-1);
+ for(const {x,y} of W.pickups)assert(access[W.cell(x,y)]>=0);
+ for(const {door,dy,dw} of W.neighborhood.lots){
+  for(let x=door;x<door+dw;x++)assert(access[W.cell(x,dy)]>=0);
+ }
+ for(const {x,y,w,h,side} of W.neighborhood.entries){
+  for(let i=0;i<(side?h:w);i++){
+   const u=x+(side?w/2:i+.5),v=y+(side?i+.5:h/2);
+   for(const offset of [-1,0,1])assert(!W.blocked(u+(side?offset:0),v+(side?0:offset),.27,0),'Blocked entry '+u+','+v);
+  }
+ }
+ for(const [x,y] of W.neighborhood.water)assert(W.solid(x,y,4));
+ for(const [x,y] of [[28,21],[60,33],[68,33],[12,10]])assert(access[W.cell(x,y)]>=0);
+ for(const item of W.props)assert(W.solid(item.x,item.y,4),item.kind);
+ for(let y=1;y<W.H-1;y++)for(let x=1;x<105;x++){
+  if(!W.solid(x,y,4))assert(access[W.cell(x,y)]>=0,'Unreachable lot '+x+','+y);
+ }
+}
 game.start();
 const range=z=>Math.hypot(z.x-p.x,z.y-p.y);
 let stage=-1;
@@ -10,29 +33,75 @@ for(let i=0;i<30*230&&game.phase==='playing';i++){
   stage=game.stage;console.log('Stage',stage,'at',Math.floor(game.elapsed),'s',p.hp,'HP',game.kills,'kills');
  }
  let goal=W.objective(p,stage);
- if(stage===1&&!W.level(p.x)&&game.loot.some(o=>o.type==='shotgun'))goal=W.pickups[2];
- if(stage===2&&!W.level(p.x)&&game.loot.some(o=>o.type==='ammo'&&o.id===6))goal=W.pickups[6];
+ if(!courts&&stage===1&&!W.level(p.x)&&game.loot.some(o=>o.type==='shotgun'))goal=W.pickups[2];
+ if(!courts&&stage===2&&!W.level(p.x)&&game.loot.some(o=>o.type==='ammo'&&o.id===6))goal=W.pickups[6];
  const supply=game.loot.find(o=>o.type==='ammo'&&W.level(o.x)===W.level(p.x)&&range(o)<5&&!game.wall(p,o));
- if(supply&&p.reserve<75&&stage!==3)goal=supply;
+ if(supply&&p.reserve<75&&(courts||stage!==3))goal=supply;
  const next=W.route(p,goal,stage,1)[0]||goal;
  const enemies=game.zombies.filter(z=>range(z)<9&&!game.wall(p,z)).sort((a,b)=>range(a)-range(b));
  const enemy=enemies[0],d=enemy?range(enemy):99;
  const theta=Math.atan2(next.y-p.y,next.x-p.x);
  const aim=enemy?Math.atan2(enemy.y-p.y,enemy.x-p.x):theta;
- const walking=stage!==3&&d>3&&range(goal)>1;
+ const walking=(courts||stage!==3)&&d>3&&range(goal)>1;
  if(enemy&&!p.special&&(enemies.length>=3||enemy.type===2))game.lobbyAction(p,{type:'special'});
  if(d<2&&!p.shove)game.lobbyAction(p,{type:'shove'});
  if(p.hp<60&&p.meds)game.lobbyAction(p,{type:'heal'});
- if(range(goal)<=1.2&&stage!==3)game.lobbyAction(p,{type:'interact'});
+ if(range(goal)<=1.2&&(courts||stage!==3))game.lobbyAction(p,{type:'interact'});
  if(p.weapon!=='pistol')game.lobbyAction(p,{type:'weapon',weapon:'pistol'});
  if(!enemy&&p.guns.pistol<10)game.lobbyAction(p,{type:'reload'});
  if(!p.guns.pistol&&!p.reserve&&d<1.4)game.lobbyAction(p,{type:'melee'});
  game.lobbyAction(p,{type:'input',x:walking?Math.cos(theta):0,y:walking?Math.sin(theta):0,a:aim,fire:!!enemy});
  game.step(TICK);
 }
+if(courts){
+ assert.equal(game.phase,'cutscene');
+ assert(game.frame(p).departing);
+ for(let i=0;i<game.world.outroDuration*30;i++)game.step(TICK);
+ assert.equal(game.phase,'ended');
+}
 console.log(game.result,p.x,p.y,p.hp,p.reserve,game.kills);
 assert.match(game.result,/Evacuation/);
 assert(game.kills>10);
+}
+// The battery travels with the squad. Each living player must board personally.
+{
+ const room=new Game(),a=room.join('Driver','').p,b=room.join('Passenger','').p;
+ room.lobbyAction(a,{type:'mission',courts:true});
+ room.start();room.zombies=[];
+ const map=room.world;
+ const use=(p,index)=>{
+  const {x,y}=map.goals[index];
+  Object.assign(p,{x,y,interact:0});
+  room.lobbyAction(p,{type:'interact'});
+ };
+ assert.equal(room.frame(a).battery,null);
+ for(const spot of map.neighborhood.batteries){
+  assert(map.neighborhood.lots.some(l=>spot.x>l.x&&spot.x<l.x+l.w-1&&spot.y>l.y&&spot.y<l.y+l.h-1));
+  assert(map.field(a.x,a.y,0)[map.cell(spot.x,spot.y)]>=0);
+ }
+ use(a,1);assert.equal(room.stage,0);
+ Object.assign(a,{x:map.goals[0].x,y:map.goals[0].y});
+ room.step(TICK);
+ assert.deepEqual(room.frame(b).battery,map.goals[0]);
+ use(a,0);assert.equal(room.stage,1);
+ assert(map.solid(45,28,room.stage));
+ use(b,1);assert.equal(room.stage,2);
+ assert(!map.solid(45,28,room.stage));
+ use(b,2);assert.equal(room.stage,3);
+ use(a,3);assert.equal(room.phase,'playing');
+ assert(room.frame(b).players[0][18]);
+ room.hurt(a,100);assert.equal(a.hp,100);
+ for(let j=0;j<12;j++)room.step(TICK);
+ room.lobbyAction(a,{type:'interact'});assert(!a.boarded);
+ use(b,3);assert.equal(room.phase,'playing');
+ use(a,3);assert.equal(room.phase,'cutscene');
+ room.step(2);
+ assert.equal(room.frame(a).time,room.frame(b).time);
+ assert.throws(()=>room.lobbyAction(b,{type:'skipScene'}),/host/);
+ room.lobbyAction(a,{type:'skipScene'});
+ assert.equal(room.phase,'ended');
+ assert.match(room.result,/Everyone is aboard/);
+}
 const shoveGame=new Game(),survivor=shoveGame.join('Scout','').p;
 shoveGame.start();shoveGame.zombies=[];
 Object.assign(survivor,{x:12,y:5,aim:0});
@@ -42,3 +111,84 @@ const [front,back]=shoveGame.zombies;
 assert(front.stun>0&&front.x<13&&!W.blocked(front.x,front.y,.24));
 assert.equal(back.stun,0);assert.equal(back.x,11.2);
 console.log('PASS: directional shove stops at walls and leaves rear enemies alone.');
+
+{
+ const room=new Game(),p=room.join('Builder','').p;
+ assert(!room.world.pickups.some(o=>o.type==='nailgun'));
+ room.lobbyAction(p,{type:'mission',courts:true});
+ room.start();room.zombies=[];
+ Object.assign(room.world.goals[0],room.world.neighborhood.batteries[1]); // Keep the battery clear of the tool pickup.
+ const equip=type=>{
+  const item=room.loot.find(o=>o.type===type);
+  Object.assign(p,{x:item.x,y:item.y,interact:0,cd:0});
+  room.interact(p);
+  assert.equal(p.weapon,type);
+  Object.assign(p,{x:17.5,y:53.5,aim:0});
+ };
+ const target=(x,y)=>({x,y,hp:200,type:0});
+ equip('nailgun');
+ const near=target(19,53.5),far=target(23.5,53.5),beyond=target(26.5,53.5),off=target(20,54.5);
+ room.zombies=[near,far,beyond,off];room.shoot(p);
+ assert.deepEqual(room.zombies.map(z=>z.hp),[181,181,200,200]);
+ assert.equal(p.guns.nailgun,35);
+ assert(p.cd>require('../game').GUNS.pistol.cool);
+ room.shoot(p);assert.equal(p.guns.nailgun,35);
+ Object.assign(p,{x:1.5,y:48.5,cd:0});
+ room.zombies=[target(2.5,48.5),target(4.5,48.5)];room.shoot(p);
+ assert.deepEqual(room.zombies.map(z=>z.hp),[181,200]);
+ room.reload(p);assert(p.rl>0);
+ room.lobbyAction(p,{type:'weapon',weapon:'pistol'});
+ Object.assign(p,{x:17.5,y:53.5,cd:0});
+ room.zombies=[far,near];room.shoot(p);
+ assert.equal(near.hp,156);assert.equal(far.hp,181);
+}
+
+{
+ const map=W.createWorld(true),site=map.neighborhood;
+ const reach=(d,p)=>d[map.cell(p.x,p.y)]>=0;
+ assert.equal(map.props.filter(o=>o.cargo==='PIZZA').length,1);
+ const {x:edge,y:lane}=site.outbound;
+ for(let y=lane;y<lane+4;y++){
+  assert.equal(map.tiles[map.cell(edge-1,y)],3);
+  assert(map.solid(edge,y,4));
+ }
+ const kinds=new Set(map.props.filter(o=>o.paint).map(o=>o.kind));
+ assert.deepEqual(kinds,new Set(['delivery','pickup','jeep','sedan']));
+ for(const zone of site.zones)for(const [x,y,w,h] of zone){
+  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
+   assert.equal(map.tiles[map.cell(i,j)],3);
+   assert(!map.solid(i,j,0));
+  }
+ }
+ function checkLowCover(x,y,dx,dy){
+  const a=x-dx,b=y-dy,u=x+dx,v=y+dy;
+  assert(map.solid(x,y,0));
+  assert(map.crossesWall(a,b,u,v,0));
+  assert(map.canSee(a,b,u,v,0));
+  assert(map.canSee(u,v,a,b,0));
+ }
+ checkLowCover(4.5,11.5,1,0); // Mailbox
+ assert(!map.canSee(2.5,31.5,4.5,31.5,0)); // Guard office
+ assert(!map.canSee(44.5,28.5,47.5,28.5,0)); // Closed gate
+ for(let id=0;id<site.layouts;id++){
+  map.setRoadblocks(id);
+  for(const [x,y,w,h] of site.barriers){
+   checkLowCover(x+Math.ceil(w/2)-.5,y+Math.ceil(h/2)-.5,w===1?1:0,h===1?1:0);
+  }
+  const before=map.field(6,8,0),after=map.field(6,8,2);
+  assert(site.batteries.every(p=>reach(before,p))&&reach(before,map.goals[1]));
+  assert(!reach(before,map.goals[2]));
+  assert([...map.pickups,...map.goals].every(p=>reach(after,p)),'Blocked objective or pickup '+id);
+  for(let y=1;y<map.H-1;y++)for(let x=1;x<105;x++){
+   if(!map.solid(x,y,2))assert(after[map.cell(x,y)]>=0,'Stranded tile '+id+' '+x+','+y);
+  }
+ }
+ const room=new Game(),p=room.join('Driver','').p;
+ room.lobbyAction(p,{type:'mission',courts:true});
+ room.start();const first=room.frame(p).layout;
+ room.start();const next=room.frame(p).layout;
+ assert.notEqual(first,next);
+ map.setRoadblocks(next);
+ assert.deepEqual(site.barriers,room.world.neighborhood.barriers);
+ console.log('PASS: all',site.layouts,'roadblock layouts and session changes.');
+}

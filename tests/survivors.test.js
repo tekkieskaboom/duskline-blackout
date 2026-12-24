@@ -123,3 +123,75 @@ console.log('PASS: seated ambushes, walking, sprint, noise, locked doors, co-op 
  assert.equal(test.events.at(-1).rays[6].reach,1);
  console.log('PASS: riot shotgun spread, range, cover, cooldown and ammunition.');
 }
+
+{
+ const room=new Game(),squad=Array.from({length:5},(_,i)=>room.join('Resident '+i,'').p);
+ const [rosa,arthur,nico,imani,priya]=squad;
+ room.lobbyAction(rosa,{type:'mission',courts:true});room.start();
+ const use=p=>room.lobbyAction(p,{type:'special'});
+ for(const p of squad)Object.assign(p,{x:17.5,y:53.5,aim:0});
+ const enemy=(x,y=53.5)=>({x,y,hp:200,type:0,stun:0});
+ room.zombies=[];
+ assert.equal(rosa.meds,2);use(rosa);assert.equal(rosa.special,0);
+ rosa.hp=60;arthur.hp=80;priya.hp=40;priya.x=24;
+ use(rosa);use(rosa);
+ assert.deepEqual([rosa.hp,arthur.hp,priya.hp,rosa.meds],[95,100,40,2]);
+ nico.stamina=20;room.step(.1);assert.equal(nico.stamina,22.2);
+ imani.rollCD=1;priya.stamina=10;use(nico);
+ assert.deepEqual([nico.stamina,imani.rollCD,priya.stamina],[100,0,10]);
+ room.zombies=[enemy(18.5),enemy(21),enemy(16),enemy(23)];
+ room.melee(arthur);assert.equal(room.zombies[0].hp,145);
+ use(arthur);
+ assert.equal(room.zombies[0].hp,145);
+ room.stepAxes(.45);
+ assert.deepEqual(room.zombies.map(z=>z.hp),[0,200,200,200]);
+ assert(room.axes[0].landed);
+ use(imani);assert.deepEqual(room.zombies.map(z=>z.confused||0),[0,2,0,2]);
+ const wandering=room.zombies[1],start=wandering.x;
+ wandering.cd=0;wandering.stun=0;
+ for(let i=0;i<60;i++)room.zombieStep(wandering,TICK,[imani]);
+ assert(Math.hypot(wandering.x-start,wandering.y-53.5)>.00001);
+ assert(wandering.confused<1e-8);
+ room.zombies=[enemy(18.5)];
+ room.lobbyAction(imani,{type:'shove'});assert.equal(imani.shove,2.5);
+ const knocked=room.zombies[0],stop=knocked.x;
+ assert.equal(knocked.knockdown,1.5);assert.equal(knocked.stun,1.5);
+ for(let i=0;i<45;i++)room.zombieStep(knocked,TICK,[imani]);
+ assert.equal(knocked.x,stop);assert(knocked.stun<1e-8);
+ priya.x=17.5;priya.weapon='nailgun';priya.guns.nailgun=36;
+ room.zombies=[enemy(19)];room.shoot(priya);assert.equal(room.zombies[0].hp,181);
+ room.zombies=[19,21,23,25,27].map(x=>enemy(x));
+ use(priya);assert.deepEqual(room.zombies.map(z=>z.hp),[110,110,110,110,200]);
+ for(const p of squad)assert.equal(p.special,room.world.cast[p.role].cool-(p===rosa?.1:0));
+ room.zombies=[enemy(4.5,48.5)];
+ room.interact(imani);assert.equal(room.axes.length,1);
+ room.interact(arthur);assert.equal(room.axes.length,0);assert.equal(arthur.special,7);
+ Object.assign(arthur,{x:2.5,y:48.5,special:0});
+ use(arthur);room.stepAxes(1);
+ assert.equal(room.zombies[0].hp,200);assert(room.axes[0].landed&&room.axes[0].x<3);
+ for(const p of [imani,priya]){
+  Object.assign(p,{x:2.5,y:48.5,special:0});use(p);assert.equal(p.special,0);
+ }
+ console.log('PASS: Cedar Courts passives, abilities, cover, targeting and cooldowns.');
+}
+
+{
+ const room=new Game(),[a,b,pack]=['A','B','Priya'].map(name=>room.join(name,'').p);
+ room.lobbyAction(a,{type:'mission',courts:true});
+ room.lobbyAction(pack,{type:'choose',role:4});room.start();
+ room.loot=[];room.zombies=[];
+ const use=p=>{p.interact=0;room.lobbyAction(p,{type:'interact'});};
+ for(const p of [a,b,pack])Object.assign(p,{x:17.5,y:53.5,reserve:0});
+ assert(!room.frame(pack).packNear);use(pack);assert.equal(pack.reserve,0);
+ assert(room.frame(a).packNear);use(a);use(b);
+ assert.deepEqual([a.reserve,b.reserve,pack.reserve],[48,0,0]);
+ assert.equal(room.frame(b).packWait,30);
+ room.elapsed+=29.9;use(b);assert.equal(b.reserve,0);
+ room.elapsed+=.1;use(b);assert.equal(b.reserve,48);
+ room.elapsed+=30;pack.x=20;use(a);assert.equal(a.reserve,48);
+ Object.assign(a,{x:2.5,y:48.5});Object.assign(pack,{x:4.1,y:48.5});
+ assert(!room.nearbyPack(a));
+ pack.x=2.5;pack.connected=false;assert(!room.nearbyPack(a));
+ pack.connected=true;pack.down=true;assert(!room.nearbyPack(a));
+ room.start();assert.equal(room.frame(a).packWait,0);
+}

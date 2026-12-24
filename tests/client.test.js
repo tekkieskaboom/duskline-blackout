@@ -214,3 +214,75 @@ for(const progress of [-1,0,.25,.5,.75,1,null]){
 }
 for(const ms of [0,240,520,1100])env.fallen(ctx,{enemy:51,kind:0,a:0,x:7,y:8,seated:true},ms);
 console.log('PASS: dormant, rising, fully active and seated death poses.');
+
+// Change missions in one room and verify the other room stays on Mercy General.
+{
+ const room=new Game(),team=Array.from({length:5},(_,i)=>room.join('Neighbor '+i,'').p);
+ const [host,guest]=team;
+ const choose={type:'mission',courts:true};
+ assert.throws(()=>room.lobbyAction(guest,choose),/host/);
+ room.lobbyAction(guest,{type:'ready'});
+ room.lobbyAction(host,choose);
+ assert.equal(guest.ready,false);
+ assert.equal(world.courts,false);
+ assert.equal(new Set(team.map(p=>p.role)).size,5);
+ const receive=m=>{env.__message=m;vm.runInContext('handle(__message)',c);};
+ receive(room.lobbyView(host));
+ assert.equal(get('mission').value,'courts');
+ assert.equal(get('cast').children.length,5);
+ for(const person of team){
+  receive(room.lobbyView(person));
+  assert.equal(get('profile-job').textContent,room.world.cast[person.role].job);
+  if(person!==host)room.lobbyAction(person,{type:'ready'});
+ }
+ room.lobbyAction(host,{type:'start'});
+ for(const time of [1,6,11,14]){
+  room.sceneTime=time;receive(room.frame(host));
+ }
+ room.lobbyAction(host,{type:'skipScene'});
+ receive(room.frame(host));
+ vm.runInContext('draw(performance.now())',c);
+ assert.equal(get('objective').textContent,'Find a working car battery');
+ const carrier=team.find(p=>p.role===4);
+ Object.assign(carrier,{x:host.x,y:host.y});
+ receive(room.frame(host));
+ assert.match(get('prompt').textContent,/PACK.*48 AMMO/);
+ room.lobbyAction(host,{type:'interact'});
+ receive(room.frame(host));assert.match(get('prompt').textContent,/PACK.*30s/);
+ receive(room.frame(carrier));assert.match(get('identity').textContent,/PACK 30s/);
+ room.stage=3;
+ for(const player of team)player.boarded=true;
+ room.checkVan();
+ for(const elapsed of [0,2,5,7.5]){
+  room.sceneTime=elapsed;receive(room.frame(host));
+  vm.runInContext('draw(performance.now())',c);
+  assert.equal(get('comic-frame').dataset.page,'departure');
+  assert.equal(get('comic').hidden,false);
+ }
+ room.step(1);receive(room.frame(host));
+ assert.equal(get('comic').hidden,true);
+ assert.equal(get('end-title').textContent,'You survived.');
+ room.lobbyAction(host,{type:'lobby'});
+ room.lobbyAction(host,{type:'mission',courts:false});
+ receive(room.lobbyView(host));
+ assert.equal(get('mission').value,'mercy');
+ assert.equal(get('profile-job').textContent,world.cast[host.role].job);
+}
+
+{
+ const tool='nailgun';
+ env.pickupArt(tool);
+ for(const step of [0,5,10])assert(env.Figures(2,0,-1,'fire',tool,step,false,0,true).muzzle);
+ env.DuskAudio.effect('shot',tool,1,0);
+}
+
+for(let kind=5;kind<=10;kind++){
+ for(const act of ['','strike','rise','fall','slump']){
+  const pose=[kind,.72,3,act,'',7,false,0];
+  const local=env.Figures(...pose,true);
+  assert(local.shade);
+  assert.notEqual(local,env.Figures(...pose,false));
+  assert.equal(local,env.Figures(...pose,true));
+ }
+}
+console.log('PASS: six Cedar Courts enemy models use distinct cached sprites in every pose.');
