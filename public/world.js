@@ -222,9 +222,10 @@
     pickups.push(item);return item.id;
    }));
   }
-  function fixture(kind,x,y,w,h){
-   club.fixtures.push({kind,x,y,w,h});
-   for(let j=y;j<y+h;j++)obstacles.fill(kind==='pool'?LOW_COVER:1,j*W+x,j*W+x+w);
+  const lowFurniture=new Set(['pool','chair','planter','bench','couch','lounger','nightstand','dresser']);
+  function fixture(kind,x,y,w,h,turn=0){
+   club.fixtures.push({kind,x,y,w,h,turn});
+   for(let j=y;j<y+h;j++)obstacles.fill(lowFurniture.has(kind)?LOW_COVER:1,j*W+x,j*W+x+w);
   }
   function doors(base,...openings){
    for(const [x,y,w=1,h=3] of openings)rect(base+x,y,w,h,2);
@@ -243,6 +244,21 @@
   for(const y of [19,25,30])for(const x of [20,26])fixture('banquet',g+x,y,2,2);
   fixture('range',g+37,18,2,9);fixture('island',g+33,23,2,4);
 
+  // Keep the main aisles open. Small furnishings block movement but not sight.
+  function plants(base,...spots){
+   for(const [x,y] of spots)fixture('planter',base+x,y,1,1);
+  }
+  plants(g,[2,22],[16,22],[2,33],[16,33],[18,2],[39,2],[39,14],[18,16],[29,16],[18,33],[29,33],[2,19],[16,19]);
+  for(const x of [2,15])fixture('couch',g+x,27,2,4);
+  fixture('bookcase',g+10,21,5,1);
+  fixture('locker',g+5,2,8,1);
+  fixture('bench',g+2,12,1,4);
+  for(const x of [24,29,34])fixture('lounger',g+x,2,3,1);
+  fixture('buffet',g+18,21,1,4);
+  fixture('buffet',g+29,25,1,4);
+  fixture('cabinet',g+34,16,5,1);
+  fixture('rack',g+39,28,1,3);
+
   const u=floor(166,'CLUB 2F',[[6,17],[24,14],[32,18],[27,29],[12,7],[21,24]]);
   hall(u+2,2,11,9,'BOARDROOM');
   hall(u+14,2,12,9,'MEETING ROOM');
@@ -254,8 +270,32 @@
    const x=u+10+i*8;
    hall(x,25,6,9,'GUEST BEDROOM 20'+(i+1));
    fixture('bed',x+2,27,3,4);
+   fixture('nightstand',x+1,27,1,1);
+   fixture('wardrobe',x,29,1,2);
+   fixture('dresser',x,33,3,1);
+   fixture(i===1?'chair':'planter',x+5,33,1,1);
   }
-  for(const x of [5,17,30])fixture('desk',u+x,5,5,2);
+  for(const x of [5,17,30]){
+   fixture('desk',u+x,5,5,2);
+   for(const col of [0,2,4]){
+    fixture('chair',u+x+col,4,1,1,0);
+    fixture('chair',u+x+col,7,1,1,2);
+   }
+   fixture('chair',u+x-1,6,1,1,-1);
+   fixture('chair',u+x+5,6,1,1,1);
+  }
+  plants(u,[2,2],[12,2],[14,2],[25,2],[27,2],[39,2],[2,13],[8,24],[33,13],[39,25],
+   [10,12],[31,12],[10,23],[31,23],[16,12],[27,12]);
+  fixture('bookcase',u+12,4,1,3);
+  fixture('bookcase',u+25,4,1,4);
+  fixture('couch',u+38,5,2,4);
+  fixture('couch',u+2,19,2,4);
+  fixture('couch',u+38,21,2,4);
+  fixture('couch',u+11,12,4,1);
+  fixture('couch',u+10,18,1,4);
+  fixture('couch',u+31,14,1,4);
+  fixture('bookcase',u+2,25,1,3);
+  fixture('bookcase',u+33,23,1,4);
   for(const x of [13,27])for(const y of [14,20])fixture('banquet',u+x,y,2,2);
   fixture('piano',u+22,12,4,2);
   doors(u,[5,11,3,1],[19,11,3,1],[35,11,3,1],[9,16],[32,18],
@@ -273,6 +313,12 @@
   for(const x of [31,35])fixture('crates',b+x,7,2,5);
   for(const x of [5,10])fixture('boiler',b+x,9,3,4);
   for(const y of [5,19,25])for(const x of [17,24])fixture('panel',b+x,y,3,3);
+
+  for(const [x,y,w,h] of [[2,4,1,4],[5,19,6,1],[14,24,1,6],[29,7,1,5],[32,2,4,1],
+   [32,18,6,1],[29,30,1,4],[27,6,1,5],[16,29,1,4]])fixture('rack',b+x,y,w,h);
+  fixture('workbench',b+6,2,6,1);
+  fixture('workbench',b+19,33,5,1);
+  fixture('locker',b+2,32,3,1);
 
   function passagePair(x,y,tx,ty,title,back,stairs=false){
    for(const [i,j,a,d,action] of [[x,y,tx,ty,title],[tx,ty,x,y,back]])

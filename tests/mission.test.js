@@ -89,10 +89,26 @@ assert(game.kills>10);
   use(player,link);
   assert.equal(player.x,link.tx);assert.equal(player.y,link.ty);
  };
+ const occupied=new Set();
+ for(const {kind,x,y,w,h} of club.fixtures){
+  const roomId=map.roomAt(x,y);
+  assert(roomId>=0,kind+' placed in doorway');
+  for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
+   const cell=map.cell(i,j);
+   assert.equal(map.roomAt(i,j),roomId,kind+' crosses room boundary');
+   assert(map.tiles[cell]&&map.solid(i,j,2),kind+' needs collision on an interior tile');
+   assert(!occupied.has(cell),kind+' overlaps another fixture');
+   occupied.add(cell);
+  }
+ }
  for(const [x,y] of club.guards.flat())assert(!map.blocked(x,y,.27,2));
  for(const ids of club.supplies){
   assert.equal(room.loot.filter(item=>ids.includes(item.id)).length,1);
-  for(const id of ids)assert(!map.passage(map.pickups[id],2));
+  for(const id of ids){
+   const item=map.pickups[id];
+   assert(!map.passage(item,2));
+   assert(!map.blocked(item.x,item.y,.27,2));
+  }
  }
  assert(!map.passage(map.links[0],1));
  use(a,map.goals[0]);use(a,map.goals[1]);

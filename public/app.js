@@ -917,7 +917,108 @@ function clubFixture(c,o,rnd){
   for(let j=1;j<=8;j++)fill(j*reach/9,j*reach/8,w,h,'#08091219');
   fill(-.06,-.05,w+.12,h+.14,'#0a0c1477');
  }
- if(kind==='pool'){
+ if(kind==='chair'){
+  c.translate(.5,.5);c.rotate(o.turn*Math.PI/2);c.translate(-.5,-.5);
+  for(const i of [.12,.77])fill(i,.5,.11,.47,'#473129');
+  slab(.08,.22,.84,.72,.19,'#8e5835','#67452c');
+  slab(.13,.25,.74,.6,.26,vert(-.01,.59,'#214340','#608478','#244540'),'#183a32');
+  slab(.05,.14,.9,.25,.43,'#ba8a50','#744025');
+  fill(.13,-.22,.74,.22,'#315d54');
+  for(const i of [.06,.83])fill(i,.01,.1,.53,'#deb370');
+ }else if(kind==='planter'){
+  disc(.5,.68,.37,.32,.37,'#442b23','#b75938');
+  dot(.5,.33,.39,.32,'#df9761');dot(.5,.33,.31,.26,'#402919');
+  for(let j=0;j<12;j++){
+   const a=j*2.4+x;
+   c.save();c.translate(.5,.23);c.rotate(a);
+   const len=j<7?.41:.29;
+   dot(.04,len*.76,.14,len*.86,'#0d261c80');
+   dot(0,len*.7,.115,len*.8,j<7?'#286349':'#63a452');
+   line(c,0,0,0,len*1.33,'#d0d97399',.029);c.restore();
+  }
+ }else if(kind==='couch'){
+  const side=h>w,back=x-world.levels[world.level(x)].x;
+  const nearLeft=back===2||back===10;
+  const col=y===27||y===5?['#355955','#668682','#1f3635']:['#85333a','#c45a4d','#50202f'];
+  slab(0,.05,w,h-.05,.21,col[0],col[2]);
+  for(let j=0;j<3;j++){
+   const u=side?.12:.28+j*1.16,v=side?.32+j*1.16:.11;
+   const a=side?w-.24:1.1,b=side?1.1:h-.17;
+   slab(u,v,a,b,.32,vert(v-.32,v+b-.32,col[0],col[1],col[0]),col[2]);
+   dot(u+a/2,v+b/2-.32,.045,.045,col[2]);
+  }
+  if(side){
+   const u=nearLeft?0:w-.33;
+   slab(u,.16,.33,h-.24,.53,across(u,u+.33,col[0],col[1],col[2]),col[2]);
+   for(const v of [.06,h-.28])slab(.02,v,w-.04,.26,.4,col[1],col[2]);
+  }else{
+   slab(0,.08,w,.29,.48,col[1],col[2]);
+   for(const u of [0,w-.29])slab(u,.14,.29,h-.14,.39,col[0],col[2]);
+  }
+  c.save();c.translate(side?w/2:.64,side?.52:.22);c.rotate(.29);
+  slab(-.26,-.27,.54,.54,.03,'#d7aa62','#775528');c.restore();
+ }else if(kind==='lounger'||kind==='bench'){
+  slab(.02,.04,w-.04,h-.06,.19,'#84502c','#603820');
+  if(kind==='lounger'){
+   slab(.11,.14,2.78,.74,.27,'#dad8bc','#7f9585');
+   slab(.08,.12,.77,.78,.4,'#fff1d2','#bca37c');
+   for(let i=0;i<6;i++)fill(1.72+i*.15,-.16,.15,.78,i%2?'#278c98':'#aae5de');
+  }else for(let i=0;i<4;i++)fill(.07+i*.23,-.14,.17,h-.08,'#d49c60');
+ }else if(kind==='nightstand'){
+  slab(0,.08,1,.92,.37,'#956042','#774123');
+  fill(.14,.69,.72,.19,'#432823');dot(.5,.78,.06,.05,'#ffd88b');
+  disc(.5,.21,.24,.19,.13,'#ab772c','#765532');
+  disc(.5,.02,.36,.28,.22,'#ffe4a5','#f8ba60');
+  glow(c,.5,-.1,1.83,'#ffb94d99');
+ }else if(kind==='dresser'||kind==='wardrobe'){
+  const tall=kind==='wardrobe';
+  slab(0,0,w,h,tall?.7:.42,across(0,w,'#684128','#ab7242','#572e20'),'#75472a');
+  if(tall){
+   for(const j of [0,1]){
+    fill(.09,-.61+j,.82,.82,'#53291e');fill(.15,-.54+j,.7,.68,'#966442');
+    dot(.78,.24+j*.2,.055,.055,'#ffda87');
+   }
+  }else{
+   for(let j=0;j<3;j++){
+    fill(j+.05,.63,.9,.24,'#4e2a21');fill(j+.34,.72,.32,.045,'#ffcc73');
+   }
+   slab(.24,.25,.79,.58,.48,'#ede1c7','#704024');
+   fill(.33,-.16,.6,.37,'#477078');
+   for(let j=0;j<3;j++)slab(1.87+j*.07,.16,.73,.66,.48+j*.05,['#987545','#3e5d54','#782c30'][j],'#dec895');
+  }
+ }else if(['bookcase','rack','locker','cabinet','workbench','buffet'].includes(kind)){
+  const wood=kind==='bookcase'||kind==='buffet',metal=kind==='locker'||kind==='rack';
+  const rise=metal||kind==='bookcase'?.55:.33;
+  slab(0,0,w,h,rise,wood?'#895736':metal?'#516875':'#999383',wood?'#633620':'#43545d');
+  for(let i=0;i<Math.max(w,h);i++){
+   c.save();c.translate(w===1?.5:i+.5,h===1?.5-rise:i+.5-rise);
+   if(w===1)c.rotate(Math.PI/2);
+   if(kind==='bookcase'){
+    fill(-.48,-.35,.96,.72,'#392422');
+    for(let j=0;j<6;j++){
+     const a=-.45+j*.15,v=.44+rnd()*.18;
+     fill(a,.3-v,.13,v,['#9c4737','#dfad60','#357171','#678651','#435682'][Math.floor(rnd()*5)]);
+     fill(a,.14,.13,.04,'#ffe3a8');
+    }
+   }else if(kind==='locker'||kind==='cabinet'){
+    slab(-.47,-.44,.94,.88,.03,metal?'#395762':'#afc1b8','#263539');
+    if(metal)for(let j=0;j<3;j++)fill(-.29,-.37+j*.09,.58,.042,'#132a34');
+    fill(.23,.01,.08,.26,'#f9cb86');
+   }else if(kind==='rack'){
+    slab(-.38,-.37,.76,.74,.1,i%2?'#946438':'#986350','#62371e');
+    fill(-.07,-.46,.14,.72,'#d2b57e');fill(.09,-.31,.2,.21,'#ede2c4');
+   }else if(kind==='workbench'){
+    fill(-.41,-.39,.83,.78,'#28393d');
+    line(c,-.26,.22,.2,-.26,'#bbcbd1',.12);
+    dot(.21,-.26,.14,.14,'#d3dada');dot(.21,-.26,.07,.07,'#243239');
+    line(c,-.26,.24,-.07,.05,i%2?'#e58930':'#bf4836',.15);
+   }else{
+    disc(0,.08,.39,.36,.12,'#f0e5c9','#918271');
+    for(let j=0;j<5;j++)dot(.19*Math.sin(j*2),.18*Math.cos(j*2)-.05,.1,.1,['#dc7039','#66a34b','#ac3041'][j%3]);
+   }
+   c.restore();
+  }
+ }else if(kind==='pool'){
   fill(0,0,w,h,vert(0,h,'#fff5dd','#a3b1ac','#e8dac0'));
   fill(.12,.12,w-.24,h-.24,vert(0,h,'#0c293b','#31778a','#147f93','#134360'));
   fill(.12,.12,w-.24,.58,vert(.12,.7,'#071927','#3d9da6'));
@@ -1070,6 +1171,38 @@ function clubFixture(c,o,rnd){
  }
  c.restore();
 }
+// Framed views of Cedar Courts hang on the wall above the floor, outside collision.
+function clubPainting(c,x,y,scene,scale){
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ box(c,-1.42,-.88,3.03,1.55,'#140f18aa');
+ box(c,-1.5,-1,3,1.5,clubGradient(c,0,-1,0,.5,'#ffd78d','#875127','#f2b763'));
+ box(c,-1.42,-.92,2.84,1.34,'#442516');
+ box(c,-1.36,-.86,2.72,1.22,'#f4dfb2');
+ const sky=['#4380a1','#985978','#434067'][scene],sun=['#ffe396','#ffac69','#a4cfdf'][scene];
+ box(c,-1.26,-.77,2.52,1.04,clubGradient(c,0,-.77,0,.27,sky,sun));
+ oval(c,scene===1?-.52:.54,-.43,.21,.21,'#fff2bb');
+ for(let i=0;i<36;i++){
+  const u=-1.26+i*.07,v=.19+.13*Math.cos(i*.28+scene);
+  box(c,u,-v,.078,v+.27,'#39505a');
+  if(scene===2&&i%3===0)box(c,u,-v-.12,.14,.22,'#252d42');
+ }
+ box(c,-1.26,.01,2.52,.26,sky);
+ for(let i=0;i<4;i++)box(c,(scene===1?-.67:.4)+.043*i,.03+.06*i,.3-i*.047,.034,sun);
+ for(const u of [-1.12,-.94,1.06]){
+  const t=.3+.23*Math.sin(u*6+scene);
+  line(c,u,.26,u,-t,'#152b32',.045);
+  for(let i=0;i<5;i++)line(c,u-.025*i,-t+i*.105,u+.025*i,-t+i*.105,'#172e33',.095);
+ }
+ c.restore();
+}
+function clubRug(c,x,y,w,h,blue){
+ box(c,x,y,w,h,'#23191788');box(c,x+.05,y+.05,w-.1,h-.1,blue?'#244554':'#713136');
+ c.strokeStyle='#d3a768';c.lineWidth=.048;
+ for(const t of [.17,.29])c.strokeRect(x+t,y+t,w-t*2,h-t*2);
+ for(let i=.7;i<w-.4;i+=.64)for(const j of [.48,h-.48]){
+  c.save();c.translate(x+i,y+j);c.rotate(Math.PI/4);box(c,-.08,-.08,.16,.16,'#e3b573');c.restore();
+ }
+}
 function paintClub(c,n,rnd){
  const b=world.levels[n],club=world.neighborhood.club;
  const tile=(x,y)=>world.tiles[y*world.W+x];
@@ -1112,6 +1245,9 @@ function paintClub(c,n,rnd){
  }
  for(const r of world.rooms)if(world.level(r.x)===n){
   const {x,y,w,h,name}=r;
+  if(n===2&&y===2)clubRug(c,x+1.6,3.5,w-3.2,5.5,x%2===0);
+  if(name.startsWith('GUEST BEDROOM'))clubRug(c,x+1.3,28,4.45,4.75,x%3===1);
+  if(name==='WEST GALLERY'||name==='SERVICE LANDING')clubRug(c,x+2.3,y+2,2.4,14,true);
   if(name==='GYM'){
    for(const i of [1,6,10,14])box(c,x+i,y+1,.075,9,'#e8c27880');
    for(const j of [1,10])box(c,x+1,y+j,13,.075,'#e8c27880');
@@ -1132,8 +1268,14 @@ function paintClub(c,n,rnd){
  for(let y=1;y<b.h;y++)for(let x=b.x+1;x<b.x+b.w-1;x++){
   if(!tile(x,y))clubWall(c,x,y,tile,n===3);
  }
+ const paintings=n===1?[[4,21],[20,16],[27,16]]:n===2?[[4,2],[16,2],[37,2],[17.7,12],[29.5,12],[11,25],[19,25],[27,25]]:[];
+ for(const [i,[x,y]] of paintings.entries())clubPainting(c,b.x+x,y,i%3,y===25?.59:.81);
  for(const f of club.fixtures)if(world.level(f.x)===n)clubFixture(c,f,rnd);
- for(const r of world.rooms)if(world.level(r.x)===n)clubSign(c,r.name,r.x+r.w/2,r.y+.44,14);
+ for(const r of world.rooms)if(world.level(r.x)===n){
+  const mid=r.x+r.w/2;
+  const occupied=club.fixtures.some(f=>f.y===r.y&&f.x<mid+1.5&&f.x+f.w>mid-1.5);
+  clubSign(c,r.name,mid,r.y+(occupied?1.52:.54),14);
+ }
  for(const o of world.links)if(world.level(o.x)===n){
   clubDoor(c,o);clubSign(c,o.action.toUpperCase(),o.x,o.y+1.38,13,'#a7ffe1');
  }
