@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),world=require('../public/world'),{Game}=require('../game');
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),world=require('../public/world'),{Game,TICK}=require('../game');
 let drawCalls=0;let ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})}, {get(o,k){if(k in o)return o[k];if(String(k).includes('Gradient'))return()=>({addColorStop(){}});return()=>{drawCalls++;};},set(o,k,v){o[k]=v;return true;}});
 class Node {constructor(tag='div'){this.tag=tag;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){}};this.hidden=false;this.textContent='';this.value='';this.width=270;this.height=170;}
  append(...n){this.children.push(...n);}replaceChildren(...n){this.children=n;}setAttribute(k,v){this[k]=v;}addEventListener(){}focus(){}getBoundingClientRect(){return{width:980,height:760,left:0,top:0};}getContext(){return ctx;}
@@ -45,7 +45,7 @@ env.__message=g.frame(p);vm.runInContext('handle(__message); draw(1500);',c);ass
  assert.equal(env.pose(healed,false,healed.heal+950,p.role)[0],'');
  p.meds=before;
 }
-g.stage=3;g.hold=22;env.__message=g.frame(p);vm.runInContext('handle(__message);draw(1600)',c);
+g.stage=3;g.hold=22;Object.assign(p,world.goals[3]);env.__message=g.frame(p);vm.runInContext('handle(__message);draw(1600)',c);
 assert.equal(get('objective').textContent,world.goals[3].title);
 console.log('PASS: hospital, objective, rendering and HUD.');
 const music=get('music-level'),effects=get('sfx-level');
@@ -89,6 +89,15 @@ console.log('PASS: WASD, arrows, immediate release, diagonal sprint and focus lo
 
 // Exercise the real sprite rasterizer and event timeline with a mock canvas.
 const bake=env.Figures;
+for(const sprite of [11,12,13,14]){
+ for(const action of ['rise','','strike','slump','fall']){
+  for(const frame of [0,6,12])assert(bake(sprite,Math.PI/4,3,action,'',frame).shade);
+ }
+ const z={x:26,y:31,data:[sprite,26,31,0,0,46,false,null,sprite],moving:true,gait:2};
+ env.actor(ctx,z,true,now);
+ env.fallen(ctx,{enemy:sprite,kind:0,a:1,x:26,y:31,sprite},310);
+}
+console.log('PASS: patient, doctor, nurse and janitor poses.');
 for(let role=0;role<5;role++){
  const data=g.frame(p).players[0];data[12]=role;data[15]=true;
  const v={x:7,y:8,data,special:500,castAngle:.5,moving:true,gait:4,travelAngle:1};
@@ -118,7 +127,7 @@ for(const type of ['ammo','med','rifle','shotgun','badge','generator','shutter',
 env.speech(ctx,{x:7,y:8,data:[],speech:{text:world.dialogue[0][0],at:0}},450);
 console.log('PASS: Space roll, corpse rendering, speech and cached equipment sprites.');
 
-const speaker={x:10,y:8.9,data:[],speech:{text:world.dialogue[0][0],at:0}};
+const speaker={x:world.pickups[0].x-1.5,y:world.pickups[0].y+2.4,data:[],speech:{text:world.dialogue[0][0],at:0}};
 env.speech(ctx,speaker,450,[0]);
 assert(speaker.speech.shift<0);
 
@@ -193,6 +202,15 @@ for(const link of world.links){
  vm.runInContext('handle(__message);draw(performance.now()+100)',c);
  assert.equal(get('objective').textContent,world.objective(patient,demo.stage).title);
 }
+demo.stage=2;
+Object.assign(patient,{x:world.links[4].x,y:world.links[4].y,interact:0});
+demo.interact(patient);
+for(let i=0;i<36;i++){
+ demo.step(TICK);env.__message=demo.frame(patient);
+ vm.runInContext('handle(__message);draw(performance.now()+10)',c);
+}
+assert.equal(world.level(patient.x),3);
+assert.equal(get('objective').textContent,world.goals[2].title);
 demo.hurt(patient,200);
 for(const role of [0,1,2,3,4]){
  patient.role=role;
@@ -215,6 +233,16 @@ for(const progress of [-1,0,.25,.5,.75,1,null]){
 for(const ms of [0,240,520,1100])env.fallen(ctx,{enemy:51,kind:0,a:0,x:7,y:8,seated:true},ms);
 console.log('PASS: dormant, rising, fully active and seated death poses.');
 
+for(const [time,index] of [[1,0],[6,1],[12,2],[16,3],[19,3]]){
+ env.handle({type:'cutscene',scene:'roof',time,host:1,you:1});
+ assert.equal(get('comic').dataset.scene,'roof');
+ assert.equal(get('comic-frame').dataset.page,String(index));
+ assert.equal(get('fragments').children.length,0);
+}
+assert(get('comic-dialogue').hidden);
+g.phase='ended';g.result='Roof reached. No sign of rescue.';
+env.handle(g.frame(p));
+assert(get('comic').hidden);assert.equal(get('end-title').textContent,'The city has fallen.');
 // Change missions in one room and verify the other room stays on Mercy General.
 {
  const room=new Game(),team=Array.from({length:5},(_,i)=>room.join('Neighbor '+i,'').p);
@@ -222,13 +250,22 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  const choose={type:'mission',courts:true};
  assert.throws(()=>room.lobbyAction(guest,choose),/host/);
  room.lobbyAction(guest,{type:'ready'});
- room.lobbyAction(host,choose);
+ env.handle(room.lobbyView(host));
+ const picker=get('mission');
+ assert.equal(picker.disabled,false);
+ assert.equal(picker.value,'mercy');
+ picker.value='courts';picker.onchange();
+ assert.deepEqual(sent.at(-1),choose);
+ room.lobbyAction(host,sent.at(-1));
  assert.equal(guest.ready,false);
  assert.equal(world.courts,false);
  assert.equal(new Set(team.map(p=>p.role)).size,5);
  const receive=m=>{env.__message=m;vm.runInContext('handle(__message)',c);};
  receive(room.lobbyView(host));
  assert.equal(get('mission').value,'courts');
+ assert(get('hospital-brief').hidden&&!get('courts-brief').hidden);
+ receive(room.lobbyView(guest));
+ assert(picker.disabled);
  assert.equal(get('cast').children.length,5);
  for(const person of team){
   receive(room.lobbyView(person));
@@ -263,10 +300,26 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert.equal(get('comic').hidden,true);
  assert.equal(get('end-title').textContent,'You survived.');
  room.lobbyAction(host,{type:'lobby'});
- room.lobbyAction(host,{type:'mission',courts:false});
+ receive(room.lobbyView(host));
+ assert(!picker.disabled);
+ picker.value='mercy';picker.onchange();
+ assert.deepEqual(sent.at(-1),{type:'mission',courts:false});
+ room.lobbyAction(host,sent.at(-1));
  receive(room.lobbyView(host));
  assert.equal(get('mission').value,'mercy');
  assert.equal(get('profile-job').textContent,world.cast[host.role].job);
+ assert(!get('hospital-brief').hidden&&get('courts-brief').hidden);
+ for(const p of team.slice(1))room.lobbyAction(p,{type:'ready'});
+ room.lobbyAction(host,{type:'start'});
+ receive(room.frame(host));
+ assert.equal(get('comic').dataset.scene,'opening');
+ room.lobbyAction(host,{type:'skipScene'});
+ room.lobbyAction(host,choose);
+ receive(room.frame(host));
+ vm.runInContext('draw(performance.now())',c);
+ assert.equal(get('objective').textContent,world.goals[0].title);
+ assert(!room.world.courts);
+ console.log('PASS: Host selector, guest lockout, briefing, roster and restart from Cedar Courts into Mercy General.');
 }
 
 {

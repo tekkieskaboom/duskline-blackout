@@ -4,7 +4,19 @@ A real-time zombie survival game for **1–5 players**, built with JavaScript, N
 
 ![Mara, Cal, June, Leon and Theo](public/portraits.png)
 
-The lights are out at Mercy General. Your squad has to find a security badge, descend two floors and restart the generator. Ride the freight lift back up, defend the ambulance bay for 22 seconds and get every living teammate across the yard to Firehouse 9.
+The host chooses a level in the lobby before everyone readies up. Changing levels resets ready checks and switches the whole squad to the new roster.
+
+## Level 0 · Mercy General
+
+The lobby barricade at Mercy General just gave way. Fight through Security for a stairwell badge, climb to fire control on 3F and release the east door. Hold the top floor while the roof lock cycles, then get every living teammate to the hatch.
+
+The ground floor connects reception, emergency care and Security. On 2F, the ward corridors loop around the nurses' station between radiology and the pharmacy. The 3F route crosses pre-op, two operating rooms and surgical intensive care. On 4F, the blood bank and microbiology lab flank the pathology override. The roof hatch is west of decontamination.
+
+Look for infected patients in gowns, doctors in coats, nurses in scrubs and janitors in reflective workwear. Some are slumped beside the waiting seats. Sprinting or firing nearby wakes them.
+
+## Level 1 · Cedar Courts
+
+Search homes and garages for a working car battery. Open the town gate, reach County Auto and install the battery in the van. Each living teammate must board to escape. The battery location and roadblocks can change between runs.
 
 ## Host online on Windows
 
@@ -37,9 +49,9 @@ For an existing clone, close the launcher and run `git pull --ff-only` from the 
 4. Friends open that link, enter their names and join. Choose survivors, ready up and start the mission. Keep the launcher running for the entire session.
 5. Click **Stop** or exit the launcher to end hosting. Closing a game tab leaves the host running. After restarting, send a fresh invite.
 
-### Opening comic
+### Mission comics
 
-The squad gets an 18-second hospital intro before the mission clock starts. The host can check **Skip all cutscenes** in survivor selection for repeat runs. This setting lasts for the room session. **Skip intro** during playback starts the mission immediately for everyone without changing the setting.
+The 18-second lobby breach and 21-second rooftop ending play in sync for the squad. Cedar Courts has its own opening and van departure. Combat pauses during cutscenes. The host can check **Skip all cutscenes** in survivor selection for repeat runs. This setting lasts for the room session. Use **Skip intro** or **Skip ending** to skip just the current scene for everyone.
 
 ### If hosting fails
 

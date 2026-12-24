@@ -262,13 +262,20 @@ window.DuskAudio=(()=>{
    if(i%2===0&&danger>.15)dust(musicBus,t,.105,.046,6800,2700);
   }
  }
+ // Slow minor ninths leave the last skyline shot in silence.
+ function rooftop(t,n,d){
+  if(n>=64)return;
+  const chord=[[38,45,53,64],[34,41,50,57],[31,38,46,57],[33,40,46,52]][Math.floor(n/16)];
+  if(n%16===0)for(const key of chord)note(musicBus,t,hz(key),d*17,.055,strings,hz(key)*.997,.65,.95);
+  if(n%16===3||n%16===10)keysAt(t,chord[n%16===3?3:2]+12,.064,-.18);
+ }
  function schedule(){
   if(ctx.state!=='running')return;
   const t=ctx.currentTime;
   if(next<t)next=t+.02;
   while(next<t+.19){
-   const d=mission>=0?15/(mission===3?150:mission===4?142:126):.215;
-   if(music)(mission>=0?score:barStep)(next,step,d);
+   const d=mission===-2?.25:mission>=0?15/(mission===3?150:mission===4?142:126):.215;
+   if(music)(mission===-2?rooftop:mission>=0?score:barStep)(next,step,d);
    next+=d;step++;
   }
  }
@@ -362,13 +369,13 @@ window.DuskAudio=(()=>{
   }
  }
  function setPeriod(period){
-  const stage=typeof period==='number'?period:-1;
+  const stage=period==='roof'?-2:typeof period==='number'?period:-1;
   if(stage===mission)return;
   const reset=mission<0||stage<0||stage===3;
   mission=stage;night=stage>=3;
   if(!reset)return;
   step=0;danger=0;
-  if(ctx&&music){next=ctx.currentTime+.05;note(musicBus,next,night?110:220,2,.15,strings,night?55:330,.12,.4);}
+  if(ctx&&music){next=ctx.currentTime+.05;if(stage===-2)return;note(musicBus,next,night?110:220,2,.15,strings,night?55:330,.12,.4);}
  }
  function settings(key){
   return {level:levels[key],on:key==='music'?music:sfx};
