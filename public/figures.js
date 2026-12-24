@@ -5,7 +5,16 @@ window.Figures=(()=>{
  const cache=new Map(),size=144,N=size*size;
  const depth=new Float32Array(N),pigment=new Uint32Array(N),light=new Float32Array(N);
  const coats=[0xef4926,0xe99e29,0x33c9ac,0x5883ae,0x9051b2,0xa2bbb4,0x9a463d,0x888255,0x62787d,0xc7af98,0x53684e,0xa5d5d6,0xf8f3dc,0x13af9e,0x34579b];
- function bake(kind,angle,phase,act,weapon,t,run,heading,still){
+ // Model slots 5–10 share the existing walker, runner and brute skeletons.
+ const neighbors=[
+  {job:'Post carrier',coat:0x5286ab,pants:0x202e4b,trim:0xe3e5cf},
+  {job:'Jogger',coat:0xbe2655,pants:0x252335,trim:0x98ffbf},
+  {job:'Road crew',coat:0xe85a18,pants:0x3d4446,trim:0xf4ee69},
+  {job:'Gardener',coat:0x58834a,pants:0x354f60,trim:0xe1b255},
+  {job:'Auto mechanic',coat:0x197478,pants:0x18424b,trim:0xf18b47},
+  {job:'Robe walker',coat:0x905ba0,pants:0x533754,trim:0xffdbc4}
+ ];
+ function bake(kind,angle,phase,act,weapon,t,run,heading,still,courts){
   const z=kind>=5,heavy=kind===7,runner=kind===6;
   const C=Math.cos(angle),S=Math.sin(angle),stride=Math.sin(phase);
   const roll=act==='roll',dead=act==='fall';
@@ -13,6 +22,7 @@ window.Figures=(()=>{
   const tc=Math.cos(tumble),ts=Math.sin(tumble);
   const q=act==='special',pulse=Math.sin(Math.PI*t),med=q&&kind===0,axe=q&&kind===1;
   const dash=q&&kind===2,focus=q&&kind===3,bomb=q&&kind===4;
+  const nailer=!focus&&weapon==='nailgun';
   const pump=focus||weapon==='shotgun',rifle=!focus&&weapon==='rifle',long=pump||rifle;
   const down=act==='collapse'||act==='wounded'||act==='lifeless';
   const smooth=u=>{u=Math.min(1,Math.max(0,u));return u*u*(3-2*u);};
@@ -49,8 +59,9 @@ window.Figures=(()=>{
   let muzzle;
   
   const patient=kind===11,doctor=kind===12,nurse=kind===13,janitor=kind===14;
+  const neighbor=courts&&z?neighbors[kind-5]:null;
   const skin=z?0xb0ad81:[0xcc8862,0x9d603e,0xdba47d,0x855033,0xc89168][kind];
-  const cloth=coats[kind],pants=patient?skin:nurse||janitor?cloth:z?0x393736:[0x253348,0x76512b,0x202332,0x172539,0x435775][kind],leather=0x30261f,steel=0x56616b,black=0x171e25,blood=0x8e1711;
+  const cloth=neighbor?neighbor.coat:courts?[0x178f88,0x786555,0xd64129,0x25466b,0x8658c1][kind]:coats[kind],pants=neighbor?neighbor.pants:patient?skin:nurse||janitor?cloth:z?0x393736:[0x253348,0x76512b,0x202332,0x172539,0x435775][kind],leather=0x30261f,steel=0x56616b,black=0x171e25,blood=0x8e1711;
   depth.fill(-999);
   function ball(x,y,h,r,color){
    if(down){
@@ -91,7 +102,7 @@ window.Figures=(()=>{
   const hip=36-bob-brace-seat*28,armPump=dash?16*Math.sin(t*2*Math.PI):stride*14;
   // Stock against the right shoulder, left hand on the pump or handguard.
   // Both hands meet in front of the sternum for a pistol.
-  const len=pump?31:rifle?25:12;
+  const len=nailer?15:pump?31:rifle?25:12;
   const grip=lean+(pump?14:rifle?12:27)-(long?2:5)*kick-(loading?(long?5:15)*pulse:0);
   const gun=h+(pump?1:rifle?6:4)+kick*2-(loading?9*pulse:focus?17*Math.max(0,1-3*t):0);
   const carry=[lean+12-armPump,13,h-12+stride*5];
@@ -106,7 +117,7 @@ window.Figures=(()=>{
   const sleeve=z?5.9:[5.5,7.4,4.8,6.2,5.1][kind];
   const cuff=kind===0?0xecebdc:kind===1?0xe7f457:kind===2?0x151924:kind===3?0x1c2a44:0xc2aed6;
   const forearm=doctor||janitor?cloth:z||kind===4||kind===2?skin:cloth;
-  const shoe=patient?skin:nurse?0xe3f3eb:kind===2?0xf3eada:kind===4?0x50372d:leather;
+  const shoe=neighbor&&(runner||kind===10)?neighbor.trim:patient?skin:nurse?0xe3f3eb:kind===2?0xf3eada:kind===4?0x50372d:leather;
   for(const side of [-1,1]){
    const foot=side*stride*(run?21:13)-(still&&ready&&!run?side*brace*1.55:0),lift=Math.max(0,Math.cos(phase)*side)*(run?17:7);
    const reach=foot*.54+5+(run?lift*.56:0),stance=side*(6+brace*.8+(focus||axe?6*pulse:0));
@@ -139,6 +150,11 @@ window.Figures=(()=>{
     const band=knee.map((v,i)=>v*.36+ankle[i]*.64);
     ball(...band,kind===1?5.9:4.6,kind===1?cuff:cloth);
    }
+   if(neighbor){
+    if(runner)rod([0,side*10,hip],[knee[0],knee[1]+side*4,knee[2]],1.6,neighbor.trim);
+    if(heavy||kind===8)rod(ankle,ankle.map((a,i)=>a*.6+knee[i]*.4),5.4,heavy?0x28282a:0x253b31);
+    if(kind===10)rod([0,side*5,hip],knee,7,cloth,6);
+   }
    ball(knee[0]+3,knee[1],knee[2],3.8,z?blood:steel);
   }
   upper=down;
@@ -150,7 +166,8 @@ window.Figures=(()=>{
    const reach=z?(attack?21+12*pulse:20+swing):15+18*pulse;
    let hand=z?[lean+reach,side*12,h+swing-6-(doctor&&side===1?18:0)-(patient?7:0)]:[grip,side*2,gun-3];
    if(!z){
-    if(axe)hand=swingPoint(side>0?24:12);
+    if(axe&&courts)hand=side>0?toss:[lean+10,-12,h-8];
+    else if(axe)hand=swingPoint(side>0?24:12);
     else if(healing){
      // Lift a dressing from the hip and press it against the opposite shoulder.
      const press=smooth(Math.min(t/.4,(1-t)/.3));
@@ -216,8 +233,52 @@ window.Figures=(()=>{
     if(kind===3)rod([lean-4,side*11,h+5],[lean+3,side*11,h+5],2,0x141d2a);
     if(kind===0)ball(lean,side*13,h+4,3.3,0xf9f5ec);
    }else{
+    if(neighbor){
+     const band=shoulder.map((n,i)=>n*.42+elbow[i]*.58);
+     ball(...band,heavy?7.5:6,neighbor.trim);
+     if(heavy||kind===9)ball(...hand,4.6,0x28272a);
+    }
     ball(lean+1,side*8,h+6,4,blood);
     for(let i=0;i<4;i++)rod([hand[0],hand[1]+i-2,hand[2]],[hand[0]+6-i*.4,hand[1]+i*2-3,hand[2]-1],.94,skin);
+   }
+  }
+  if(neighbor){
+   const {trim}=neighbor;
+   if(kind===5){
+    // Post bag at the left hip, envelopes under the flap.
+    rod([lean-5,10,h+6],[lean+9,-9,h-9],2.6,0x513124);
+    rod([lean-5,-14,h-12],[lean+6,-14,h-12],6.5,0x81412a);
+    rod([lean-6,-15,h-7],[lean+4,-15,h-7],3,0xc17b42);
+    rod([lean-5,-16,h-4],[lean+1,-16,h-4],1.9,0xffedcd);
+   }else if(runner){
+    for(const side of [-1,1]){
+     rod([lean-7,side*7,h+4],[lean+10,side*6,h+4],1.7,trim);
+     rod([lean-9,side*7,h],[lean-11,0,h-10],2,trim);
+    }
+   }else if(heavy){
+    for(const side of [-1,1]){
+     const y=side*9;
+     rod([lean-12,y,h-7],[lean-6,y,h+9],3.2,trim);
+     rod([lean-6,y,h+9],[lean+9,y,h+7],3.2,trim);
+     rod([lean+9,y,h+7],[lean+11,y,h-7],3.2,trim);
+     ball(lean-5,side*16,h+4,6.8,0x34373c);
+    }
+    rod([lean-10,-11,h-7],[lean-10,11,h-7],2.4,trim);
+   }else if(kind===8){
+    for(const side of [-1,1])rod([lean-8,side*6,h+5],[lean+9,side*6,h+4],2.4,pants);
+    rod([lean+9,-5,h],[lean+9,5,h],4,pants);
+    // Rolled hose on the back.
+    for(let i=0;i<30;i++)ball(lean-10,8*Math.cos(i*.21),h-4+8*Math.sin(i*.21),2.3,0x99bb51);
+   }else if(kind===9){
+    rod([lean-9,-10,h+3],[lean-9,10,h+3],2.2,trim);
+    rod([lean+9,3,h+1],[lean+9,9,h+1],2,0xf6e1b0);
+    rod([lean-4,12,h-15],[lean+5,12,h-15],4,leather);
+    rod([lean,14,h-12],[lean-6,15,h+2],2,steel);
+    for(const d of [-1,1])ball(lean-6+d*2,15,h+3,2.3,0xbcc7cb);
+   }else{
+    for(const side of [-1,1])rod([lean-6,side*8,h+5],[lean+10,-side*2,h-8],3,trim);
+    rod([lean+6,-9,h-12],[lean+6,9,h-12],2.6,trim);
+    rod([lean+7,6,h-12],[lean+10,12,h-23],2.3,trim);
    }
   }
   if(patient||doctor){
@@ -253,7 +314,26 @@ window.Figures=(()=>{
   if(!z){
    // Role-specific equipment stays attached to the torso through every pose.
    const back=lean-chest;
-   if(kind===0){
+   if(courts){
+    if(kind===0){
+     rod([lean+9,0,h],[9,0,h-15],6,0xf0d19e);
+     rod([9,-8,h-14],[9,8,h-14],3,0xcf7848);
+    }else if(kind===1){
+     for(const side of [-1,1])rod([lean+11,side*6,h+4],[lean+11,0,h-6],2.5,0xffefce);
+     rod([lean+13,0,h],[lean+12,0,h-14],2.3,0x862533);
+    }else if(kind===2){
+     for(let j=0;j<3;j++)rod([back-6,-10,h-j*5],[back-6,10,h-j*5],5,j===1?0xfcd160:0xc02a20);
+     ball(back-12,0,h-4,4,0xffd366);
+    }else if(kind===3){
+     for(const side of [-1,1])rod([lean-7,side*7,h],[lean+8,side*7,h],3,0xe4e856);
+     ball(lean+10,-5,h,3,0xffc454);
+    }else{
+     // Priya's expanded pack with a teal flap and three brass cartridge loops.
+     rod([back-5,0,h-13],[back-5,0,h+3],9,0x253352);
+     rod([back-11,-6,h+2],[back-11,6,h+2],4,0x53cdd6);
+     for(const y of [-5,0,5])rod([back-14,y,h-10],[back-14,y,h-4],1.9,0xf1bc54);
+    }
+   }else if(kind===0){
     // Trauma bag with white cross across the top and rear flap.
     rod([back-3,-6,h-3],[back-3,6,h-3],7,0x9c1e1e);
     rod([back-4,-6,h],[back-4,6,h],5.7,0xef3824);
@@ -315,6 +395,13 @@ window.Figures=(()=>{
     rod([base,y,height],[base-2,y+6*drop,height-6*(1-drop)],2.6,steel);
     if(long)rod([base-14,y-4*drop,height],[base,y,height],3.4,pump?0x844426:black);
     upper=true;
+   }else if(axe&&courts){
+    if(t<.31){
+     const [x,y,z]=toss;
+     rod(toss,[x,y,z+21],2.5,0x16cab6);
+     rod([x-4,y,z+19],[x+8,y,z+19],4.5,0xeb772c);
+     rod([x+9,y,z+12],[x+9,y,z+25],2,0xffedbd);
+    }
    }else if(axe){
     rod(swingPoint(1),swingPoint(48),2.3,0x9e5d28);
     const tip=swingPoint(45),u=-Math.sin(swingAngle),v=Math.cos(swingAngle);
@@ -338,7 +425,12 @@ window.Figures=(()=>{
    }else if(act==='strike'){
     rod([lean+11+18*pulse,-7,h+3],[lean+16+18*pulse,7,h+3],2.8,steel);
    }else{
-    if(long){
+    if(nailer){
+     rod(along(-4),along(8),4.7,0xfbc132);
+     rod(along(8),along(len),2.2,black);
+     rod(along(9),along(4,-10),2.8,steel);
+     rod(along(0,-9),along(6,-9),2.3,black);
+    }else if(long){
      const stock=focus?0x222930:pump?0x844426:0x293336;
      rod(along(-15,-2),along(-5,0),4.6,stock,2.9);
      rod(along(-15,-5),along(-15,1),2.4,black);
@@ -374,7 +466,53 @@ window.Figures=(()=>{
   for(const s of [-1,1]){ball(x+7,s*3,top+1,1.9,black);if(z&&nod<.65)ball(x+8,s*3,top+1,1,0xffd49a);}
   ball(x+8,0,top-1,1.8,skin);
   const hair=[0x5f301b,0x382319,0x18161c,0x251b14,0x71351f][kind]||leather;
-  if(!z||kind===8||runner){
+  if(neighbor){
+   const {trim}=neighbor;
+   if(kind===5){
+    ball(x-1,0,top+5,9,0x253656);
+    rod([x+9,-6,top+4],[x+9,6,top+4],3,0x4676ac);
+    rod([x+6,-3,top+10],[x+6,3,top+10],1.7,trim);
+   }else if(runner){
+    ball(x-3,0,top+5,8.2,0x261f2b);
+    rod([x-8,0,top+10],[x-19,3*stride,top+9+3*stride],4.4,0x291a24,2);
+    rod([x+6,-6,top+5],[x+6,6,top+5],2,trim);
+    for(const side of [-1,1])ball(x,side*8,top+1,3.2,trim);
+   }else if(heavy){
+    ball(x-1,0,top+6,10.6,0xffb121);
+    rod([x+8,-8,top+5],[x+8,8,top+5],3.3,0xffcf41);
+    rod([x-8,0,top+13],[x+6,0,top+14],3,0xffdf67);
+    for(const side of [-1,1])ball(x,side*10,top,4.6,0x292c32);
+   }else if(kind===8){
+    for(let i=0;i<36;i++)ball(x+11*Math.cos(i*.175),11*Math.sin(i*.175),top+5,3.4,trim);
+    ball(x,0,top+7,9.4,0xd69a43);
+    rod([x+7,-6,top+9],[x+7,6,top+9],2,0x603625);
+   }else if(kind===9){
+    ball(x-2,0,top+4,8.1,0x382b23);
+    for(const side of [-1,1]){
+     ball(x+4,side*4,top+8,4.4,black);
+     ball(x+5,side*4,top+10,3,0x85bde1);
+    }
+    rod([x-6,-7,top+4],[x-6,7,top+4],2.6,trim);
+   }else{
+    ball(x-3,0,top+4,8.7,0xb9ac9f);
+    for(let i=-1;i<=1;i++)rod([x-7,i*6,top+9],[x+5,i*6,top+10],3.5,i?0xf0849c:0x81cbd6);
+   }
+   // The same pale eyes and damaged jaw distinguish the infected from survivors.
+   for(const side of [-1,1])ball(x+8,side*3,top+1,1.4,0xffda88);
+   ball(x+10,-1,top-5,2.6,blood);
+  }else if(courts){
+   const color=kind===1?0xbfbcaf:0x291e22;
+   ball(x-3,0,top+4,8.4,color);
+   if(kind===0)ball(x-8,0,top+10,6,color);
+   if(kind===1||kind===4)for(const s of [-1,1])ball(x+7,s*3,top+1,2.4,0x233242);
+   if(kind===2||kind===3){
+    const cap=kind===2?0xe03923:0x142948;
+    ball(x,0,top+6,9,cap);
+    rod([x+9,-6,top+5],[x+9,6,top+5],3,cap);
+    ball(x+7,0,top+10,2.5,0xffda65);
+   }
+   if(kind===4)for(const s of [-1,1])rod([x-3,s*6,top+4],[x-8,s*8,top-12],4,color);
+  }else if(!z||kind===8||runner){
    ball(x-2,0,top+3,8.1,hair);
    if(kind===0){
     ball(x-8,0,top+9,6.6,0x842f19);
@@ -460,13 +598,13 @@ window.Figures=(()=>{
   shadow.fillStyle='#02060a';shadow.fillRect(0,0,size,size);
   canvas.muzzle=muzzle;canvas.shade=shade;return canvas;
  }
- return function(kind,angle,frame,action,gun,step=0,run=false,heading=0){
+ return function(kind,angle,frame,action,gun,step=0,run=false,heading=0,courts=false){
   const dir=(24+Math.round(angle*12/Math.PI))%24;
   heading=(heading+8)%8;
-  const key=[kind,dir,frame,action,gun,step,run,heading].join('/');
+  const key=[kind,dir,frame,action,gun,step,run,heading,courts].join('/');
   if(!cache.has(key)){
    if(cache.size>=320)cache.delete(cache.keys().next().value);
-   cache.set(key,bake(kind,dir*Math.PI/12,frame<0?0:frame*Math.PI/6,action,gun,step/12,run,heading,frame<0));
+   cache.set(key,bake(kind,dir*Math.PI/12,frame<0?0:frame*Math.PI/6,action,gun,step/12,run,heading,frame<0,courts));
   }
   return cache.get(key);
  };

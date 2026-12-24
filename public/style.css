@@ -200,6 +200,14 @@ body,.shell{background:radial-gradient(ellipse at 38% 25%,#382f26,#12120f 78%)}
 #comic-progress{flex:1;width:0;height:6px;accent-color:#ffc843}
 #skip-now{padding:8px 14px;text-transform:uppercase;background:#ffc843;color:#100d18;border:none}
 #skip-now:hover{background:white}
+@media(prefers-reduced-motion:reduce){#comic *{animation:none!important}#fragments,.comic-light{display:none}}
+
+.mission-picker{display:flex;align-items:center;gap:1em;margin:0 0 .65rem;color:#edc78a}
+#mission{flex:1;min-width:0;padding:.4em;background:#141e21;color:#fff2d9;border:1px solid #98764d;font:inherit}
+.portrait[data-resident="true"]{background:radial-gradient(ellipse at 50% 36%,#bd8753,#463b36 56%,#10181d);overflow:hidden;position:relative}
+.portrait canvas{position:absolute;width:230%;height:auto;left:-65%;top:50%;transform:translateY(-50%);image-rendering:pixelated}
+#comic[data-courts="true"] .comic-art{background:#151724}
+#skyline{width:100%;height:100%;image-rendering:pixelated}
 #comic[data-scene="roof"] .comic-art{background-image:url('/roof.jpg');animation:arrival 5s ease-out both;animation-delay:inherit}
 #comic[data-scene="roof"] [data-page="1"] .comic-art{animation-name:faces}
 #comic[data-scene="roof"] [data-page="2"] .comic-art{animation-name:street}

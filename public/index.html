@@ -26,7 +26,7 @@
     </div>
     <div class="chapter">
       <svg viewBox="0 0 112 32" width="112" height="32" aria-hidden="true"><path d="M0 18H35L39 13 44 23 50 2 56 30 62 12 66 18H112" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-      <span>Chapter 01</span><strong>Mercy General</strong>
+      <span>Mission select</span><strong>Mercy General / Cedar Courts</strong>
     </div>
   </main>
   <header class="brand"><div class="emblem"><span></span></div><div><b>DUSKLINE</b><small>B L A C K O U T</small></div><div class="tag">ZOMBIE SURVIVAL &middot; 1-5 PLAYERS</div></header>
@@ -41,33 +41,34 @@
       </div>
     </section>
     <section class="lobby-card"><span class="overline">SURVIVORS</span><h2 id="room-title">Mission lobby</h2><p id="room-help">Choose your survivor.</p>
-      <div id="room" hidden><div id="cast"></div><div class="slots" id="slots"></div><label class="scene-option"><input type="checkbox" id="skip-all"> Skip all cutscenes <small>HOST</small></label><div class="room-actions"><button id="ready" class="secondary">READY UP</button><button class="primary" id="start" disabled>START ESCAPE &gt;</button></div><button id="copy" class="quiet">COPY PRIVATE INVITE</button><button id="leave" class="quiet subtle">LEAVE ROOM</button></div>
+      <div id="room" hidden><label class="mission-picker">Mission <select id="mission"><option value="mercy">Level 0 · Mercy General</option><option value="courts">Level 1 · Cedar Courts</option></select></label><div id="cast"></div><div class="slots" id="slots"></div><label class="scene-option"><input type="checkbox" id="skip-all"> Skip all cutscenes <small>HOST</small></label><div class="room-actions"><button id="ready" class="secondary">READY UP</button><button class="primary" id="start" disabled>START ESCAPE &gt;</button></div><button id="copy" class="quiet">COPY PRIVATE INVITE</button><button id="leave" class="quiet subtle">LEAVE ROOM</button></div>
       <p id="lobby-status" aria-live="polite"></p>
       <footer>NO ACCOUNTS REQUIRED &middot; SESSION IS PRIVATE</footer>
     </section>
   </main>
-  <section class="lobby-bottom"><div><b>01 / LOBBY</b><p>Break out of the lobby. Grab the stairwell badge in Security.</p></div><div><b>02 / ASCENT</b><p>Climb to fire control on 3F and release the east door.</p></div><div><b>03 / ROOFTOP</b><p>Defend the roof override on 4F and get everyone to the hatch.</p></div></section>
+  <section class="lobby-bottom" id="hospital-brief"><div><b>01 / LOBBY</b><p>Break out of the lobby. Grab the stairwell badge in Security.</p></div><div><b>02 / ASCENT</b><p>Climb to fire control on 3F and release the east door.</p></div><div><b>03 / ROOFTOP</b><p>Defend the roof override on 4F and get everyone to the hatch.</p></div></section>
+  <section class="lobby-bottom" id="courts-brief" hidden><div><b>01 / SEARCH</b><p>Find a working car battery in a building or garage. Its location changes each run.</p></div><div><b>02 / OPEN GATE</b><p>Release the town gate and follow Mural Lane east to County Auto.</p></div><div><b>03 / ESCAPE</b><p>Install the battery at the hood. Each survivor presses E by the van door to board.</p></div></section>
 </div>
-<section id="comic" hidden aria-label="Mercy General opening comic">
+<section id="comic" hidden aria-label="Mission cutscene">
  <div class="comic-page">
   <div class="comic-frame" id="comic-frame">
-   <div class="comic-art"></div><div class="comic-light"></div>
+   <div class="comic-art"><canvas id="skyline" width="640" height="360" hidden></canvas></div><div class="comic-light"></div>
    <div id="fragments" aria-hidden="true"></div>
    <strong id="comic-sound" aria-hidden="true"></strong>
    <div id="comic-caption"></div>
    <div id="comic-dialogue" aria-live="polite"><b id="comic-speaker"></b><span id="comic-line"></span></div>
   </div>
-  <footer><span id="comic-count"></span><progress id="comic-progress" max="18" value="0" aria-label="Intro progress"></progress><button id="skip-now">Skip intro &raquo;</button></footer>
+  <footer><span id="comic-count"></span><progress id="comic-progress" max="18" value="0" aria-label="Cutscene progress"></progress><button id="skip-now">Skip intro &raquo;</button></footer>
  </div>
 </section>
 <div id="game" hidden>
 <header class="game-header"><div class="game-brand"><span class="status-dot"></span><b>DUSKLINE</b><small>BLACKOUT</small></div><div class="phase-info"><div id="phase-name">OP 01</div><div id="timer">00:00</div><small id="phase-caption">TIME ALIVE</small></div><div class="game-actions"><div class="volume-mixer" role="group" aria-label="Game volume"><button id="music" aria-label="Mute music"></button><input type="range" id="music-level" min="0" max="100" step="1" aria-label="Music volume"><output id="music-value" for="music-level"></output><button id="sound" aria-label="Mute sound effects"></button><input type="range" id="sfx-level" min="0" max="100" step="1" aria-label="Sound effects volume"><output id="sfx-value" for="sfx-level"></output></div><button id="help">? CONTROLS</button></div></header>
  <main class="game-grid">
-  <section class="viewport"><canvas id="view" tabindex="0" aria-label="Hospital extraction mission"></canvas><div class="top-left"><span id="connection">CONNECTED</span><div id="location">MAIN LOBBY</div></div><div id="notice" class="notice" aria-live="polite"></div><div id="prompt" class="prompt"></div><div id="combat" class="combat-hud"><div class="hud-health"><small>HEALTH</small><b id="hp">100</b><div class="meter"><span id="hpbar"></span></div></div><div class="hud-stamina"><small id="stamina-label">STAMINA</small><b id="stamina">100</b><div class="meter"><span id="stamina-bar"></span></div></div><div class="hud-ammo"><small id="weapon-name">SIDEARM</small><b><span id="mag">12</span><span class="ammo-sep"> / </span><span id="reserve">36</span></b><div id="reload-indicator">R / RELOAD</div></div><div class="hud-med"><small>FIRST AID</small><b id="meds">1</b><small>H / HEAL</small></div></div>
+  <section class="viewport"><canvas id="view" tabindex="0" aria-label="Squad extraction mission"></canvas><div class="top-left"><span id="connection">CONNECTED</span><div id="location">MAIN LOBBY</div></div><div id="notice" class="notice" aria-live="polite"></div><div id="prompt" class="prompt"></div><div id="combat" class="combat-hud"><div class="hud-health"><small>HEALTH</small><b id="hp">100</b><div class="meter"><span id="hpbar"></span></div></div><div class="hud-stamina"><small id="stamina-label">STAMINA</small><b id="stamina">100</b><div class="meter"><span id="stamina-bar"></span></div></div><div class="hud-ammo"><small id="weapon-name">SIDEARM</small><b><span id="mag">12</span><span class="ammo-sep"> / </span><span id="reserve">36</span></b><div id="reload-indicator">R / RELOAD</div></div><div class="hud-med"><small>FIRST AID</small><b id="meds">1</b><small>H / HEAL</small></div></div>
   <div class="mission"><small id="step"></small><strong id="objective"></strong><span id="range"></span></div>
 <div class="radar"><canvas id="minimap" width="420" height="230" aria-label="Mission map"></canvas><div id="location2"></div></div>
 <div id="squad"></div><div class="ability"><small id="identity"></small><b id="skill"></b><small>F &nbsp; / &nbsp; SHOVE</small><b id="shove"></b><small id="dodge"></small><span id="kills"></span></div>
-<aside id="controls"  hidden><h2>Controls</h2><div class="keylist"><span>W A S D</span> Move<span>Hold Shift</span> Sprint<span>Mouse</span> Aim / hold left to fire<span>Space</span> Dodge roll (24 stamina)<span>Right click</span> Melee<span>R</span> Reload<span>E</span> Interact / loot / revive<span>Q</span> Survivor special<span>F</span> Shove nearby zombies<span>H</span> Use first aid<span>1 / 2 / 3</span> Switch weapons</div><button class="secondary" id="close-help">RETURN TO GAME</button></aside>
+<aside id="controls"  hidden><h2>Controls</h2><div class="keylist"><span>W A S D</span> Move<span>Hold Shift</span> Sprint<span>Mouse</span> Aim / hold left to fire<span>Space</span> Dodge roll (24 stamina)<span>Right click</span> Melee<span>R</span> Reload<span>E</span> Interact / loot / revive<span>Q</span> Survivor special<span>F</span> Shove nearby zombies<span>H</span> Use first aid<span>1 / 2 / 3</span> Switch weapons<span>4</span> Cedar Courts · Piercing nail gun</div><button class="secondary" id="close-help">RETURN TO GAME</button></aside>
   <div id="end-screen" hidden><div class="end-card"><span class="overline">SURVIVOR REPORT</span><h2 id="end-title">Mission report</h2><p id="end-text"></p><button class="primary" id="back">RETURN TO LOBBY</button></div></div>
   </section>
  </main>

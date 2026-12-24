@@ -93,6 +93,25 @@ window.DuskAudio=(()=>{
   const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;
   src.connect(gain(level,out));src.start(t);
  }
+ // Pneumatic driver: piston pop, vented air, then a quiet spring return.
+ function nailPop(){
+  const rate=32000,buf=ctx.createBuffer(1,rate*.18,rate),w=buf.getChannelData(0);
+  const pitch=rand(.96,1.04),tau=2*Math.PI;
+  let fast=0,slow=0;
+  for(let i=0;i<w.length;i++){
+   const t=i/rate,n=rand(-1,1);
+   fast+=.72*(n-fast);slow+=.24*(n-slow);
+   const phase=tau*pitch*(175*t+3.4*(1-Math.exp(-t/.007)));
+   const piston=(Math.sin(phase)+.22*Math.sin(2*phase))*Math.exp(-t/.014);
+   const vent=(fast-slow)*(1-Math.exp(-t/.003))*Math.exp(-t/.036);
+   const snap=(n-slow)*Math.exp(-t/.002);
+   const r=t-.056;
+   const latch=r<0?0:(Math.sin(tau*1450*r)+n)*Math.exp(-r/.005);
+   const fade=Math.min(1,i/12,(w.length-1-i)/160);
+   w[i]=fade*.9*Math.tanh(1.55*piston+1.7*vent+.65*snap+.14*latch);
+  }
+  return buf;
+ }
  function report(gun){
   const rate=32000,pump=gun==='shotgun',auto=gun==='rifle';
   const buf=ctx.createBuffer(1,rate,rate),w=buf.getChannelData(0);
@@ -170,6 +189,7 @@ window.DuskAudio=(()=>{
  }
  function buildBank(){
   for(const gun of ['shotgun','pistol','rifle'])bank[gun]=Array.from({length:4},()=>report(gun));
+  bank.nailgun=Array.from({length:4},nailPop);
   bank.boom=bank.shotgun[0];
   // Damped, overdriven low strings. Slightly detune the second take.
   for(let k=0;k<2;k++){
