@@ -2110,11 +2110,11 @@ function enemyModel(type,id,uniform){
  if(world.courts&&clubModels[uniform])return clubModels[uniform];
  return type===2?7:type===1?6:[5,8,9,10][id%4];
 }
-function fallen(c,e,ms){
+function fallen(c,e,ms,alpha=1){
  const heavy=e.kind===2,kind=enemyModel(e.kind,e.enemy,e.uniform);
  const t=Math.min(1,ms/(heavy?820:e.kind===1?520:680)),scale=heavy?1.32:1;
  c.save();c.translate(e.x,e.y);c.scale(scale,scale/Y);
- c.globalAlpha=Math.min(1,(5800-ms)/1050);
+ c.globalAlpha=alpha*Math.min(1,(5800-ms)/1050);
  oval(c,0,.35,.52+.3*t,.25,'#05080777');
  if(t>.38){
   const r=Math.min(.68,(ms-180)*.00065);
@@ -2275,7 +2275,7 @@ function pose(v,z,now,kind){
  if(!z&&a[11]>0)return ['reload',Math.max(0,1-a[11]/(v.reloadLength||a[11]))];
  return ['',0];
 }
-function actor(c,v,z,now,me=false){
+function actor(c,v,z,now,me=false,alpha=1){
  const a=v.data,id=a[0],rot=z?a[4]:me&&!a[5]?aim:a[6],big=z&&a[3]===2;
  const kind=z?enemyModel(a[3],id,v.status?.uniform):a[12]??(id-1)%5;
  const frame=v.moving&&!(!z&&(a[14]||a[5]))?Math.floor(v.gait||0)%12:-1;
@@ -2283,7 +2283,7 @@ function actor(c,v,z,now,me=false){
  const running=!!(!z&&a[15]&&v.moving);
  const facing=action==='fire'&&now-v.shot<115?v.lastShot.a:action==='roll'?a[16]:action==='special'?v.castAngle+(kind===2?TAU*progress:0):rot;
  const heading=!z&&v.moving?Math.round(((v.travelAngle??facing)-facing)*4/Math.PI):0;
- c.save();c.translate(v.x,v.y);c.scale(1,1/Y);
+ c.save();c.globalAlpha*=alpha;c.translate(v.x,v.y);c.scale(1,1/Y);
  if(big)c.scale(1.32,1.32);
  oval(c,.13,.44,.52,.27,'#03060b9a');
  if(me){c.strokeStyle='#ffd28b';c.lineWidth=.035;c.beginPath();c.ellipse(0,.35,.59,.37,0,0,TAU);c.stroke();}
@@ -2302,7 +2302,7 @@ function actor(c,v,z,now,me=false){
    oval(c,-Math.cos(trail)*d,.42-Math.sin(trail)*d*Y,.045+d*.09,.038+d*.06,'rgba(198,183,151,'+(.24*(1-d))+')');
   }
  }
- c.save();c.transform(1,-.05,-.58,.56,.23,.26);c.globalAlpha=.35;
+ c.save();c.transform(1,-.05,-.58,.56,.23,.26);c.globalAlpha=.35*alpha;
  c.drawImage(sprite.shade,-1.5,-1.5,3,3);c.restore();
  c.drawImage(sprite,-1.5,-1.5,3,3);
  if(action==='special'&&kind===3&&sprite.muzzle){
@@ -2336,6 +2336,7 @@ function traceSight(c,v,rot,stage){
 // Use the same inward feather for flashlight illumination and room visibility.
 // Stroke the already ray-clipped outline, including the far edge and door jambs.
 // Removing alpha only inside that outline keeps solid walls fully opaque.
+const sightFeather=.85;
 let sightLayer,coverLayer;
 function softSight(v,angle,stage,light){
  const radius=world.sightCone.range+1,px=14,size=2*radius*px;
@@ -2359,7 +2360,7 @@ function softSight(v,angle,stage,light){
  for(let i=steps-1;i>=0;i--){
   const t=i/steps,opacity=t*t*(3-2*t);
   c.globalAlpha=1-opacity/previous;
-  c.lineWidth=1.7*(i+.5)/steps;
+  c.lineWidth=2*sightFeather*(i+.5)/steps;
   c.stroke();previous=opacity;
  }
  c.restore();
@@ -2518,6 +2519,52 @@ function roofView(viewer,stage){
  }
  return {open,viewer,angle,stage,hidden};
 }
+// Keep one frame of history per viewer. Snapshot objects (battery, axe)
+// are replaced by the server, so those use stable keys instead of references.
+const sightHistory=new WeakMap();
+function entitySight(view,now){
+ const {viewer,open,stage,angle}=view;
+ const last=sightHistory.get(viewer),current=new Map();
+ sightHistory.set(viewer,{time:now,values:current});
+ const elapsed=last?now-last.time:Infinity;
+ const {range,halfAngle}=world.sightCone;
+ const cs=Math.cos(angle),sn=Math.sin(angle);
+ return (o,key=o)=>{
+  const room=world.roofAt(o.x,o.y);
+  let target=1;
+  if(room&&room!==open){
+   const dx=o.x-viewer.x,dy=o.y-viewer.y,d=Math.hypot(dx,dy);
+   const forward=dx*cs+dy*sn,side=Math.abs(dx*sn-dy*cs);
+   const edge=forward*Math.sin(halfAngle)-side*Math.cos(halfAngle);
+   const bearing=Math.atan2(dy,dx);
+   const reach=world.sightRay(viewer.x,viewer.y,bearing,Math.max(range,d),stage);
+   // A turn can leave a brief afterimage. A wall never does.
+   if(reach<d){
+    current.set(key,0);return 0;
+   }
+   // Sample either side of the center to soften moving past a door jamb
+   // even when the doorway is narrower than the flashlight.
+   let margin=Math.min(edge,reach-d,sightFeather);
+   for(let i=1;i<=4&&i*sightFeather/4<=margin;i++){
+    const offset=i*sightFeather/4;
+    const delta=Math.atan2(offset,d);
+    if(world.sightRay(viewer.x,viewer.y,bearing-delta,d,stage)<d||
+       world.sightRay(viewer.x,viewer.y,bearing+delta,d,stage)<d){
+     margin=offset-sightFeather/8;
+     break;
+    }
+   }
+   const t=Math.max(0,margin/sightFeather);
+   target=t*t*(3-2*t);
+  }
+  const before=last?.values.get(key);
+  const step=elapsed/160;
+  const alpha=before===undefined||elapsed<0?target:
+   Math.max(before-step,Math.min(before+step,target));
+  current.set(key,alpha);
+  return alpha;
+ };
+}
 function roofOpacity(lot,inside,now){
  // Maintain progress across direction changes, even if the player doubles
  // back before the fade completes. Start a fresh view at its target.
@@ -2661,17 +2708,21 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  }
  const view=world.courts&&roofView(viewer,stage);
  const hidden=v=>view&&view.hidden(v.x,v.y);
- const nearby=v=>world.level(v.x)===n&&!hidden(v)&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
+ const onScreen=v=>world.level(v.x)===n&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
+ const nearby=v=>onScreen(v)&&!hidden(v);
+ const opacity=view&&viewer&&!preview?entitySight(view,now):v=>hidden(v)?0:1;
  for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
   glow(c,v.x,v.y,4,'#dac39648');beam(c,v,v===me?aim:v.data[6],stage,v===me);
  }
  if(view)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now,zoom);
  if(!world.courts&&stage===3)glow(c,44,29,9,'#ff332d'+(Math.floor(70+45*Math.sin(now/180))).toString(16).padStart(2,'0'));
- for(const item of world.pickups)if(nearby(item)&&m.loot.includes(item.id)){
+ for(const item of world.pickups)if(onScreen(item)&&m.loot.includes(item.id)){
+  const alpha=opacity(item);if(!alpha)continue;
+  c.save();c.globalAlpha*=alpha;
   const {x,y,type}=item;
   const tool=type==='nailgun';
   glow(c,x,y,1.37,tool?'#f99afa99':type==='med'?'#5fd99578':'#ffbf5388');
-  c.save();c.translate(x,y);c.scale(1,1/Y);
+  c.translate(x,y);c.scale(1,1/Y);
   if(tool){c.save();c.scale(.022,.022);label(c,'4 / NAIL GUN',0,-44,13,'#ffcdff');c.restore();}
   c.drawImage(pickupArt(type),-1.13,-.77,2.26,1.54);
   const lift=.065*Math.sin(now/250+x);
@@ -2694,8 +2745,10 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
    box(c,-.32,1.18,.64,.59,'#182023');box(c,-.28,1.21,.56,.46,'#9d9b82');
    oval(c,0,1.43,.21,.21,'#161c19');oval(c,0,1.41,.16,.16,led);c.restore();
   }
-  if(nearby(g)&&(!world.courts||stage!==0||m.battery)){
-   c.save();c.translate(g.x,g.y);c.scale(1,1/Y);
+  const battery=world.courts&&stage===0;
+  const goalAlpha=battery?(m.battery&&onScreen(g)?opacity(g,'battery'):0):nearby(g)?1:0;
+  if(goalAlpha){
+   c.save();c.globalAlpha*=goalAlpha;c.translate(g.x,g.y);c.scale(1,1/Y);
    glow(c,0,0,1.78,'#ffb84282');
    if(world.courts&&stage===0){
     box(c,-.63,-.4,1.26,.78,'#182733');box(c,-.62,-.34,1.24,.12,'#fbc244');
@@ -2718,12 +2771,22 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  }
  if(!preview)for(const e of fx){
   const ms=now-e.created;
-  if(e.type==='kill'&&ms>=0&&ms<5800&&nearby(e)&&world.canSee(cam.x,cam.y,e.x,e.y,stage))fallen(c,e,ms);
+  if(e.type==='kill'&&ms>=0&&ms<5800&&onScreen(e)&&world.canSee(cam.x,cam.y,e.x,e.y,stage)){
+   const alpha=opacity(e);if(alpha)fallen(c,e,ms,alpha);
+  }
  }
- for(const axe of m.axes||[])if(axe.landed&&nearby(axe))drawHatchet(c,axe,now);
- const visible=[];for(const v of enemies.values())if(nearby(v)&&(preview||[...people.values()].some(p=>!p.data[5]&&world.canSee(p.x,p.y,v.x,v.y,stage))))visible.push(v);
- for(const v of people.values())if(nearby(v)&&!v.data[18])visible.push(v);
- visible.sort((a,b)=>a.y-b.y);for(const v of visible)actor(c,v,v.data.length<=8,now,v===me);
+ for(const axe of m.axes||[])if(axe.landed&&onScreen(axe)){
+  const alpha=opacity(axe,'axe:'+axe.owner+':'+axe.x+':'+axe.y);if(!alpha)continue;
+  c.save();c.globalAlpha*=alpha;drawHatchet(c,axe,now);c.restore();
+ }
+ const visible=[];
+ for(const v of enemies.values())if(onScreen(v)){
+  const alpha=opacity(v);
+  if(alpha&&(preview||[...people.values()].some(p=>!p.data[5]&&world.canSee(p.x,p.y,v.x,v.y,stage))))visible.push({v,alpha});
+ }
+ for(const v of people.values())if(nearby(v)&&!v.data[18])visible.push({v,alpha:1});
+ visible.sort((a,b)=>a.v.y-b.v.y);
+ for(const {v,alpha} of visible)actor(c,v,v.data.length<=8,now,v===me,alpha);
  if(!preview){
   for(const axe of m.axes||[])if(!axe.landed&&!axe.windup&&nearby(axe))drawHatchet(c,axe,now);
   fx=fx.filter(e=>now-e.created<(e.type==='kill'?5800:e.type==='special'?world.cast[e.role].motion:650));

@@ -260,6 +260,29 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(view(watcher,0).hidden(5,8)); // Solid wall next to the door.
  watcher.y=9;
  assert(!view(watcher,0).hidden(7,8));
+ // A rapid turn fades previously seen objects. Reversing keeps the current
+ // opacity, and solid cover immediately masks the remaining image.
+ const fade=vm.runInContext('entitySight',c);
+ for(const [x,y] of [[7,12],[135,29]]){
+  const eye={x,y,data:[-1,0,0,0,0,0,0]},enemy={x,y:y-4};
+  const sample=ms=>fade(view(eye,2),ms)(enemy);
+  assert.equal(sample(0),0);
+  eye.data[6]=-Math.PI/2;
+  assert.equal(sample(80),.5);
+  assert.equal(sample(160),1);
+  eye.data[6]=0;
+  assert.equal(sample(240),.5);
+  eye.data[6]=-Math.PI/2;
+  assert.equal(sample(280),.75);
+  eye.x=enemy.x=x-3;
+  assert.equal(sample(300),0);
+  eye.x=enemy.x=x;
+  eye.data[6]=-Math.PI/2+.36;
+  const partial=sample(500);
+  assert(partial>0&&partial<1);
+  eye.data[6]=0;
+  assert.equal(sample(670),0);
+ }
  // Test both directions of every club threshold on all three floors.
  const clubWorld=vm.runInContext('world',c);
  for(const door of clubWorld.neighborhood.club.doors){
