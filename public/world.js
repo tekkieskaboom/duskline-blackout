@@ -214,17 +214,19 @@
   // The county line has no walkable shoulder. Keep sight open over the barricades.
   site.closure=[[85,6,1,6],[85,12,1,6],[85,18,1,5]];
   for(let y=6;y<23;y++)obstacles[y*W+85]=LOW_COVER;
-  site.club={doors:[],fixtures:[],supplies:[],guards:[],exits:[]};
+  site.club={interiors:[],doors:[],fixtures:[],supplies:[],guards:[],exits:[]};
   const club=site.club;
   function floor(name,guards){
    const x=clubStart+club.guards.length*clubWidth;
    levels.push({x,w:clubWidth,h:46,name});
+   club.interiors.push([]);
    club.guards.push(guards.map(([u,v,uniform])=>[x+u+.5,v+.5,uniform]));
    return x;
   }
   // Each room offers two provision sites. The server selects one per run.
   function hall(x,y,w,h,name,style=1){
    room(x,y,w,h,name,style);
+   club.interiors[level(x)-1].push(rooms[rooms.length-1]);
    lights.push({x:x+w/2,y:y+h/2});
    club.supplies.push([[x+1,y+1,'ammo'],[x+w-2,y+h-2,'med']].map(([i,j,type])=>{
     const item={id:pickups.length,x:i+.5,y:j+.5,type};
@@ -507,7 +509,22 @@
  }
  // Each doorway changes visibility at its midpoint, including garage side doors.
  function roofAt(x,y){
-  if(!neighborhood||x>=clubStart)return null;
+  if(!neighborhood)return null;
+  if(x>=clubStart){
+   const club=neighborhood.club;
+   const floor=club.interiors[level(x)-1];
+   if(!floor)return null;
+   // A doorway spans a wall tile. Assign each half to the adjacent room
+   // so a viewer crossing slowly never loses both rooms together.
+   if(tiles[cell(x,y)]===2){
+    const door=club.doors.find(d=>x>=d.x&&x<d.x+d.w&&y>=d.y&&y<d.y+d.h);
+    if(door){
+     if(door.w===1)x+=x<door.x+.5?-1:1;
+     else y+=y<door.y+.5?-1:1;
+    }
+   }
+   return floor.find(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)||null;
+  }
   for(const l of neighborhood.lots){
    if(x>=l.x+.5&&x<l.x+l.w-.5&&y>=l.y+.5&&y<l.y+l.h-.5)return l;
   }

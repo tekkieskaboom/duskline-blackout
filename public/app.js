@@ -2496,19 +2496,27 @@ function drawRoofs(c,view,cam,rx,ry,now){
  const {viewer,angle,stage,open}=view;
  c.save();
  if(viewer){
-  // Subtract the viewer's wall-clipped flashlight from the whole roof layer.
+  // Cut the viewer's unobstructed sight cone out of all closed rooms.
   c.beginPath();c.rect(0,0,world.W,world.H);
   traceSight(c,viewer,angle,stage);c.clip('evenodd');
  }
  const alpha=c.globalAlpha;
- for(const lot of world.neighborhood.lots){
+ const floor=world.level(cam.x);
+ const spaces=floor?world.neighborhood.club.interiors[floor-1]:world.neighborhood.lots;
+ for(const lot of spaces){
   const {x,y,w,h}=lot;
   if(x>cam.x+rx||x+w<cam.x-rx||y>cam.y+ry||y+h<cam.y-ry)continue;
   const opacity=roofOpacity(lot,lot===open,now);
   if(!opacity)continue;
-  if(!roofArt.has(lot))roofArt.set(lot,makeRoof(lot));
   c.globalAlpha=alpha*opacity;
-  c.drawImage(roofArt.get(lot),x-.2,y,w+.4,h);
+  if(floor){
+   // Leave the shared walls and threshold tiles exposed for navigation.
+   const shade=clubGradient(c,x,y,x,y+h,'#060b11','#101c25','#080f16');
+   box(c,x,y,w,h,shade);
+  }else{
+   if(!roofArt.has(lot))roofArt.set(lot,makeRoof(lot));
+   c.drawImage(roofArt.get(lot),x-.2,y,w+.4,h);
+  }
  }
  c.restore();
 }
@@ -2607,14 +2615,13 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
   for(let i=0;i<12;i++)box(c,x+(w>h?i*w/12:0),y+(h>1?i*h/12:0),w>h?.14:w,h>1?.18:1,i%2?'#ae7336':'#54585a');
   glow(c,x+w/2,y+h/2,3,'#ff342b85');
  }
- const rooftops=world.courts&&!n;
- const view=rooftops&&roofView(viewer,stage);
+ const view=world.courts&&roofView(viewer,stage);
  const hidden=v=>view&&view.hidden(v.x,v.y);
  const nearby=v=>world.level(v.x)===n&&!hidden(v)&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
  for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
   glow(c,v.x,v.y,4,'#dac39648');beam(c,v,v===me?aim:v.data[6],stage,v===me);
  }
- if(rooftops)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now);
+ if(view)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now);
  if(!world.courts&&stage===3)glow(c,44,29,9,'#ff332d'+(Math.floor(70+45*Math.sin(now/180))).toString(16).padStart(2,'0'));
  for(const item of world.pickups)if(nearby(item)&&m.loot.includes(item.id)){
   const {x,y,type}=item;
@@ -2751,7 +2758,9 @@ function drawMini(viewer){
  for(let y=0;y<h;y++){
   let first=-1;
   for(let x=b.x;x<=b.x+b.w;x++){
-   if(!world.solid(x,y,state.stage)){if(first<0)first=x;}
+   // Unseen rooms show the floor plan without revealing furniture.
+   const unknown=world.courts&&b.x&&x<b.x+b.w&&view.hidden(x+.5,y+.5);
+   if(unknown?world.tiles[world.cell(x,y)]:!world.solid(x,y,state.stage)){if(first<0)first=x;}
    else if(first>=0){box(c,first,y,x-first,1.1,'#253e49');first=-1;}
   }
  }

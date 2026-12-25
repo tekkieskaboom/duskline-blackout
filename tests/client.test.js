@@ -260,6 +260,24 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(view(watcher,0).hidden(5,8)); // Solid wall next to the door.
  watcher.y=9;
  assert(!view(watcher,0).hidden(7,8));
+ // Test both directions of every club threshold on all three floors.
+ const clubWorld=vm.runInContext('world',c);
+ for(const door of clubWorld.neighborhood.club.doors){
+  const x=door.x+door.w/2,y=door.y+door.h/2;
+  const dx=door.w===1?1:0,dy=1-dx;
+  for(const dir of [-1,1]){
+   const a=Math.atan2(dir*dy,dir*dx);
+   const target={x:x+dir*dx,y:y+dir*dy};
+   const eye={x:x-dir*dx,y:y-dir*dy,data:[-1,0,0,0,0,0,a]};
+   assert(!view(eye,2).hidden(target.x,target.y));
+   eye.data[6]=a+Math.PI;
+   assert(view(eye,2).hidden(target.x,target.y));
+   eye.x=x-dir*dx*.05;eye.y=y-dir*dy*.05;
+   assert(view(eye,2).hidden(target.x,target.y));
+   eye.x=x+dir*dx*.05;eye.y=y+dir*dy*.05;
+   assert(!view(eye,2).hidden(target.x,target.y));
+  }
+ }
  const carrier=team.find(p=>p.role===4);
  Object.assign(carrier,{x:host.x,y:host.y});
  receive(room.frame(host));
