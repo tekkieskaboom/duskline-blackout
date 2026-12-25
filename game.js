@@ -265,9 +265,10 @@ class Game{
   this.resetWorld();this.phase='playing';
   if(this.world.courts){
    const {layout,layouts,batteries:sites}=this.world.neighborhood;
-   // Skip the previous layout when restarting in the same room.
-   const draw=crypto.randomInt(layouts-(layout==null?0:1));
-   this.world.setRoadblocks(layout!=null&&draw>=layout?draw+1:draw);
+   // A restart must change the crossing, even if other districts repeat.
+   const patterns=this.world.neighborhood.storms.length;
+   const choices=Array.from({length:layouts},(_,i)=>i).filter(i=>layout==null||i%patterns!==layout%patterns);
+   this.world.setRoadblocks(choices[crypto.randomInt(choices.length)]);
    const {club}=this.world.neighborhood;
    this.loot=this.loot.filter(item=>!this.world.level(item.x));
    for(const options of club.supplies)this.loot.push(this.world.pickups[options[crypto.randomInt(options.length)]]);

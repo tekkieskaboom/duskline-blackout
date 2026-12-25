@@ -2,7 +2,8 @@
  const w=factory(false);if(typeof module==='object')module.exports=w;else root.WORLD=w;
 })(globalThis,function createWorld(courts){
  'use strict';
- const W=courts?250:174,H=courts?66:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
+ const clubWidth=54,clubStart=124;
+ const W=courts?clubStart+3*clubWidth:174,H=courts?66:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
  function rect(x,y,w,h,t){for(let j=y;j<y+h;j++)tiles.fill(t,j*W+x,j*W+x+w);}
  function room(x,y,w,h,name,t=1){rect(x,y,w,h,t);rooms.push({x,y,w,h,name});}
  room(2,3,11,11,'ICU  /  04');room(15,4,5,34,'NORTH SPINE');
@@ -16,7 +17,7 @@
  for(const a of [[52,9,4,13],[58,26,5,12],[48,35,6,4],[62,5,3,9],[67,18,2,10],[24,6,6,2],[29,32,2,5],[39,20,2,5]])rect(...a,0);
  // Disconnected tile ranges keep collision, pathfinding and sight on one floor.
  const levels=[{x:0,w:86,name:'G'},{x:86,w:44,name:'B1'},{x:130,w:44,name:'B2'}];
- const level=x=>courts?(x<124?0:1+Math.floor((x-124)/42)):x<86?0:x<130?1:2;
+ const level=x=>courts?(x<clubStart?0:1+Math.floor((x-clubStart)/clubWidth)):x<86?0:x<130?1:2;
  room(89,4,12,11,'B1 / LANDING',2);
  room(89,18,15,23,'LAUNDRY');
  room(107,24,19,17,'LINEN DEPOT');
@@ -188,8 +189,15 @@
    [[15,11,4,1],[28,13,1,4],[10,25,1,3]],
    [[36,32,4,1],[30,40,1,4],[16,37,4,1]],
    [[15,49,4,1],[36,50,4,1],[27,60,1,3]],
-   [[50,12,4,1],[61,14,1,4],[79,14,1,3]]
+   [[50,12,4,1],[61,14,1,4],[77,14,1,4]]
   ];
+  // Each storm closes a different crossing between the gate and the club.
+  site.storms=[
+   {barrier:[68,14,1,4],trees:[[68,18,1,11],[33,24,1,7]]},
+   {barrier:[50,18,5,1],trees:[[64,25,1,7],[34,12,1,6]]},
+   {barrier:[65,14,1,4],trees:[[69,21,1,8],[14,36,7,1]]}
+  ];
+  site.fallen=[];
   site.layouts=3**site.zones.length;
   site.barriers=[];
   site.batteries=[[12,6],[8,20],[5,33],[27,5],[31,7],[28,36],[26,48],[32,49],[6,60]].map(([x,y])=>({x:x+.5,y:y+.5}));
@@ -206,10 +214,11 @@
   // The county line has no walkable shoulder. Keep sight open over the barricades.
   site.closure=[[85,6,1,6],[85,12,1,6],[85,18,1,5]];
   for(let y=6;y<23;y++)obstacles[y*W+85]=LOW_COVER;
-  site.club={fixtures:[],supplies:[],guards:[],exits:[]};
+  site.club={doors:[],fixtures:[],supplies:[],guards:[],exits:[]};
   const club=site.club;
-  function floor(x,name,guards){
-   levels.push({x,w:42,h:36,name});
+  function floor(name,guards){
+   const x=clubStart+club.guards.length*clubWidth;
+   levels.push({x,w:clubWidth,h:46,name});
    club.guards.push(guards.map(([u,v,uniform])=>[x+u+.5,v+.5,uniform]));
    return x;
   }
@@ -222,120 +231,131 @@
     pickups.push(item);return item.id;
    }));
   }
-  const lowFurniture=new Set(['pool','chair','planter','bench','couch','lounger','nightstand','dresser']);
+  const lowFurniture=new Set(['desk','bed','banquet','roundTable','workbench','buffet','island','pool','chair','planter','bench','couch','lounger','nightstand','dresser']);
   function fixture(kind,x,y,w,h,turn=0){
    club.fixtures.push({kind,x,y,w,h,turn});
    for(let j=y;j<y+h;j++)obstacles.fill(lowFurniture.has(kind)?LOW_COVER:1,j*W+x,j*W+x+w);
   }
+  // Record the full opening so every lane can be checked on both sides.
   function doors(base,...openings){
-   for(const [x,y,w=1,h=3] of openings)rect(base+x,y,w,h,2);
+   for(const [x,y,w=1,h=3] of openings){
+    rect(base+x,y,w,h,2);
+    club.doors.push({x:base+x,y,w,h});
+   }
   }
-  const g=floor(124,'CLUB 1F',[
-   [6,16,'golfer'],[19,10,'golfer'],[32,23,'chef'],[37,6,'golfer'],[12,27,'waiter'],[22,18,'waiter']
-  ]);
-  hall(g+2,21,15,13,'GRAND FOYER');
-  hall(g+2,2,15,18,'GYM',2);
-  hall(g+18,2,22,13,'INDOOR POOL',3);
-  hall(g+18,16,12,18,'DINING ROOM');
-  hall(g+31,16,9,18,'KITCHEN',2);
-  doors(g,[6,20,3,1],[17,7],[23,15,3,1],[30,21],[30,29]);
-  fixture('desk',g+6,25,6,2);
-  for(const x of [5,9,13])fixture('treadmill',g+x,5,2,5);
-  fixture('weights',g+11,14,4,2);
-  fixture('pool',g+22,5,14,7);
-  for(const y of [19,25,30])for(const x of [20,26])fixture('banquet',g+x,y,2,2);
-  fixture('range',g+37,18,2,9);fixture('island',g+33,23,2,4);
-
-  // Keep the main aisles open. Small furnishings block movement but not sight.
   function plants(base,...spots){
    for(const [x,y] of spots)fixture('planter',base+x,y,1,1);
   }
-  plants(g,[2,22],[16,22],[2,33],[16,33],[18,2],[39,2],[39,14],[18,16],[29,16],[18,33],[29,33],[2,19],[16,19]);
-  for(const x of [2,15])fixture('couch',g+x,27,2,4);
-  fixture('bookcase',g+10,21,5,1);
-  fixture('locker',g+5,2,8,1);
-  fixture('bench',g+2,12,1,4);
-  for(const x of [24,29,34])fixture('lounger',g+x,2,3,1);
-  fixture('buffet',g+18,21,1,4);
-  fixture('buffet',g+29,25,1,4);
-  fixture('cabinet',g+34,16,5,1);
-  fixture('rack',g+39,28,1,3);
-
-  const u=floor(166,'CLUB 2F',[
-   [6,17,'waiter'],[24,14,'waiter'],[32,18,'waiter'],[27,29,'golfer'],[12,7,'golfer'],[21,24,'waiter']
+  const g=floor('CLUB 1F',[
+   [8,19,'golfer'],[24,12,'golfer'],[41,29,'chef'],[48,9,'golfer'],[16,35,'waiter'],[30,24,'waiter']
   ]);
-  hall(u+2,2,11,9,'BOARDROOM');
-  hall(u+14,2,12,9,'MEETING ROOM');
-  hall(u+27,2,13,9,'CONFERENCE ROOM');
-  hall(u+2,12,7,22,'WEST GALLERY');
-  hall(u+10,12,22,12,'GRAND BALLROOM',4);
-  hall(u+33,12,7,22,'SERVICE LANDING');
+  hall(g+2,27,19,17,'GRAND FOYER');
+  hall(g+2,2,19,24,'GYM',2);
+  hall(g+22,2,30,17,'INDOOR POOL',3);
+  hall(g+22,20,16,24,'DINING ROOM');
+  hall(g+39,20,13,24,'KITCHEN',2);
+  doors(g,[9,26,4,1],[21,9,1,4],[30,19,4,1],[38,26,1,4],[38,36,1,4]);
+  fixture('desk',g+8,32,6,2);
+  for(const x of [6,11,16])fixture('treadmill',g+x,7,2,5);
+  fixture('weights',g+13,18,4,2);
+  fixture('pool',g+30,7,14,7);
+  for(const y of [24,31,38])for(const x of [25,33])fixture('banquet',g+x,y,2,2);
+  fixture('range',g+49,23,2,9);fixture('island',g+44,28,2,4);
+  plants(g,[2,28],[20,28],[2,43],[20,43],[22,2],[51,2],[51,18],[22,20],
+   [37,20],[22,43],[37,43],[2,25],[20,25]);
+  for(const x of [2,19])fixture('couch',g+x,35,2,4);
+  fixture('bookcase',g+14,27,5,1);
+  fixture('locker',g+7,2,8,1);
+  fixture('bench',g+2,15,1,4);
+  for(const x of [27,34,41])fixture('lounger',g+x,3,3,1);
+  fixture('buffet',g+22,27,1,4);
+  fixture('buffet',g+37,31,1,4);
+  fixture('cabinet',g+44,20,5,1);
+  fixture('rack',g+51,35,1,3);
+
+  const u=floor('CLUB 2F',[
+   [7,21,'waiter'],[31,20,'waiter'],[40,24,'waiter'],[28,41,'golfer'],[14,10,'golfer'],[26,30,'waiter']
+  ]);
+  hall(u+2,2,15,12,'BOARDROOM');
+  hall(u+18,2,16,12,'MEETING ROOM');
+  hall(u+35,2,17,12,'CONFERENCE ROOM');
+  hall(u+2,15,9,29,'WEST GALLERY');
+  hall(u+12,15,30,16,'GRAND BALLROOM',4);
+  hall(u+43,15,9,29,'SERVICE LANDING');
   for(let i=0;i<3;i++){
-   const x=u+10+i*8;
-   hall(x,25,6,9,'GUEST BEDROOM 20'+(i+1));
-   fixture('bed',x+2,27,3,4);
-   fixture('nightstand',x+1,27,1,1);
-   fixture('wardrobe',x,29,1,2);
-   fixture('dresser',x,33,3,1);
-   fixture(i===1?'chair':'planter',x+5,33,1,1);
+   const x=u+12+i*10;
+   hall(x,32,9,12,'GUEST BEDROOM 20'+(i+1));
+   // Alternate the sleeping side, leaving the center and doorway open.
+   const left=i!==1;
+   fixture('bed',x+(left?1:5),36,3,4);
+   fixture('nightstand',x+(left?0:8),36,1,1);
+   fixture('dresser',x+(left?5:1),43,3,1);
   }
-  for(const x of [5,17,30]){
-   fixture('desk',u+x,5,5,2);
-   for(const col of [0,2,4]){
-    fixture('chair',u+x+col,4,1,1,0);
-    fixture('chair',u+x+col,7,1,1,2);
+  // Formal board table and a smaller conference table.
+  for(const [x,width] of [[5,9],[40,5]]){
+   fixture('desk',u+x,7,width,2);
+   for(let col=0;col<width;col+=2){
+    fixture('chair',u+x+col,6,1,1);
+    fixture('chair',u+x+col,9,1,1,2);
    }
-   fixture('chair',u+x-1,6,1,1,-1);
-   fixture('chair',u+x+5,6,1,1,1);
+   fixture('chair',u+x-1,8,1,1,-1);
+   fixture('chair',u+x+width,8,1,1,1);
   }
-  plants(u,[2,2],[12,2],[14,2],[25,2],[27,2],[39,2],[2,13],[8,24],[33,13],[39,25],
-   [10,12],[31,12],[10,23],[31,23],[16,12],[27,12]);
-  fixture('bookcase',u+12,4,1,3);
-  fixture('bookcase',u+25,4,1,4);
-  fixture('couch',u+38,5,2,4);
-  fixture('couch',u+2,19,2,4);
-  fixture('couch',u+38,21,2,4);
-  fixture('couch',u+11,12,4,1);
-  fixture('couch',u+10,18,1,4);
-  fixture('couch',u+31,14,1,4);
-  fixture('bookcase',u+2,25,1,3);
-  fixture('bookcase',u+33,23,1,4);
-  for(const x of [13,27])for(const y of [14,20])fixture('banquet',u+x,y,2,2);
-  fixture('piano',u+22,12,4,2);
-  doors(u,[5,11,3,1],[19,11,3,1],[35,11,3,1],[9,16],[32,18],
-   [12,24,3,1],[20,24,3,1],[28,24,3,1]);
+  // Breakout seating faces the presentation wall across a central aisle.
+  fixture('whiteboard',u+23,2,6,1);
+  for(const x of [21,29]){
+   fixture('roundTable',u+x,7,2,2);
+   fixture('chair',u+x-1,8,1,1,-1);
+   fixture('chair',u+x+2,8,1,1,1);
+   fixture('couch',u+x-1,10,4,1,2);
+  }
+  plants(u,[2,2],[16,2],[18,2],[33,2],[35,2],[51,2],[2,16],[10,29],[43,16],[51,31],
+   [12,15],[41,15],[12,30],[41,30],[19,15],[36,15]);
+  fixture('bookcase',u+16,5,1,4);
+  fixture('bookcase',u+51,4,1,4);
+  fixture('couch',u+48,6,2,4);
+  fixture('couch',u+2,25,2,4);
+  fixture('couch',u+50,27,2,4);
+  fixture('couch',u+14,15,4,1);
+  fixture('couch',u+12,25,1,4);
+  fixture('couch',u+41,16,1,4);
+  fixture('bookcase',u+2,32,1,3);
+  fixture('bookcase',u+43,29,1,4);
+  for(const x of [16,36])for(const y of [19,26])fixture('banquet',u+x,y,2,2);
+  fixture('piano',u+30,15,4,2);
+  doors(u,[6,14,4,1],[24,14,4,1],[45,14,4,1],[11,20,1,4],[42,22,1,4],
+   [15,31,3,1],[25,31,3,1],[35,31,3,1]);
 
-  const b=floor(208,'CLUB B1',[
-   [12,24,'maintenance'],[19,9,'maintenance'],[26,17,'maintenance'],
-   [38,26,'maintenance'],[7,8,'maintenance'],[25,29,'maintenance']
+  const b=floor('CLUB B1',[
+   [15,31,'maintenance'],[24,12,'maintenance'],[33,21,'maintenance'],
+   [49,34,'maintenance'],[9,10,'maintenance'],[31,37,'maintenance']
   ]);
-  hall(b+2,19,13,15,'DRY STORAGE',2);
-  hall(b+2,2,13,16,'MAINTENANCE',2);
-  hall(b+16,2,12,12,'SWITCHGEAR',2);
-  hall(b+16,15,12,19,'ELECTRICAL',2);
-  hall(b+29,2,11,15,'NORTH STORE',2);
-  hall(b+29,18,11,16,'SOUTH STORE',2);
-  doors(b,[9,18,3,1],[15,6],[20,14,3,1],[28,15,1,2],[28,27]);
-  for(const x of [5,10,31,35])fixture('crates',b+x,22,2,5);
-  for(const x of [31,35])fixture('crates',b+x,7,2,5);
-  for(const x of [5,10])fixture('boiler',b+x,9,3,4);
-  for(const y of [5,19,25])for(const x of [17,24])fixture('panel',b+x,y,3,3);
-
-  for(const [x,y,w,h] of [[2,4,1,4],[5,19,6,1],[14,24,1,6],[29,7,1,5],[32,2,4,1],
-   [32,18,6,1],[29,30,1,4],[27,6,1,5],[16,29,1,4]])fixture('rack',b+x,y,w,h);
-  fixture('workbench',b+6,2,6,1);
-  fixture('workbench',b+19,33,5,1);
-  fixture('locker',b+2,32,3,1);
+  hall(b+2,24,17,20,'DRY STORAGE',2);
+  hall(b+2,2,17,21,'MAINTENANCE',2);
+  hall(b+20,2,16,16,'SWITCHGEAR',2);
+  hall(b+20,19,16,25,'ELECTRICAL',2);
+  hall(b+37,2,15,20,'NORTH STORE',2);
+  hall(b+37,23,15,21,'SOUTH STORE',2);
+  doors(b,[11,23,4,1],[19,7,1,4],[26,18,4,1],[36,19],[36,34,1,4]);
+  for(const x of [6,12,41,46])fixture('crates',b+x,29,2,5);
+  for(const x of [41,46])fixture('crates',b+x,9,2,5);
+  for(const x of [6,13])fixture('boiler',b+x,12,3,4);
+  for(const y of [7,24,32])for(const x of [22,31])fixture('panel',b+x,y,3,3);
+  for(const [x,y,w,h] of [[2,5,1,5],[4,24,6,1],[18,31,1,6],[37,8,1,6],[41,2,5,1],
+   [41,23,7,1],[37,39,1,5],[35,5,1,6],[20,37,1,5]])fixture('rack',b+x,y,w,h);
+  fixture('workbench',b+7,2,6,1);
+  fixture('workbench',b+24,43,5,1);
+  fixture('locker',b+2,42,3,1);
 
   function passagePair(x,y,tx,ty,title,back,stairs=false){
    for(const [i,j,a,d,action] of [[x,y,tx,ty,title],[tx,ty,x,y,back]])
     links.push({x:i+.5,y:j+.5,tx:a+.5,ty:d+.5,min:2,stairs,action,title:action,location:action});
   }
-  passagePair(79,10,g+8,31,'Enter Country Club','Return to Cedar Courts');
-  passagePair(g+35,31,u+5,30,'Up to the ballroom','Down to the kitchen',true);
-  passagePair(u+36,30,b+6,30,'Service stairs to B1','Up to the gallery',true);
-  club.exits=[{x:b+37.5,y:4.5},{x:b+37.5,y:30.5}];
-  passagePair(b+37,4,87,10,'Exit to County Auto','Return to basement');
+  passagePair(79,10,g+11,41,'Enter Country Club','Return to Cedar Courts');
+  passagePair(g+45,41,u+6,40,'Up to the ballroom','Down to the kitchen',true);
+  passagePair(u+47,40,b+8,40,'Service stairs to B1','Up to the gallery',true);
+  club.exits=[{x:b+49.5,y:4.5},{x:b+49.5,y:39.5}];
+  passagePair(b+49,4,87,10,'Exit to County Auto','Return to basement');
   club.forward=[links[0],links[2],links[4],links[6]];
   goals.splice(0,5,
    {...site.batteries[0],title:'Find a working car battery',location:'Search buildings and garages',action:'Take car battery'},
@@ -390,13 +410,16 @@
   const mark=([x,y,w,h],value)=>{
    for(let j=y;j<y+h;j++)obstacles.fill(value,j*W+x,j*W+x+w);
   };
-  n.barriers.forEach(b=>mark(b,0));
+  for(const b of [...n.barriers,...n.fallen])mark(b,0);
   n.layout=id;
   const exit=n.club.exits[id%2];
   Object.assign(links[6],exit,{title:'Find the '+(id%2?'south':'north')+' service exit'});
   Object.assign(links[7],{tx:exit.x,ty:exit.y});
   n.barriers=n.zones.map((zone,i)=>zone[Math.floor(id/3**i)%3]);
-  n.barriers.forEach(b=>mark(b,LOW_COVER));
+  const storm=n.storms[id%n.storms.length];
+  n.barriers.push(storm.barrier);
+  n.fallen=storm.trees;
+  for(const b of [...n.barriers,...n.fallen])mark(b,LOW_COVER);
   cache.clear();
  }
  function route(p,goal,stage,max=180){

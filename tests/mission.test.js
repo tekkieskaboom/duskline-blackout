@@ -89,8 +89,21 @@ assert(game.kills>10);
   use(player,link);
   assert.equal(player.x,link.tx);assert.equal(player.y,link.ty);
  };
+ // Walk every lane of every opening, including two clear tiles on each approach.
+ for(const {x,y,w,h} of club.doors){
+  for(let i=0;i<Math.max(w,h);i++)for(let d=-2;d<=2;d++){
+   const u=x+(w===1?d:i)+.5,v=y+(h===1?d:i)+.5;
+   assert(!map.blocked(u,v,.27,2),'Blocked club doorway '+u+','+v);
+  }
+ }
  const occupied=new Set();
  for(const {kind,x,y,w,h} of club.fixtures){
+  if(['desk','bed','banquet','roundTable'].includes(kind)){
+   const mid=x+w/2;
+   assert(map.canSee(mid,y-.5,mid,y+h+.5,2),kind+' blocked vision');
+   assert(map.canSee(mid,y+h+.5,mid,y-.5,2));
+   assert(map.crossesWall(mid,y-.5,mid,y+h+.5,2),kind+' lost collision');
+  }
   const roomId=map.roomAt(x,y);
   assert(roomId>=0,kind+' placed in doorway');
   for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){
@@ -246,11 +259,26 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
  checkLowCover(4.5,11.5,1,0); // Mailbox
  assert(!map.canSee(2.5,31.5,4.5,31.5,0)); // Guard office
  assert(!map.canSee(44.5,28.5,47.5,28.5,0)); // Closed gate
+ const crossings=new Map();
  for(let id=0;id<site.layouts;id++){
   map.setRoadblocks(id);
   for(const [x,y,w,h] of site.barriers){
    checkLowCover(x+Math.ceil(w/2)-.5,y+Math.ceil(h/2)-.5,w===1?1:0,h===1?1:0);
   }
+  assert(site.fallen.length);
+  for(const [x,y,w,h] of site.fallen){
+   for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)assert(map.solid(i,j,2));
+  }
+  for(const {x,y,w,h,side} of site.entries){
+   for(let i=0;i<(side?h:w);i++)for(let offset=-1;offset<=1;offset++){
+    assert(!map.blocked(x+(side?w/2+offset:i+.5),y+(side?i+.5:h/2+offset),.27,2));
+   }
+  }
+  const route=map.route(map.goals[1],map.links[0],2);
+  const key=route.map(p=>map.cell(p.x,p.y)).join(',');
+  const pattern=id%site.storms.length;
+  if(crossings.has(key))assert.equal(crossings.get(key),pattern,'Identical routes after restart');
+  crossings.set(key,pattern);
   const before=map.field(6,8,0),after=connectedAreas(map,2);
   assert(site.batteries.every(p=>reach(before,p))&&reach(before,map.goals[1]));
   assert(!reach(before,map.goals[2]));
@@ -266,6 +294,8 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
  room.start();const first=room.frame(p).layout;
  room.start();const next=room.frame(p).layout;
  assert.notEqual(first,next);
+ assert.notEqual(first%site.storms.length,next%site.storms.length);
+ assert(crossings.size>=site.storms.length);
  map.setRoadblocks(next);
  assert.deepEqual(site.barriers,room.world.neighborhood.barriers);
  console.log('PASS: all',site.layouts,'roadblock layouts and session changes.');
