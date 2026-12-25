@@ -2333,7 +2333,46 @@ function traceSight(c,v,rot,stage){
  }
  c.closePath();
 }
+// Use the same inward feather for flashlight illumination and room visibility.
+// Stroke the already ray-clipped outline, including the far edge and door jambs.
+// Removing alpha only inside that outline keeps solid walls fully opaque.
+let sightLayer,coverLayer;
+function softSight(v,angle,stage,light){
+ const radius=world.sightCone.range+1,px=14,size=2*radius*px;
+ if(!sightLayer){
+  sightLayer=document.createElement('canvas');
+  sightLayer.width=sightLayer.height=size;
+ }
+ const c=sightLayer.getContext('2d');
+ c.save();c.clearRect(0,0,size,size);
+ c.scale(px,px);c.translate(radius-v.x,radius-v.y);
+ c.beginPath();traceSight(c,v,angle,stage);
+ if(light){
+  c.clip();glow(c,v.x,v.y,world.sightCone.range,light);
+ }else{
+  c.fillStyle='#fff';c.fill();
+ }
+ c.globalCompositeOperation='destination-out';c.lineJoin='round';c.strokeStyle='#000';
+ // Nested strokes leave a smoothstep alpha ramp over the inner 0.85 tiles.
+ const steps=12;
+ let previous=1;
+ for(let i=steps-1;i>=0;i--){
+  const t=i/steps,opacity=t*t*(3-2*t);
+  c.globalAlpha=1-opacity/previous;
+  c.lineWidth=1.7*(i+.5)/steps;
+  c.stroke();previous=opacity;
+ }
+ c.restore();
+ return sightLayer;
+}
+function compositeSight(c,v,angle,stage,light){
+ const r=world.sightCone.range+1;
+ c.save();c.globalCompositeOperation=light?'screen':'destination-out';
+ c.drawImage(softSight(v,angle,stage,light),v.x-r,v.y-r,2*r,2*r);
+ c.restore();
+}
 function beam(c,v,rot,stage,power){
+ if(world.courts)return compositeSight(c,v,rot,stage,power?'#ffe9b99e':'#fff2ce60');
  c.save();c.beginPath();traceSight(c,v,rot,stage);c.clip();c.globalCompositeOperation='screen';
  glow(c,v.x,v.y,world.sightCone.range,power?'#ffe9b99e':'#fff2ce60');c.restore();
 }
@@ -2492,15 +2531,17 @@ function roofOpacity(lot,inside,now){
  const t=fade.progress=Math.max(0,Math.min(1,fade.progress+(inside?-step:step)));
  return t*t*(3-2*t);
 }
-function drawRoofs(c,view,cam,rx,ry,now){
+function drawRoofs(target,view,cam,rx,ry,now,zoom=44){
  const {viewer,angle,stage,open}=view;
- c.save();
- if(viewer){
-  // Cut the viewer's unobstructed sight cone out of all closed rooms.
-  c.beginPath();c.rect(0,0,world.W,world.H);
-  traceSight(c,viewer,angle,stage);c.clip('evenodd');
- }
- const alpha=c.globalAlpha;
+ // Isolate the covers so the sight mask cannot erase the floor underneath.
+ const width=Math.ceil(2*rx*zoom),height=Math.ceil(2*ry*zoom*Y);
+ if(!coverLayer)coverLayer=document.createElement('canvas');
+ if(coverLayer.width!==width)coverLayer.width=width;
+ if(coverLayer.height!==height)coverLayer.height=height;
+ const c=coverLayer.getContext('2d');
+ c.save();c.clearRect(0,0,width,height);
+ c.scale(width/(2*rx),height/(2*ry));c.translate(rx-cam.x,ry-cam.y);
+ let painted=false;
  const floor=world.level(cam.x);
  const spaces=floor?world.neighborhood.club.interiors[floor-1]:world.neighborhood.lots;
  for(const lot of spaces){
@@ -2508,7 +2549,7 @@ function drawRoofs(c,view,cam,rx,ry,now){
   if(x>cam.x+rx||x+w<cam.x-rx||y>cam.y+ry||y+h<cam.y-ry)continue;
   const opacity=roofOpacity(lot,lot===open,now);
   if(!opacity)continue;
-  c.globalAlpha=alpha*opacity;
+  c.globalAlpha=opacity;painted=true;
   if(floor){
    // Leave the shared walls and threshold tiles exposed for navigation.
    const shade=clubGradient(c,x,y,x,y+h,'#060b11','#101c25','#080f16');
@@ -2518,7 +2559,10 @@ function drawRoofs(c,view,cam,rx,ry,now){
    c.drawImage(roofArt.get(lot),x-.2,y,w+.4,h);
   }
  }
+ c.globalAlpha=1;
+ if(painted&&viewer)compositeSight(c,viewer,angle,stage);
  c.restore();
+ if(painted)target.drawImage(coverLayer,cam.x-rx,cam.y-ry,2*rx,2*ry);
 }
 function makeRoof(lot){
  const {w,h,name,garage}=lot,canvas=document.createElement('canvas');
@@ -2621,7 +2665,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
   glow(c,v.x,v.y,4,'#dac39648');beam(c,v,v===me?aim:v.data[6],stage,v===me);
  }
- if(view)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now);
+ if(view)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now,zoom);
  if(!world.courts&&stage===3)glow(c,44,29,9,'#ff332d'+(Math.floor(70+45*Math.sin(now/180))).toString(16).padStart(2,'0'));
  for(const item of world.pickups)if(nearby(item)&&m.loot.includes(item.id)){
   const {x,y,type}=item;
