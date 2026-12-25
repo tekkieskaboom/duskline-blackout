@@ -283,8 +283,39 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   eye.data[6]=0;
   assert.equal(sample(670),0);
  }
- // Test both directions of every club threshold on all three floors.
  const clubWorld=vm.runInContext('world',c);
+ // Outdoors, a null roof must not grant all-around vision or minimap intel.
+ {
+  const eye={x:19.5,y:13,data:[-1,0,0,0,0,0,0]},target={x:19.5,y:7};
+  const sight=()=>view(eye,2),sample=ms=>fade(sight(),ms)(target);
+  assert(sight().entityHidden(target.x,target.y));
+  assert(!sight().hidden(target.x,target.y)); // Navigation and teammates.
+  assert.equal(sample(0),0);
+  eye.data[6]=-Math.PI/2;
+  assert(!sight().entityHidden(target.x,target.y));
+  assert.equal(sample(80),.5);
+  assert.equal(sample(160),1);
+  eye.data[6]=Math.PI/2;
+  assert.equal(sample(240),.5);
+  assert.equal(sample(320),0);
+  eye.data[6]=-Math.PI/2;
+  target.y=12.5;assert.equal(sample(520),1);
+  target.y=13;assert.equal(sample(720),1);
+  eye.x=14.5;eye.y=7;eye.data[6]=0;target.x=18.5;target.y=7;
+  assert.equal(sample(740),0); // Sedan blocks sight immediately.
+  eye.x=3.5;eye.y=11.5;target.x=5.5;target.y=11.5;
+  const partial=sample(950); // Mailbox is low, but the wall clips one edge.
+  assert(partial>0&&partial<1);
+  eye.y=target.y=11.85;
+  assert.equal(sample(1150),1);
+  for(const [x,y,w,h] of clubWorld.neighborhood.barriers){
+   const dx=w===1?1:0,dy=h===1?1:0;
+   eye.x=x+Math.ceil(w/2)-.5-dx;eye.y=y+Math.ceil(h/2)-.5-dy;eye.data[6]=Math.atan2(dy,dx);
+   target.x=eye.x+2*dx;target.y=eye.y+2*dy;
+   assert(!sight().entityHidden(target.x,target.y));
+  }
+ }
+ // Test both directions of every club threshold on all three floors.
  for(const door of clubWorld.neighborhood.club.doors){
   const x=door.x+door.w/2,y=door.y+door.h/2;
   const dx=door.w===1?1:0,dy=1-dx;

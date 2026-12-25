@@ -2513,26 +2513,36 @@ const roofArt=new WeakMap(),roofFades=new WeakMap();
 function roofView(viewer,stage){
  const open=viewer&&world.roofAt(viewer.x,viewer.y);
  const angle=viewer?.data[0]===myId?aim:viewer?.data[6];
+ // Only an occupied room grants full visibility. Two outdoor positions
+ // both have a null roof, but still require directional sight for entities.
+ function needsSight(x,y){
+  return world.courts&&(!open||world.roofAt(x,y)!==open);
+ }
+ function outsideCone(x,y){
+  return !viewer||!world.inSightCone(viewer,angle,x,y,stage);
+ }
  function hidden(x,y){
   const lot=world.roofAt(x,y);
-  return lot&&lot!==open&&(!viewer||!world.inSightCone(viewer,angle,x,y,stage));
+  return lot&&lot!==open&&outsideCone(x,y);
  }
- return {open,viewer,angle,stage,hidden};
+ function entityHidden(x,y){
+  return needsSight(x,y)&&outsideCone(x,y);
+ }
+ return {open,viewer,angle,stage,hidden,needsSight,entityHidden};
 }
 // Keep one frame of history per viewer. Snapshot objects (battery, axe)
 // are replaced by the server, so those use stable keys instead of references.
 const sightHistory=new WeakMap();
 function entitySight(view,now){
- const {viewer,open,stage,angle}=view;
+ const {viewer,needsSight,stage,angle}=view;
  const last=sightHistory.get(viewer),current=new Map();
  sightHistory.set(viewer,{time:now,values:current});
  const elapsed=last?now-last.time:Infinity;
  const {range,halfAngle}=world.sightCone;
  const cs=Math.cos(angle),sn=Math.sin(angle);
  return (o,key=o)=>{
-  const room=world.roofAt(o.x,o.y);
   let target=1;
-  if(room&&room!==open){
+  if(needsSight(o.x,o.y)){
    const dx=o.x-viewer.x,dy=o.y-viewer.y,d=Math.hypot(dx,dy);
    const forward=dx*cs+dy*sn,side=Math.abs(dx*sn-dy*cs);
    const edge=forward*Math.sin(halfAngle)-side*Math.cos(halfAngle);
@@ -2554,7 +2564,10 @@ function entitySight(view,now){
      break;
     }
    }
-   const t=Math.max(0,margin/sightFeather);
+   // Narrow the feather near the apex so close attackers and supplies
+   // directly underfoot remain readable when the cone is less than a tile wide.
+   const width=Math.min(sightFeather,d*Math.sin(halfAngle));
+   const t=width?Math.max(0,Math.min(1,margin/width)):1;
    target=t*t*(3-2*t);
   }
   const before=last?.values.get(key);
@@ -2882,7 +2895,7 @@ function drawMini(viewer){
   }
   for(const door of world.links)if(state.stage>=door.min)box(c,door.x-.6,door.y-.6,1.2,1.2,'#89fddf');
   for(const item of world.pickups){
-   if(!state.loot.includes(item.id)||view.hidden(item.x,item.y))continue;
+   if(!state.loot.includes(item.id)||view.entityHidden(item.x,item.y))continue;
    const tool=item.type==='nailgun';
    if(tool||item.type==='ammo')box(c,item.x-.52,item.y-.52,1.04,1.04,tool?'#f99afa':'#a8d7ff');
   }
@@ -2891,7 +2904,7 @@ function drawMini(viewer){
  }
  for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
  if(!world.courts||state.stage!==0||state.battery)oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
- for(const z of state.z)if(z[7]!==-1&&!view.hidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
+ for(const z of state.z)if(z[7]!==-1&&!view.entityHidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
  for(const p of state.players)oval(c,p[2],p[3],1,1,p[0]===myId?'#f6ffff':'#60f0d1');
  c.restore();
 }
