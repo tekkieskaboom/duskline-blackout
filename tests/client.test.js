@@ -243,6 +243,23 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  receive(room.frame(host));
  vm.runInContext('draw(performance.now())',c);
  assert.equal(get('objective').textContent,'Find a working car battery');
+ // The same cone drives roof cutouts, actors and minimap visibility.
+ const lot={},opacity=vm.runInContext('roofOpacity',c);
+ assert.equal(opacity(lot,false,0),1);
+ assert.equal(opacity(lot,true,160),.5);
+ assert.equal(opacity(lot,false,240),.84375);
+ assert.equal(opacity(lot,true,560),0);
+ assert.equal(opacity(lot,false,880),1);
+ const view=vm.runInContext('roofView',c);
+ const watcher={x:7,y:12,data:[-1,0,0,0,0,0,-Math.PI/2]};
+ assert(!view(watcher,0).hidden(7,8));
+ assert(view(watcher,0).hidden(11.5,6.5));
+ watcher.data[6]=0;
+ assert(view(watcher,0).hidden(7,8));
+ watcher.x=5;watcher.data[6]=-Math.PI/2;
+ assert(view(watcher,0).hidden(5,8)); // Solid wall next to the door.
+ watcher.y=9;
+ assert(!view(watcher,0).hidden(7,8));
  const carrier=team.find(p=>p.role===4);
  Object.assign(carrier,{x:host.x,y:host.y});
  receive(room.frame(host));

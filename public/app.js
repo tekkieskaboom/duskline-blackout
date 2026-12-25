@@ -2324,14 +2324,18 @@ function actor(c,v,z,now,me=false){
  c.restore();
  if(!z&&!me&&a[1]){c.save();c.translate(v.x,v.y-1.37);c.scale(.025,.025);label(c,a[1]+(a[5]===1?'  + '+Math.ceil(a[17])+'s':a[5]===2?' KIA':''),0,0,12,a[5]?'#ff6c52':'#b3ffff');c.restore();}
 }
-function beam(c,v,rot,stage,power){
- c.save();c.beginPath();c.moveTo(v.x,v.y);
+function traceSight(c,v,rot,stage){
+ const {halfAngle,range}=world.sightCone;
+ c.moveTo(v.x,v.y);
  for(let i=-36;i<=36;i++){
-  const a=rot+i*.013,d=world.sightRay(v.x,v.y,a,12,stage);
+  const a=rot+i*halfAngle/36,d=world.sightRay(v.x,v.y,a,range,stage);
   c.lineTo(v.x+Math.cos(a)*d,v.y+Math.sin(a)*d);
  }
- c.closePath();c.clip();c.globalCompositeOperation='screen';
- glow(c,v.x,v.y,12,power?'#ffe9b99e':'#fff2ce60');c.restore();
+ c.closePath();
+}
+function beam(c,v,rot,stage,power){
+ c.save();c.beginPath();traceSight(c,v,rot,stage);c.clip();c.globalCompositeOperation='screen';
+ glow(c,v.x,v.y,world.sightCone.range,power?'#ffe9b99e':'#fff2ce60');c.restore();
 }
 // Paint the four item sprites once at twice their normal display size.
 const itemCache=new Map();
@@ -2465,20 +2469,48 @@ function pickupArt(type){
  }
  itemCache.set(type,art);return art;
 }
-// Cache the opaque exterior independently of the walkable floor. The viewer's
-// own roof is fully transparent, so aiming and reading labels stay unobstructed.
-const roofArt=new WeakMap();
-function underRoof(open,x,y){
- const roof=world.roofAt(x,y);
- return roof&&roof!==open;
+const roofArt=new WeakMap(),roofFades=new WeakMap();
+function roofView(viewer,stage){
+ const open=viewer&&world.roofAt(viewer.x,viewer.y);
+ const angle=viewer?.data[0]===myId?aim:viewer?.data[6];
+ function hidden(x,y){
+  const lot=world.roofAt(x,y);
+  return lot&&lot!==open&&(!viewer||!world.inSightCone(viewer,angle,x,y,stage));
+ }
+ return {open,viewer,angle,stage,hidden};
 }
-function drawRoofs(c,open,cam,rx,ry){
+function roofOpacity(lot,inside,now){
+ // Maintain progress across direction changes, even if the player doubles
+ // back before the fade completes. Start a fresh view at its target.
+ let fade=roofFades.get(lot);
+ if(!fade||now-fade.time>500||now<fade.time){
+  fade={progress:inside?0:1,time:now};
+  roofFades.set(lot,fade);
+ }
+ const step=(now-fade.time)/320;
+ fade.time=now;
+ const t=fade.progress=Math.max(0,Math.min(1,fade.progress+(inside?-step:step)));
+ return t*t*(3-2*t);
+}
+function drawRoofs(c,view,cam,rx,ry,now){
+ const {viewer,angle,stage,open}=view;
+ c.save();
+ if(viewer){
+  // Subtract the viewer's wall-clipped flashlight from the whole roof layer.
+  c.beginPath();c.rect(0,0,world.W,world.H);
+  traceSight(c,viewer,angle,stage);c.clip('evenodd');
+ }
+ const alpha=c.globalAlpha;
  for(const lot of world.neighborhood.lots){
   const {x,y,w,h}=lot;
-  if(lot===open||x>cam.x+rx||x+w<cam.x-rx||y>cam.y+ry||y+h<cam.y-ry)continue;
+  if(x>cam.x+rx||x+w<cam.x-rx||y>cam.y+ry||y+h<cam.y-ry)continue;
+  const opacity=roofOpacity(lot,lot===open,now);
+  if(!opacity)continue;
   if(!roofArt.has(lot))roofArt.set(lot,makeRoof(lot));
+  c.globalAlpha=alpha*opacity;
   c.drawImage(roofArt.get(lot),x-.2,y,w+.4,h);
  }
+ c.restore();
 }
 function makeRoof(lot){
  const {w,h,name,garage}=lot,canvas=document.createElement('canvas');
@@ -2576,13 +2608,13 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
   glow(c,x+w/2,y+h/2,3,'#ff342b85');
  }
  const rooftops=world.courts&&!n;
- const open=rooftops&&viewer?world.roofAt(viewer.x,viewer.y):null;
- const hidden=v=>rooftops&&underRoof(open,v.x,v.y);
+ const view=rooftops&&roofView(viewer,stage);
+ const hidden=v=>view&&view.hidden(v.x,v.y);
  const nearby=v=>world.level(v.x)===n&&!hidden(v)&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
  for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
   glow(c,v.x,v.y,4,'#dac39648');beam(c,v,v===me?aim:v.data[6],stage,v===me);
  }
- if(rooftops)drawRoofs(c,open,cam,width/zoom/2,height/zoom/Y/2);
+ if(rooftops)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now);
  if(!world.courts&&stage===3)glow(c,44,29,9,'#ff332d'+(Math.floor(70+45*Math.sin(now/180))).toString(16).padStart(2,'0'));
  for(const item of world.pickups)if(nearby(item)&&m.loot.includes(item.id)){
   const {x,y,type}=item;
@@ -2709,7 +2741,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  }
 }
 function drawMini(viewer){
- const open=viewer&&world.roofAt(viewer.x,viewer.y);
+ const view=roofView(viewer,state.stage);
  const c=mctx,b=world.levels[world.level(camera.x)];c.save();
  box(c,0,0,map.width,map.height,'#07121a');
  const h=b.h||world.H,sx=Math.min(map.width/b.w,map.height/h*1.2);
@@ -2734,7 +2766,7 @@ function drawMini(viewer){
   }
   for(const door of world.links)if(state.stage>=door.min)box(c,door.x-.6,door.y-.6,1.2,1.2,'#89fddf');
   for(const item of world.pickups){
-   if(!state.loot.includes(item.id)||underRoof(open,item.x,item.y))continue;
+   if(!state.loot.includes(item.id)||view.hidden(item.x,item.y))continue;
    const tool=item.type==='nailgun';
    if(tool||item.type==='ammo')box(c,item.x-.52,item.y-.52,1.04,1.04,tool?'#f99afa':'#a8d7ff');
   }
@@ -2743,7 +2775,7 @@ function drawMini(viewer){
  }
  for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
  if(!world.courts||state.stage!==0||state.battery)oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
- for(const z of state.z)if(z[7]!==-1&&!underRoof(open,z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
+ for(const z of state.z)if(z[7]!==-1&&!view.hidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
  for(const p of state.players)oval(c,p[2],p[3],1,1,p[0]===myId?'#f6ffff':'#60f0d1');
  c.restore();
 }
