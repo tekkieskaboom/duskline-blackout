@@ -426,8 +426,8 @@ function updateHud(m){
  else if(me[5])hint=me[5]===1?'DOWNED   /   CALL FOR REVIVE':'KIA   /   SPECTATING';
  else if(m.players.some(a=>a[5]===1&&near({x:a[2],y:a[3]})))hint='E   /   REVIVE';
  else if(world.passage(p,m.stage))hint='E   /   '+world.passage(p,m.stage).action.toUpperCase();
- else if(!searching&&goal.action&&near(goal))hint='E   /   '+goal.action.toUpperCase();
- else if(m.axes?.some(o=>o.owner===myId&&o.landed&&near(o)))hint='E   /   RECOVER AXE · HALVE REMAINING COOLDOWN';
+ else if(!searching&&goal.action&&near(goal)&&!world.covered(p,goal))hint='E   /   '+goal.action.toUpperCase();
+ else if(m.axes?.some(o=>o.owner===myId&&o.landed&&near(o)&&!world.covered(p,o)))hint='E   /   RECOVER AXE · HALVE REMAINING COOLDOWN';
  else{
   const item=world.nearestPickup(p,world.pickups.filter(o=>m.loot.includes(o.id)),m.stage);
   if(!item&&m.packNear)hint=m.packWait?'PRIYA’S PACK   /   '+packStatus:'E   /   PRIYA’S PACK   +'+world.pack.rounds+' AMMO';
@@ -2465,7 +2465,98 @@ function pickupArt(type){
  }
  itemCache.set(type,art);return art;
 }
-function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
+// Cache the opaque exterior independently of the walkable floor. The viewer's
+// own roof is fully transparent, so aiming and reading labels stay unobstructed.
+const roofArt=new WeakMap();
+function underRoof(open,x,y){
+ const roof=world.roofAt(x,y);
+ return roof&&roof!==open;
+}
+function drawRoofs(c,open,cam,rx,ry){
+ for(const lot of world.neighborhood.lots){
+  const {x,y,w,h}=lot;
+  if(lot===open||x>cam.x+rx||x+w<cam.x-rx||y>cam.y+ry||y+h<cam.y-ry)continue;
+  if(!roofArt.has(lot))roofArt.set(lot,makeRoof(lot));
+  c.drawImage(roofArt.get(lot),x-.2,y,w+.4,h);
+ }
+}
+function makeRoof(lot){
+ const {w,h,name,garage}=lot,canvas=document.createElement('canvas');
+ canvas.width=w*44;canvas.height=h*44;
+ const c=canvas.getContext('2d'),W=canvas.width-44,H=canvas.height-44;
+ c.translate(22,22);
+ const tile={104:'#864c3c',108:'#365f60',112:'#855b42',116:'#495e56',118:'#75404a',120:'#455775',122:'#615745'}[name];
+ const steel=garage||name==='TIMBER'||name==='HARDWARE';
+ const base=tile||({ 'AUTO SHOP':'#8c4338','BOAT WORKS':'#366077',TIMBER:'#74503b',HARDWARE:'#71604c'}[name]||'#495860');
+ const grad=(...args)=>clubGradient(c,...args);
+ function face(col,...points){
+  c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fillStyle=col;c.fill();
+ }
+ // Fascia, gutter and the narrow cast shadow underneath the eaves.
+ box(c,-5,1,W+10,H+9,'#050c13a0');box(c,-4,-7,W+8,H+12,'#131c22');
+ box(c,-3,H-5,W+6,7,'#655c4d');box(c,-3,H-4,W+6,2,'#decba2');
+ box(c,-3,-6,W+6,H+1,base);
+ const ridge=H*.41,hip=tile&&name!=='112'&&name!=='120'?Math.min(W*.32,H*.42):0;
+ if(tile||steel){
+  box(c,0,-6,W,H+1,grad(0,-6,0,H,'#000b1a88','#000b1a55','#fff2ce33','#000c1d48'));
+  if(tile){
+   for(let j=-6,k=0;j<H-5;j+=11,k++){
+    line(c,0,j,W,j,'#0a101958',2);line(c,0,j+2,W,j+2,'#fff6db22',1);
+    for(let i=k%2?11:1;i<W;i+=21){
+     box(c,i,j,1,Math.min(11,H-5-j),'#0c111942');
+     if((i*7+k*3)%13<4)box(c,i+1,j,Math.min(20,W-i),Math.min(10,H-5-j),'#ffe6be0d');
+    }
+   }
+  }else{
+   for(let i=7;i<W;i+=15){
+    line(c,i,-6,i,H-5,'#07132177',4);line(c,i-2,-6,i-2,H-5,'#babfbb99',2);
+    for(const j of [5,H-13])oval(c,i,j,1.4,1.4,'#141e27');
+   }
+  }
+  for(const [x,d] of [[0,hip],[W,W-hip]]){
+   if(hip)face(x?'#07152588':'#ffe3aa26',[x,-6],[d,ridge],[x,H-5]);
+   for(const y of [-6,H-5]){
+    line(c,x,y,d,ridge,'#14202a',6);line(c,x-1,y,d-1,ridge,'#b2a48a',2);
+   }
+  }
+  box(c,hip-3,ridge-4,W-2*hip+6,10,'#10171ca8');
+  box(c,hip-3,ridge-6,W-2*hip+6,9,grad(0,ridge-6,0,ridge+3,'#ded2ae',base,'#18232a'));
+ }else{
+  for(let j=14;j<H-12;j+=25)line(c,5,j,W-5,j,'#192a338a',2);
+  for(let i=14;i<W-10;i+=56)line(c,i,0,i,H-8,'#1b273355',1);
+  c.strokeStyle='#202a30';c.lineWidth=10;c.strokeRect(4,0,W-8,H-10);
+  c.strokeStyle='#a69f8c';c.lineWidth=4;c.strokeRect(2,-3,W-4,H-6);
+ }
+ if(tile){
+  const x=name%4?W*.71:W*.22,y=H*.26;
+  face('#030b1785',[x,y],[x+30,y],[x+52,y+32],[x+18,y+32]);
+  box(c,x,y-21,28,40,'#613c33');box(c,x,y-21,19,40,'#995b46');
+  for(let j=0;j<5;j++)box(c,x,y-17+j*7,28,1,'#352c29');
+  box(c,x-3,y-24,34,17,'#3a2b29');box(c,x-3,y-28,34,16,'#c1ac90');box(c,x+2,y-25,24,10,'#16161a');
+ }else{
+  for(const x of W>300?[28,88]:[18]){
+   box(c,x+5,23,53,54,'#05101a70');box(c,x,14,49,51,'#243039');
+   box(c,x,11,49,44,'#a2a397');box(c,x+3,14,43,38,'#677477');
+   oval(c,x+24,33,17,17,'#17252e');
+   for(let j=-12;j<=12;j+=4)line(c,x+24+j,22,x+24+j,44,'#829095',1.4);
+  }
+ }
+ if(!garage){
+  const sign=name,sw=Math.min(W-12,sign.length*11+28);
+  const sy=lot.front>0?H-43:42;
+  box(c,(W-sw)/2,sy-12,sw,30,'#101921cc');box(c,(W-sw)/2,sy-14,sw,26,'#b6a786');
+  box(c,(W-sw)/2+2,sy-12,sw-4,22,'#182830');
+  label(c,sign,W/2,sy+5,16,'#ffe7b2');
+ }
+ // Leave every threshold visible, including rear and shared entrances.
+ for(const e of world.neighborhood.entries){
+  if(e.x>=lot.x+w||e.x+e.w<=lot.x||e.y>=lot.y+h||e.y+e.h<=lot.y)continue;
+  const sx=canvas.width/(w+.4);
+  c.clearRect((e.x-lot.x+.2)*sx-22,(e.y-lot.y)*44-22,e.w*sx,e.h*44);
+ }
+ return canvas;
+}
+function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer=people.get(myId)){
  const n=world.level(cam.x),bounds=world.levels[n];
  if(!floors[n])buildFloor(n);
  c.save();box(c,0,0,width,height,'#03090d');
@@ -2484,10 +2575,14 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
   for(let i=0;i<12;i++)box(c,x+(w>h?i*w/12:0),y+(h>1?i*h/12:0),w>h?.14:w,h>1?.18:1,i%2?'#ae7336':'#54585a');
   glow(c,x+w/2,y+h/2,3,'#ff342b85');
  }
- const nearby=v=>world.level(v.x)===n&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
+ const rooftops=world.courts&&!n;
+ const open=rooftops&&viewer?world.roofAt(viewer.x,viewer.y):null;
+ const hidden=v=>rooftops&&underRoof(open,v.x,v.y);
+ const nearby=v=>world.level(v.x)===n&&!hidden(v)&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
  for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
   glow(c,v.x,v.y,4,'#dac39648');beam(c,v,v===me?aim:v.data[6],stage,v===me);
  }
+ if(rooftops)drawRoofs(c,open,cam,width/zoom/2,height/zoom/Y/2);
  if(!world.courts&&stage===3)glow(c,44,29,9,'#ff332d'+(Math.floor(70+45*Math.sin(now/180))).toString(16).padStart(2,'0'));
  for(const item of world.pickups)if(nearby(item)&&m.loot.includes(item.id)){
   const {x,y,type}=item;
@@ -2535,7 +2630,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
    label(c,text,0,5,14,'#ffda92');c.restore();
   }
   for(let j=1;j<Math.min(route.length,10);j++){
-   const q=route[j];oval(c,q.x,q.y,.075,.075,j===Math.floor(now/100)%10?'#fff9d8':'#ffc15fa8');
+   const q=route[j];if(hidden(q))continue;oval(c,q.x,q.y,.075,.075,j===Math.floor(now/100)%10?'#fff9d8':'#ffc15fa8');
   }
  }
  if(!preview)for(const e of fx){
@@ -2550,7 +2645,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
   for(const axe of m.axes||[])if(!axe.landed&&!axe.windup&&nearby(axe))drawHatchet(c,axe,now);
   fx=fx.filter(e=>now-e.created<(e.type==='kill'?5800:e.type==='special'?world.cast[e.role].motion:650));
   for(const e of fx){
-   const t=Math.max(0,now-e.created)/650;if(t>=1)continue;c.save();c.translate(e.x,e.y);c.globalAlpha=1-t;
+   const t=Math.max(0,now-e.created)/650;if(t>=1||hidden(e))continue;c.save();c.translate(e.x,e.y);c.globalAlpha=1-t;
    if(e.type==='shot'){
     const dx=Math.cos(e.a),dy=Math.sin(e.a);
     if(t<.19&&e.start){
@@ -2604,7 +2699,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
  if(!preview){
   c.save();c.translate(width/2,height/2);c.scale(zoom,zoom*Y);c.translate(-cam.x,-cam.y);
   const occupied=[];
-  if(me)speech(c,me,now,m.loot,occupied);
+  if(me&&!hidden(me))speech(c,me,now,m.loot,occupied);
   for(const v of people.values())if(v!==me&&nearby(v))speech(c,v,now,m.loot,occupied);
   c.restore();
   for(const i of [-1,1]){
@@ -2613,7 +2708,8 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false){
   }
  }
 }
-function drawMini(){
+function drawMini(viewer){
+ const open=viewer&&world.roofAt(viewer.x,viewer.y);
  const c=mctx,b=world.levels[world.level(camera.x)];c.save();
  box(c,0,0,map.width,map.height,'#07121a');
  const h=b.h||world.H,sx=Math.min(map.width/b.w,map.height/h*1.2);
@@ -2638,7 +2734,7 @@ function drawMini(){
   }
   for(const door of world.links)if(state.stage>=door.min)box(c,door.x-.6,door.y-.6,1.2,1.2,'#89fddf');
   for(const item of world.pickups){
-   if(!state.loot.includes(item.id))continue;
+   if(!state.loot.includes(item.id)||underRoof(open,item.x,item.y))continue;
    const tool=item.type==='nailgun';
    if(tool||item.type==='ammo')box(c,item.x-.52,item.y-.52,1.04,1.04,tool?'#f99afa':'#a8d7ff');
   }
@@ -2647,7 +2743,7 @@ function drawMini(){
  }
  for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
  if(!world.courts||state.stage!==0||state.battery)oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
- for(const z of state.z)if(z[7]!==-1&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
+ for(const z of state.z)if(z[7]!==-1&&!underRoof(open,z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
  for(const p of state.players)oval(c,p[2],p[3],1,1,p[0]===myId?'#f6ffff':'#60f0d1');
  c.restore();
 }
@@ -2681,9 +2777,9 @@ function draw(now){requestAnimationFrame(draw);if(departureAt!==null){departure(
  }
  }let p=local?.data[5]===2?[...playerVisual.values()].find(v=>v.data[8]&&!v.data[5])||local:local;if(p){if(world.level(camera.x)!==world.level(p.x)){camera.x=p.x;camera.y=p.y;lastMini=0;}camera.x+=(p.x-camera.x)*(1-Math.exp(-dt*14));camera.y+=(p.y-camera.y)*(1-Math.exp(-dt*14));}
  audio.ambience?.(now,camera,zVisual);
- arena(ctx,cw,ch,camera,scale,state,playerVisual,zVisual,now);
+ arena(ctx,cw,ch,camera,scale,state,playerVisual,zVisual,now,false,p);
  if(now>noticeUntil)$('notice').classList.remove('visible');
- if(now-lastMini>120){drawMini();lastMini=now;}
+ if(now-lastMini>120){drawMini(p);lastMini=now;}
 }
 window.addEventListener('resize',()=>{if(active)resize();});
 requestAnimationFrame(draw);

@@ -505,13 +505,25 @@
    ['Stay back from the lake.','I built these benches.','Ammo by the picnic table.','Check the shoreline.','I used to study here.']
   ]);
  }
+ // Each doorway changes visibility at its midpoint, including garage side doors.
+ function roofAt(x,y){
+  if(!neighborhood||x>=clubStart)return null;
+  for(const l of neighborhood.lots){
+   if(x>=l.x+.5&&x<l.x+l.w-.5&&y>=l.y+.5&&y<l.y+l.h-.5)return l;
+  }
+  return null;
+ }
+ function covered(viewer,item){
+  const roof=roofAt(item.x,item.y);
+  return !!roof&&roof!==roofAt(viewer.x,viewer.y);
+ }
  function nearestPickup(p,items,stage){
   let best=null,range=1.8;
   for(const item of items){
    const d=Math.hypot(p.x-item.x,p.y-item.y);
-   if(d<range&&!crossesWall(p.x,p.y,item.x,item.y,stage)){best=item;range=d;}
+   if(d<range&&!covered(p,item)&&!crossesWall(p.x,p.y,item.x,item.y,stage)){best=item;range=d;}
   }
   return best;
  }
- return {pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
+ return {roofAt,covered,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
 });

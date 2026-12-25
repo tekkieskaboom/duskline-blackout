@@ -376,7 +376,7 @@ class Game{
   const link=this.world.passage(p,this.stage);
   if(link)return this.enterFloor(p,link);
   const goal=this.world.goals[this.stage];
-  if(near(goal)&&(this.world.courts||this.stage!==3)){
+  if(near(goal)&&!this.world.covered(p,goal)&&(this.world.courts||this.stage!==3)){
    if(this.world.courts)return this.courtsAction(p);
    if(this.stage===4){
     if([...this.players.values()].some(a=>a.connected&&!a.dead&&!this.world.safe(a))){
@@ -391,7 +391,7 @@ class Game{
    this.event('repair',p.x,p.y);return;
   }
   if(this.world.courts&&p.role===1){
-   const index=this.axes.findIndex(o=>o.landed&&o.owner===p.id&&near(o));
+   const index=this.axes.findIndex(o=>o.landed&&o.owner===p.id&&near(o)&&!this.world.covered(p,o));
    if(index>=0){
     this.axes.splice(index,1);p.special*=.5;
     this.event('loot',p.x,p.y,'Axe recovered · '+Math.ceil(p.special)+'s remaining');
@@ -546,7 +546,7 @@ class Game{
   const alive=all.filter(p=>p.connected&&!p.down&&!p.dead&&!p.boarded);
   if(this.world.courts&&this.stage===0&&!this.batterySeen){
    const battery=this.world.goals[0];
-   this.batterySeen=alive.some(p=>dist(p,battery)<5&&this.world.canSee(p.x,p.y,battery.x,battery.y,this.stage));
+   this.batterySeen=alive.some(p=>dist(p,battery)<5&&!this.world.covered(p,battery)&&this.world.canSee(p.x,p.y,battery.x,battery.y,this.stage));
    if(this.batterySeen)this.event('notice',battery.x,battery.y,'Working battery spotted. Follow the amber route.');
   }
   this.scaleTo(alive.length);

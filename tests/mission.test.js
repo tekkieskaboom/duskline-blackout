@@ -152,6 +152,25 @@ assert(game.kills>10);
  use(b,map.goals[3]);assert.equal(room.phase,'cutscene');
  console.log('PASS: split squad, shared provisions, return doors and late boarding.');
 }
+// Roofs are local to each viewer and never reveal the adjoining garage.
+{
+ const map=W.createWorld(true);
+ for(const lot of map.neighborhood.lots){
+  const x=lot.door+.5,y=lot.dy+.5;
+  const outside={x,y:y+.1*lot.front},inside={x,y:y-.1*lot.front};
+  const item={x,y:y-lot.front};
+  assert.equal(map.roofAt(x,inside.y),lot,lot.name);
+  assert.equal(map.roofAt(x,outside.y),null,lot.name);
+  assert(map.covered(outside,item));
+  assert.equal(map.nearestPickup(outside,[item],0),null);
+  assert(!map.covered(inside,item));
+  assert(map.covered(outside,item));
+ }
+ const home={x:8.5,y:6.5},garage={x:11.5,y:6.5};
+ assert(map.covered(home,garage)&&map.covered(garage,home));
+ for(const spot of map.neighborhood.batteries)assert(map.roofAt(spot.x,spot.y));
+ assert.equal(W.roofAt(home.x,home.y),null);
+}
 // The battery travels with the squad. Each living player must board personally.
 {
  const room=new Game(),a=room.join('Driver','').p,b=room.join('Passenger','').p;
