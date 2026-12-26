@@ -255,7 +255,8 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(!view(watcher,0).hidden(7,8));
  assert(view(watcher,0).hidden(11.5,6.5));
  watcher.data[6]=0;
- assert(view(watcher,0).hidden(7,8));
+ assert(!view(watcher,0).hidden(7,8)); // Four tiles is now within peripheral sight.
+ assert(view(watcher,0).hidden(7,6));
  watcher.x=5;watcher.data[6]=-Math.PI/2;
  assert(view(watcher,0).hidden(5,8)); // Solid wall next to the door.
  watcher.y=9;
@@ -264,7 +265,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  // opacity, and solid cover immediately masks the remaining image.
  const fade=vm.runInContext('entitySight',c);
  for(const [x,y] of [[7,12],[135,29]]){
-  const eye={x,y,data:[-1,0,0,0,0,0,0]},enemy={x,y:y-4};
+  const eye={x,y,data:[-1,0,0,0,0,0,0]},enemy={x,y:y-5};
   const sample=ms=>fade(view(eye,2),ms)(enemy);
   assert.equal(sample(0),0);
   eye.data[6]=-Math.PI/2;
@@ -277,13 +278,22 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   eye.x=enemy.x=x-3;
   assert.equal(sample(300),0);
   eye.x=enemy.x=x;
-  eye.data[6]=-Math.PI/2+.36;
+  eye.data[6]=-Math.PI/2+.48;
   const partial=sample(500);
   assert(partial>0&&partial<1);
   eye.data[6]=0;
   assert.equal(sample(670),0);
  }
  const clubWorld=vm.runInContext('world',c);
+ const cone=clubWorld.sightCone;
+ assert(Math.abs(cone.near**2-2*3.5**2)<1e-9);
+ assert.equal(cone.range,12);
+ const street={x:19.5,y:13};
+ for(const sign of [-1,1]){
+  const facing=degrees=>-Math.PI/2+sign*degrees*Math.PI/180;
+  assert(clubWorld.inPlayerSight(street,facing(31),19.5,7,2));
+  assert(!clubWorld.inPlayerSight(street,facing(33),19.5,7,2));
+ }
  // Both the minimap and world sprites use peripheral sight, then the
  // longer beam. A door admits nearby sight even when facing away.
  {
@@ -296,10 +306,11 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   assert.equal(check(17.5,13),1);
   assert.equal(check(19.5,11),1);
   assert.equal(check(19.5,15),1);
-  const edge=check(19.5,16.1);assert(edge>0&&edge<1);
-  assert.equal(check(19.5,17),0);
-  eye.data[6]=Math.PI/2;
   assert.equal(check(19.5,17),1);
+  const edge=check(19.5,17.5);assert(edge>0&&edge<1);
+  assert.equal(check(19.5,18.5),0);
+  eye.data[6]=Math.PI/2;
+  assert.equal(check(19.5,18.5),1);
   eye.x=5;eye.y=11.5;
   assert.equal(check(5,9),0); // House wall.
   eye.x=7;
@@ -349,7 +360,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    assert(!view(eye,2).hidden(target.x,target.y));
    eye.data[6]=a+Math.PI;
    assert(!view(eye,2).hidden(target.x,target.y));
-   assert(view(eye,2).hidden(x+dir*dx*3,y+dir*dy*3));
+   assert(view(eye,2).hidden(x+dir*dx*4.5,y+dir*dy*4.5));
    eye.x=x-dir*dx*.05;eye.y=y-dir*dy*.05;
    assert.notEqual(view(eye,2).open,clubWorld.roofAt(target.x,target.y));
    eye.x=x+dir*dx*.05;eye.y=y+dir*dy*.05;

@@ -536,7 +536,8 @@
  }
  // Match the flashlight footprint on the client and the host. Peeking
  // grants sight only. Taking something still requires crossing the doorway.
- const sightCone={halfAngle:.468,range:12,near: courts?3.5:0};
+ // Double the area of the original 3.5-tile circle without doubling its radius.
+ const sightCone={halfAngle:courts?32*Math.PI/180:.468,range:12,near:courts?3.5*Math.SQRT2:0};
  function inPlayerSight(viewer,angle,x,y,stage){
   const dx=x-viewer.x,dy=y-viewer.y,d=Math.hypot(dx,dy);
   const ahead=d<=sightCone.range&&dx*Math.cos(angle)+dy*Math.sin(angle)>=d*Math.cos(sightCone.halfAngle);
