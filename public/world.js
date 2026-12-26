@@ -71,15 +71,26 @@
  function objective(p,stage){
   const n=level(p.x);
   if(courts){
-   if(stage>=2&&(n||p.x<85))return neighborhood.club.forward[n];
+   const club=neighborhood.club;
+   if(stage>=2&&(n||p.x<85)){
+    if(n===3)return club.powered?club.up:club.breaker;
+    if(n===2&&club.powered)return club.jump;
+    return club.forward[n];
+   }
    return goals[stage];
   }
   if(stage===1&&n!==2)return links[n*2];
   if(stage>=2&&n)return links[n===1?1:5];
   return goals[stage];
  }
+ function activeLink(o,stage){
+  if(stage<o.min)return false;
+  if(o.breaker)return !neighborhood.club.powered;
+  if(o.jump)return neighborhood.club.powered;
+  return true;
+ }
  function passage(p,stage){
-  return links.find(o=>stage>=o.min&&Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!crossesWall(p.x,p.y,o.x,o.y,stage));
+  return links.find(o=>activeLink(o,stage)&&Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!crossesWall(p.x,p.y,o.x,o.y,stage));
  }
  const pickups=[[11,6,'med'],[6,20,'ammo'],[10,35,'shotgun'],[18,29,'ammo'],[25,23,'med'],[27,36,'rifle'],[32,10,'ammo'],[38,34,'med'],[42,32,'ammo'],[56,24,'ammo'],[66,15,'med'],[96,20,'ammo'],[110,35,'med'],[119,17,'ammo'],[135,17,'ammo'],[146,28,'med'],[161,27,'ammo']].map(([x,y,type],id)=>({x:x+.5,y:y+.5,type,id}));
  const pack={rounds:48,cooldown:30};
@@ -346,7 +357,7 @@
   for(const [x,y,w,h] of [[2,5,1,5],[4,24,6,1],[18,31,1,6],[37,8,1,6],[41,2,5,1],
    [41,23,7,1],[37,39,1,5],[35,5,1,6],[20,37,1,5]])fixture('rack',b+x,y,w,h);
   fixture('workbench',b+7,2,6,1);
-  fixture('workbench',b+24,43,5,1);
+  fixture('workbench',b+21,43,5,1);
   fixture('locker',b+2,42,3,1);
 
   function passagePair(x,y,tx,ty,title,back,stairs=false){
@@ -355,10 +366,21 @@
   }
   passagePair(79,10,g+11,41,'Enter Country Club','Return to Cedar Courts');
   passagePair(g+45,41,u+6,40,'Up to the ballroom','Down to the kitchen',true);
-  passagePair(u+47,40,b+8,40,'Service stairs to B1','Up to the gallery',true);
-  club.exits=[{x:b+49.5,y:4.5},{x:b+49.5,y:39.5}];
-  passagePair(b+49,4,87,10,'Exit to County Auto','Return to basement');
-  club.forward=[links[0],links[2],links[4],links[6]];
+  passagePair(u+47,37,b+8,40,'Service stairs to B1','Return to 2F landing',true);
+  // The only route beyond the barricades is a one-way drop from 2F.
+  levels[2].h=55;
+  club.powered=false;
+  club.glass={x:u+46,y:44,w:3,h:1};
+  club.balcony={x:u+43,y:45,w:9,h:6,name:'EAST BALCONY'};
+  const deck=club.balcony;
+  room(deck.x,deck.y,deck.w,deck.h,deck.name,2);
+  club.interiors[1].push(deck);
+  club.up=links[5];
+  club.breaker={x:b+27.5,y:40.5,min:2,breaker:true,title:'Restore power in Electrical',action:'Restore club power'};
+  obstacles[(b+27)+42*W]=1; // Raised switch cabinet just behind the interaction point.
+  club.jump={x:u+47.5,y:50.5,tx:87.5,ty:10.5,min:2,jump:true,title:'Jump from the 2F balcony',action:'Jump down to County Auto'};
+  links.push(club.breaker,club.jump);
+  club.forward=[links[0],links[2],links[4],club.breaker,club.up,club.jump];
   goals.splice(0,5,
    {...site.batteries[0],title:'Find a working car battery',location:'Search buildings and garages',action:'Take car battery'},
    {x:43.5,y:28.5,title:'Open the town gate',location:'Car park',action:'Release gate'},
@@ -405,6 +427,16 @@
   }
   if(cache.size>48)cache.clear();cache.set(key,d);return d;
  }
+ function setClubPower(on){
+  const club=neighborhood?.club;
+  if(!club||club.powered===on)return;
+  club.powered=on;
+  const {x,y,w,h}=club.glass;
+  if(on)club.doors.push(club.glass);
+  else club.doors.splice(club.doors.indexOf(club.glass),1);
+  rect(x,y,w,h,on?2:0);
+  cache.clear();
+ }
  function setRoadblocks(id){
   const n=neighborhood;
   if(!n||!Number.isInteger(id)||id<0||id>=n.layouts)throw Error('Invalid street layout');
@@ -414,9 +446,6 @@
   };
   for(const b of [...n.barriers,...n.fallen])mark(b,0);
   n.layout=id;
-  const exit=n.club.exits[id%2];
-  Object.assign(links[6],exit,{title:'Find the '+(id%2?'south':'north')+' service exit'});
-  Object.assign(links[7],{tx:exit.x,ty:exit.y});
   n.barriers=n.zones.map((zone,i)=>zone[Math.floor(id/3**i)%3]);
   const storm=n.storms[id%n.storms.length];
   n.barriers.push(storm.barrier);
@@ -541,7 +570,11 @@
   night:{daylight:false,near:3.5*Math.SQRT2,range:12,halfAngle:32*Math.PI/180}
  };
  const sightCone=courts?(lighting==='night'?profiles.night:profiles.day):{daylight:false,near:0,range:12,halfAngle:.468};
+ function sightAt(x){
+  return courts&&level(x)&&!neighborhood.club.powered?profiles.night:sightCone;
+ }
  function inPlayerSight(viewer,angle,x,y,stage){
+  const sightCone=sightAt(viewer.x);
   const dx=x-viewer.x,dy=y-viewer.y,d=Math.hypot(dx,dy);
   const ahead=!sightCone.daylight&&d<=sightCone.range&&dx*Math.cos(angle)+dy*Math.sin(angle)>=d*Math.cos(sightCone.halfAngle);
   return (d<=sightCone.near||ahead)&&canSee(viewer.x,viewer.y,x,y,stage);
@@ -554,5 +587,5 @@
   }
   return best;
  }
- return {roofAt,covered,sightCone,inPlayerSight,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
+ return {setClubPower,activeLink,sightAt,roofAt,covered,sightCone,inPlayerSight,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
 });

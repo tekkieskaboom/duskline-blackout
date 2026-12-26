@@ -2,10 +2,15 @@
 const assert=require('node:assert/strict'),{Game,TICK}=require('../game'),W=require('../public/world');
 // Flood each area only after reaching its entrance from the preceding area.
 function connectedAreas(map,stage){
+ map.setClubPower(false);
  const reached=map.field(6,8,stage).slice();
  for(const link of map.neighborhood.club.forward){
   assert(reached[map.cell(link.x,link.y)]>=0,link.title);
   assert.equal(map.passage(link,stage),link);
+  if(link.breaker){
+   assert.equal(map.field(map.neighborhood.club.up.tx,map.neighborhood.club.up.ty,stage)[map.cell(map.neighborhood.club.jump.x,map.neighborhood.club.jump.y)],-1);
+   map.setClubPower(true);continue;
+  }
   assert(!map.blocked(link.tx,link.ty,.27,stage));
   const next=map.field(link.tx,link.ty,stage);
   for(let i=0;i<next.length;i++)if(next[i]>=0)reached[i]=next[i];
@@ -85,9 +90,14 @@ assert(game.kills>10);
   room.lobbyAction(player,{type:'interact'});
  };
  const travel=(player,link)=>{
-  assert(map.route(player,link,room.stage).length);
+  assert(map.passage(player,room.stage)===link||map.route(player,link,room.stage).length);
   use(player,link);
-  assert.equal(player.x,link.tx);assert.equal(player.y,link.ty);
+  if(link.breaker){
+   assert(map.neighborhood.club.powered);
+   assert.equal(player.x,link.x);assert.equal(player.y,link.y);
+  }else{
+   assert.equal(player.x,link.tx);assert.equal(player.y,link.ty);
+  }
  };
  // Walk every lane of every opening, including two clear tiles on each approach.
  for(const {x,y,w,h} of club.doors){
@@ -125,16 +135,40 @@ assert(game.kills>10);
  }
  assert(!map.passage(map.links[0],1));
  use(a,map.goals[0]);use(a,map.goals[1]);
+ assert(!room.frame(b).clubPower);
+ assert(!map.passage(club.jump,2));
+ assert(map.solid(club.glass.x,club.glass.y,2));
+ assert.equal(map.rooms[map.roomAt(club.breaker.x,club.breaker.y)].name,'ELECTRICAL');
+ // Scout waits upstairs through the blackout while Lead finds the breaker.
+ travel(b,map.links[0]);travel(b,map.links[2]);
+ const waiting={x:club.glass.x+1.5,y:club.glass.y-.5};
+ Object.assign(b,waiting);
+ assert(!map.route(b,club.jump,2).length);
+ assert(!map.sightAt(b.x).daylight);
  for(const link of club.forward){
   assert.equal(map.objective(a,room.stage),link);
   travel(a,link);
+  if(link.breaker){
+   assert(room.frame(b).clubPower);
+   assert(map.sightAt(b.x).daylight);
+   assert.equal(map.objective(b,2),club.jump);
+   assert(map.route(b,club.jump,2).length);
+   assert(!map.passage(a,2));
+  }
  }
+ // Stairs and the entrance remain bidirectional; the balcony is one-way.
+ for(const i of [4,5,3,1])travel(b,map.links[i]);
+ assert(room.frame(b).clubPower);
+ assert(!map.solid(club.glass.x,club.glass.y,2));
+ assert(!map.passage(club.breaker,2));
+ assert(!map.passage(a,2)); // No path back up from the street.
  assert.equal(room.visitedFloors.size,3);
  const count=room.zombies.length;
  assert(map.route(a,map.goals[2],2).length);
  use(a,map.goals[2]);assert.equal(room.stage,3);
  use(a,map.goals[3]);assert(a.boarded);
- for(const link of club.forward){
+ // Late arrivals can skip the basement once another player has restored power.
+ for(const link of [map.links[0],map.links[2],club.jump]){
   assert.equal(map.objective(b,3),link);
   travel(b,link);
   if(map.level(b.x)){
@@ -143,13 +177,9 @@ assert(game.kills>10);
    assert(!room.frame(a).loot.includes(item.id));
   }
  }
- for(const i of [7,5,3,1]){
-  const link=map.links[i];
-  use(b,link);assert.equal(b.x,link.tx);assert.equal(b.y,link.ty);
- }
- for(const link of club.forward)use(b,link);
  assert.equal(room.zombies.length,count);
  use(b,map.goals[3]);assert.equal(room.phase,'cutscene');
+ room.start();assert(!club.powered);assert(map.solid(club.glass.x,club.glass.y,2));
  console.log('PASS: split squad, shared provisions, return doors and late boarding.');
 }
 // Roofs are local to each viewer and never reveal the adjoining garage.

@@ -254,6 +254,8 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  // Check default daylight and the saved night profile independently.
  const day=vm.runInContext('world',c);
  const fade=vm.runInContext('entitySight',c);
+ assert(!day.sightAt(135).daylight&&day.sightAt(19).daylight);
+ day.setClubPower(true);
  assert(day.sightCone.daylight);
  assert.equal(day.sightCone.near,16);
  {
@@ -396,6 +398,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    assert(!view(eye,2).hidden(target.x,target.y));
   }
  }
+ day.setClubPower(false);
  env.dayWorld=day;vm.runInContext('world=dayWorld',c);delete env.dayWorld;
  const carrier=team.find(p=>p.role===4);
  Object.assign(carrier,{x:host.x,y:host.y});
@@ -415,7 +418,9 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   room.lobbyAction(host,{type:'interact'});
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
-  assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.tx));
+  assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
+  assert.equal(day.neighborhood.club.powered,room.world.neighborhood.club.powered);
+  assert.equal(day.sightAt(host.x).daylight,!room.world.level(host.x)||room.world.neighborhood.club.powered);
  }
  assert.equal(get('objective').textContent,'Install the battery');
  const members=room.zombies.filter(z=>room.world.level(z.x));
