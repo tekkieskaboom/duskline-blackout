@@ -2330,6 +2330,11 @@ function traceSight(c,v,rot,stage,surround=false){
   const d=world.sightRay(v.x,v.y,a,length,stage);
   c.lineTo(v.x+Math.cos(a)*d,v.y+Math.sin(a)*d);
  }
+ // Fixed world angles keep shadows still when the player turns in daylight.
+ if(world.sightCone.daylight){
+  for(let i=0;i<512;i++)ray(i*TAU/512,near);
+  c.closePath();return;
+ }
  if(!surround)c.moveTo(v.x,v.y);
  for(let i=-36;i<=36;i++)ray(rot+i*halfAngle/36,range);
  // Complete one continuous outline so the feather never cuts a seam
@@ -2348,8 +2353,8 @@ function softSight(v,angle,stage,light){
  const radius=world.sightCone.range+1,px=14,size=2*radius*px;
  if(!sightLayer){
   sightLayer=document.createElement('canvas');
-  sightLayer.width=sightLayer.height=size;
  }
+ if(sightLayer.width!==size)sightLayer.width=sightLayer.height=size;
  const c=sightLayer.getContext('2d');
  c.save();c.clearRect(0,0,size,size);
  c.scale(px,px);c.translate(radius-v.x,radius-v.y);
@@ -2519,7 +2524,7 @@ const roofArt=new WeakMap(),roofFades=new WeakMap();
 function roofView(viewer,stage){
  const open=viewer&&world.roofAt(viewer.x,viewer.y);
  const angle=viewer?.data[0]===myId?aim:viewer?.data[6];
- // The occupied room stays open. Elsewhere use nearby sight plus the beam.
+ // Reveal the occupied room at any distance. Solid cover still hides entities.
  function needsSight(x,y){
   return world.courts&&(!open||world.roofAt(x,y)!==open);
  }
@@ -2544,14 +2549,14 @@ function entitySight(view,now){
  const last=sightHistory.get(viewer),current=new Map();
  sightHistory.set(viewer,{time:now,values:current});
  const elapsed=last?now-last.time:Infinity;
- const {range,halfAngle,near}=world.sightCone;
+ const {range,halfAngle,near,daylight}=world.sightCone;
  const cs=Math.cos(angle),sn=Math.sin(angle);
  return (o,key=o)=>{
   let target=1;
   if(needsSight(o.x,o.y)){
    const dx=o.x-viewer.x,dy=o.y-viewer.y,d=Math.hypot(dx,dy);
    const forward=dx*cs+dy*sn,side=Math.abs(dx*sn-dy*cs);
-   const edge=Math.max(near-d,forward*Math.sin(halfAngle)-side*Math.cos(halfAngle));
+   const edge=daylight?near-d:Math.max(near-d,forward*Math.sin(halfAngle)-side*Math.cos(halfAngle));
    const bearing=Math.atan2(dy,dx);
    const reach=world.sightRay(viewer.x,viewer.y,bearing,Math.max(range,d),stage);
    // A turn can leave a brief afterimage. A wall never does.
@@ -2717,7 +2722,8 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
   const led=stage>=2?'#70ff9a':'#ff4939';
   glow(c,o.x+1.2,o.y,1,led+'88');oval(c,o.x+1.2,o.y,.12,.12,led);
  }
- box(c,0,0,world.W,world.H,stage<2?'#07101a44':'#020a131d');
+ const daylight=world.sightCone.daylight;
+ if(!daylight)box(c,0,0,world.W,world.H,stage<2?'#07101a44':'#020a131d');
  for(const [x,y,w,h,limit] of [[27,14,3,1,1],[45,27,world.courts?2:1,4,world.courts?2:4]]){
   if(stage>=limit||(world.courts&&limit===1))continue;
   box(c,x,y,w,h,'#121d26');
@@ -2729,7 +2735,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  const onScreen=v=>world.level(v.x)===n&&Math.abs(v.x-cam.x)<width/zoom*.5+2&&Math.abs(v.y-cam.y)<height/zoom/Y*.5+2;
  const nearby=v=>onScreen(v)&&!hidden(v);
  const opacity=view&&viewer&&!preview?entitySight(view,now):v=>hidden(v)?0:1;
- for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
+ if(!daylight)for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
   glow(c,v.x,v.y,4,'#dac39648');beam(c,v,v===me?aim:v.data[6],stage,v===me);
  }
  if(view)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now,zoom);
@@ -2859,7 +2865,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  }
  c.restore();
  const shade=c.createRadialGradient(width/2,height/2,height*.21,width/2,height/2,Math.max(width,height)*.65);
- shade.addColorStop(0,'#000a1200');shade.addColorStop(1,'#00040cd9');box(c,0,0,width,height,shade);
+ shade.addColorStop(0,'#000a1200');shade.addColorStop(1,daylight?'#00040c42':'#00040cd9');box(c,0,0,width,height,shade);
  if(!preview){
   c.save();c.translate(width/2,height/2);c.scale(zoom,zoom*Y);c.translate(-cam.x,-cam.y);
   const occupied=[];

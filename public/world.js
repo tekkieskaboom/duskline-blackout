@@ -1,6 +1,6 @@
 (function(root,factory){
  const w=factory(false);if(typeof module==='object')module.exports=w;else root.WORLD=w;
-})(globalThis,function createWorld(courts){
+})(globalThis,function createWorld(courts,lighting){
  'use strict';
  const clubWidth=54,clubStart=124;
  const W=courts?clubStart+3*clubWidth:174,H=courts?66:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
@@ -534,13 +534,16 @@
   const roof=roofAt(item.x,item.y);
   return !!roof&&roof!==roofAt(viewer.x,viewer.y);
  }
- // Match the flashlight footprint on the client and the host. Peeking
- // grants sight only. Taking something still requires crossing the doorway.
- // Double the area of the original 3.5-tile circle without doubling its radius.
- const sightCone={halfAngle:courts?32*Math.PI/180:.468,range:12,near:courts?3.5*Math.SQRT2:0};
+ // Shared by the host's discovery checks and the client's visibility mask.
+ // Keep the night profile for future unpowered rooms and time-of-day changes.
+ const profiles={
+  day:{daylight:true,near:16,range:16,halfAngle:0},
+  night:{daylight:false,near:3.5*Math.SQRT2,range:12,halfAngle:32*Math.PI/180}
+ };
+ const sightCone=courts?(lighting==='night'?profiles.night:profiles.day):{daylight:false,near:0,range:12,halfAngle:.468};
  function inPlayerSight(viewer,angle,x,y,stage){
   const dx=x-viewer.x,dy=y-viewer.y,d=Math.hypot(dx,dy);
-  const ahead=d<=sightCone.range&&dx*Math.cos(angle)+dy*Math.sin(angle)>=d*Math.cos(sightCone.halfAngle);
+  const ahead=!sightCone.daylight&&d<=sightCone.range&&dx*Math.cos(angle)+dy*Math.sin(angle)>=d*Math.cos(sightCone.halfAngle);
   return (d<=sightCone.near||ahead)&&canSee(viewer.x,viewer.y,x,y,stage);
  }
  function nearestPickup(p,items,stage){

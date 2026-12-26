@@ -251,6 +251,36 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert.equal(opacity(lot,true,560),0);
  assert.equal(opacity(lot,false,880),1);
  const view=vm.runInContext('roofView',c);
+ // Check default daylight and the saved night profile independently.
+ const day=vm.runInContext('world',c);
+ const fade=vm.runInContext('entitySight',c);
+ assert(day.sightCone.daylight);
+ assert.equal(day.sightCone.near,16);
+ {
+  const eye={x:19.5,y:20.5,data:[-1,0,0,0,0,0,Math.PI/2]};
+  const check=(x,y)=>{
+   const sight=view(eye,2),alpha=fade(sight,1000)({x,y});
+   assert.equal(!sight.entityHidden(x,y),alpha>0);
+   return alpha;
+  };
+  assert.equal(check(19.5,6.5),1); // Fourteen tiles behind the player.
+  assert.equal(check(19.5,3.5),0);
+  eye.data[6]=-Math.PI/2;
+  assert.equal(check(19.5,6.5),1);
+  eye.x=14.5;eye.y=7;
+  assert.equal(check(18.5,7),0); // Vehicle.
+  eye.x=7;eye.y=12;
+  assert(check(7,7)>0); // Doorway.
+  eye.x=5;
+  assert.equal(check(5,7),0); // House wall.
+  eye.x=126.5;eye.y=4.5;
+  assert.equal(check(144.5,4.5),1); // Far side of the occupied gym.
+  eye.y=8.5;
+  assert.equal(check(134.5,8.5),0); // Tall treadmill.
+  eye.x=131.5;eye.y=31.5;
+  assert.equal(check(138.5,34.5),1); // Low foyer desk.
+ }
+ vm.runInContext("world=WORLD.createWorld(true,'night');world.setRoadblocks(0)",c);
  const watcher={x:7,y:12,data:[-1,0,0,0,0,0,-Math.PI/2]};
  assert(!view(watcher,0).hidden(7,8));
  assert(view(watcher,0).hidden(11.5,6.5));
@@ -263,7 +293,6 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(!view(watcher,0).hidden(7,8));
  // A rapid turn fades previously seen objects. Reversing keeps the current
  // opacity, and solid cover immediately masks the remaining image.
- const fade=vm.runInContext('entitySight',c);
  for(const [x,y] of [[7,12],[135,29]]){
   const eye={x,y,data:[-1,0,0,0,0,0,0]},enemy={x,y:y-5};
   const sample=ms=>fade(view(eye,2),ms)(enemy);
@@ -367,6 +396,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    assert(!view(eye,2).hidden(target.x,target.y));
   }
  }
+ env.dayWorld=day;vm.runInContext('world=dayWorld',c);delete env.dayWorld;
  const carrier=team.find(p=>p.role===4);
  Object.assign(carrier,{x:host.x,y:host.y});
  receive(room.frame(host));
