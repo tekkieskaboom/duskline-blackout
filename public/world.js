@@ -73,6 +73,7 @@
   if(courts){
    const club=neighborhood.club;
    if(stage>=2&&(n||p.x<85)){
+    if(n===1&&!club.powered)return club.outageKnown?club.restore:club.search;
     if(n===3)return club.powered?club.up:club.breaker;
     if(n===2){
      if(club.powered)return club.jump;
@@ -290,7 +291,8 @@
   fixture('rack',g+51,35,1,3);
 
   const u=floor('CLUB 2F',[
-   [7,21,'waiter'],[25,5,'waiter'],[47,19,'waiter'],[39,11,'golfer'],[14,10,'golfer'],[45,34,'waiter']
+   [14,10,'businessman'],[25,5,'businesswoman'],[24,37,'guest'],
+   [39,11,'businessman'],[37,37,'guest'],[45,34,'waiter']
   ]);
   hall(u+2,2,15,12,'BOARDROOM');
   hall(u+18,2,16,12,'MEETING ROOM');
@@ -349,7 +351,7 @@
    door.sign={x:door.x+door.w/2+(vertical?(door.x<u+20?-2.9:2.9):0),y:door.y-(vertical?.5:.85)};
   }
   const west=club.ballroomDoors[0].sign;
-  club.inspect={x:west.x,y:west.y+2.5,title:'Find the Grand Ballroom',inspect:true};
+  club.inspect={x:west.x,y:west.y+2.5,title:'Find an exit',inspect:true};
   club.outageKnown=false;
   club.ballroom=club.interiors[1].find(r=>r.name==='GRAND BALLROOM');
 
@@ -382,6 +384,9 @@
   passagePair(g+45,41,u+6,40,'Up to the west gallery','Down to the kitchen',true);
   passagePair(u+47,37,b+8,40,'Take service stairs to B1','Return to 2F landing',true);
   links[4].title='Restore power in B1 Electrical';
+  // Keep the next stairway as the route target without revealing the outage.
+  club.search={...links[2],title:club.inspect.title};
+  club.restore={...links[2],title:links[4].title};
   // The only route beyond the barricades is a one-way drop from 2F.
   levels[2].h=55;
   club.powered=false;

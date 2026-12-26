@@ -413,19 +413,20 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  const missionClub=room.world.neighborhood.club;
  for(const link of missionClub.forward){
   if(link===missionClub.forward[2]){
-   assert.equal(get('objective').textContent,'Find the Grand Ballroom');
+   assert.equal(get('objective').textContent,'Find an exit');
    Object.assign(host,{x:missionClub.inspect.x,y:missionClub.inspect.y});
    room.step(TICK);receive(room.frame(host));
    assert.equal(get('objective').textContent,'Restore power in B1 Electrical');
   }
   Object.assign(host,{x:link.x,y:link.y,interact:0});
   receive(room.frame(host));
-  assert.equal(get('objective').textContent,link.title);
+  assert.equal(get('objective').textContent,link===missionClub.forward[1]?'Find an exit':link.title);
   assert(get('prompt').textContent.includes(link.action.toUpperCase()));
   room.lobbyAction(host,{type:'interact'});
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
+  if(link===missionClub.forward[0])assert.equal(get('objective').textContent,'Find an exit');
   assert.equal(day.neighborhood.club.powered,room.world.neighborhood.club.powered);
   assert.equal(day.sightAt(host.x).daylight,!room.world.level(host.x)||room.world.neighborhood.club.powered);
  }
@@ -434,14 +435,14 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  for(const z of members){
   uniforms.add(z.uniform);
   const model=env.enemyModel(z.type,z.id,z.uniform);
-  assert.equal(model,{golfer:11,waiter:12,chef:13,maintenance:14}[z.uniform]);
+  assert.equal(model,{golfer:11,waiter:12,chef:13,maintenance:14,guest:15,businessman:16,businesswoman:17}[z.uniform]);
   z.knockdown=1;
   const status=room.frame(host).effects[z.id];
   assert.deepEqual(status,room.frame(guest).effects[z.id]);
   assert.equal(status.down,1);
   assert.equal(status.uniform,z.uniform);
  }
- assert.deepEqual(uniforms,new Set(['golfer','waiter','chef','maintenance']));
+ assert.deepEqual(uniforms,new Set(['golfer','waiter','chef','maintenance','guest','businessman','businesswoman']));
  for(const uniform of uniforms){
   const z=members.find(enemy=>enemy.uniform===uniform);
   room.hit(host,z,z.hp);
@@ -476,7 +477,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  env.DuskAudio.effect('shot',tool,1,0);
 }
 
-for(let kind=5;kind<=14;kind++){
+for(let kind=5;kind<=17;kind++){
  for(const act of ['','strike','rise','fall','slump']){
   const pose=[kind,.72,3,act,'',7,false,0];
   const local=env.Figures(...pose,true);
@@ -486,4 +487,4 @@ for(let kind=5;kind<=14;kind++){
   assert.equal(local,env.Figures(...pose,true));
  }
 }
-console.log('PASS: ten Cedar Courts enemy models use distinct cached sprites in every pose.');
+console.log('PASS: thirteen Cedar Courts enemy models use distinct cached sprites in every pose.');

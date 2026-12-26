@@ -163,6 +163,12 @@ assert(game.kills>10);
  assert(map.route(b,club.forward[2],2).length);
  assert.equal(map.rooms[map.roomAt(club.glass.x+1,club.glass.y-1)].name,'GUEST BEDROOM 202');
  assert.equal(map.objective(b,2),club.inspect);
+ assert.equal(club.inspect.title,'Find an exit');
+ const secondFloor=room.zombies.filter(z=>map.level(z.x)===2&&!z.ballroom);
+ for(const [uniform,location] of [['businessman','BOARDROOM'],['businesswoman','MEETING ROOM'],['guest','GUEST BEDROOM 202']]){
+  const z=secondFloor.find(z=>z.uniform===uniform);
+  assert(z&&map.rooms[map.roomAt(z.x,z.y)].name===location);
+ }
  room.step(TICK);assert(!room.frame(a).outageKnown);
  Object.assign(b,waiting);
  room.step(TICK);
@@ -174,7 +180,7 @@ assert(game.kills>10);
  assert(swarm.every(z=>!z.alert));
  assert(map.route(b,club.forward[2],2).length);
  for(const link of club.forward){
-  assert.equal(map.objective(a,room.stage),link);
+  assert.equal(map.objective(a,room.stage),link===club.forward[1]?club.restore:link);
   travel(a,link);
   if(link.breaker){
    assert(room.frame(b).clubPower);

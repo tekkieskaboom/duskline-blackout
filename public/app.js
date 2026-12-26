@@ -2242,7 +2242,7 @@ function speech(c,v,now,loot=[],occupied=[]){
  }
  c.restore();
 }
-const clubModels={golfer:11,waiter:12,chef:13,maintenance:14};
+const clubModels={golfer:11,waiter:12,chef:13,maintenance:14,guest:15,businessman:16,businesswoman:17};
 function enemyModel(type,id,uniform){
  if(world.courts&&clubModels[uniform])return clubModels[uniform];
  return type===2?7:type===1?6:[5,8,9,10][id%4];
