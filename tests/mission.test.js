@@ -45,7 +45,9 @@ if(courts){
 game.start();
 const range=z=>Math.hypot(z.x-p.x,z.y-p.y);
 let stage=-1;
-for(let i=0;i<30*230&&game.phase==='playing';i++){
+// Allow the longer meeting-suite detour and the ballroom fight.
+const limit=courts?300:230;
+for(let i=0;i<30*limit&&game.phase==='playing';i++){
  if(stage!==game.stage){
   stage=game.stage;console.log('Stage',stage,'at',Math.floor(game.elapsed),'s',p.hp,'HP',game.kills,'kills');
  }
@@ -141,15 +143,36 @@ assert(game.kills>10);
  assert.equal(map.rooms[map.roomAt(club.breaker.x,club.breaker.y)].name,'ELECTRICAL');
  // Scout waits upstairs through the blackout while Lead finds the breaker.
  travel(b,map.links[0]);travel(b,map.links[2]);
- const waiting={x:club.glass.x+1.5,y:club.glass.y-.5};
+ const waiting={x:club.ballroom.x+32.5,y:club.ballroom.y+9.5};
+ const swarm=room.zombies.filter(z=>z.ballroom);
+ assert.equal(swarm.length,22);
+ assert(swarm.every(z=>map.roofAt(z.x,z.y)===club.ballroom&&!z.alert));
+ assert(club.powerDoors.every(d=>map.solid(d.x,d.y,2)));
+ assert(!map.route(b,swarm[0],2).length);
+ assert(map.route(b,club.forward[2],2).length);
+ assert.equal(map.rooms[map.roomAt(club.glass.x+1,club.glass.y-1)].name,'GUEST BEDROOM 202');
  Object.assign(b,waiting);
  assert(!map.route(b,club.jump,2).length);
  assert(!map.sightAt(b.x).daylight);
+ room.noise(b);
+ assert(swarm.every(z=>!z.alert));
+ assert(map.route(b,club.forward[2],2).length);
  for(const link of club.forward){
   assert.equal(map.objective(a,room.stage),link);
   travel(a,link);
   if(link.breaker){
    assert(room.frame(b).clubPower);
+   assert.equal(room.frame(b).alarmAge,0);
+   assert(swarm.every(z=>z.alert));
+   assert(club.powerDoors.every(d=>!map.solid(d.x,d.y,2)));
+   const lead=swarm[0],distance=Math.hypot(b.x-lead.x,b.y-lead.y);
+   room.zombieStep(lead,TICK,[a,b]);
+   assert(Math.hypot(b.x-lead.x,b.y-lead.y)<distance);
+   assert(map.route(b,club.jump,2).some(q=>map.roofAt(q.x,q.y)===club.ballroom));
+   // With nobody left upstairs, the leading group follows the alarm down to B1.
+   for(let i=0;i<30*15&&map.level(lead.x)===2;i++)room.zombieStep(lead,TICK,[a]);
+   assert.equal(map.level(lead.x),3);
+   assert.equal(room.zombies.filter(z=>z.ballroom).length,swarm.length);
    assert(map.sightAt(b.x).daylight);
    assert.equal(map.objective(b,2),club.jump);
    assert(map.route(b,club.jump,2).length);
@@ -179,7 +202,8 @@ assert(game.kills>10);
  }
  assert.equal(room.zombies.length,count);
  use(b,map.goals[3]);assert.equal(room.phase,'cutscene');
- room.start();assert(!club.powered);assert(map.solid(club.glass.x,club.glass.y,2));
+ room.start();assert(!club.powered);assert(club.powerDoors.every(d=>map.solid(d.x,d.y,2)));
+ assert.equal(room.frame(a).alarmAge,null);
  console.log('PASS: split squad, shared provisions, return doors and late boarding.');
 }
 // Roofs are local to each viewer and never reveal the adjoining garage.

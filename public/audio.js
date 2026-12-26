@@ -288,6 +288,12 @@ window.DuskAudio=(()=>{
   const thud=(f=144,vol=.4,len=.24)=>note(out,t,f,len,vol,'sine',36);
   const click=(delay,f,amp)=>{dust(out,t+delay,.085,amp,3400,900);note(out,t+delay,f,.115,amp*.25,'triangle',f*.89);};
   switch(type){
+   case 'clubAlarm':
+    // Short rising and falling electrical siren through the normal effects bus.
+    note(out,t,540,.57,.095,'triangle',1120,.045,.38);
+    note(out,t+.51,1120,.73,.085,'triangle',510,.05,.43);
+    note(out,t,1080,.57,.018,'sine',2240,.05,.38);
+    break;
    case 'shortCircuit':
     click(0,1420,.2);dust(out,t,.26,.21,6500,220);click(.18,840,.18);break;
    case 'breach':

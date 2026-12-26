@@ -32,7 +32,7 @@ class Game{
   this.world=W;this.skipCutscenes=false;this.players=new Map();this.phase='lobby';this.host=null;this.counter=0;this.tick=0;this.resetWorld();
  }
  resetWorld(){
-  this.world.setClubPower(false);
+  this.world.setClubPower(false);this.alarmAt=null;
   this.departing=false;this.batterySeen=false;this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
   this.tier=tiers[0];this.packReadyAt=0;this.axes=[];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
   this.zombies=[];this.loot=this.world.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
@@ -315,17 +315,30 @@ class Game{
  }
  spawn(x,y,type=0,alert=false,seatAngle,uniform){
   if(this.world.blocked(x,y,.27,this.stage)||(this.zombies.length>=70&&this.zombies.filter(z=>this.world.level(z.x)===this.world.level(x)).length>=70))return;
-  this.zombies.push({id:++this.nextZombie,x,y,hp:this.tier.hp[type],type,uniform,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0});
+  const z={id:++this.nextZombie,x,y,hp:this.tier.hp[type],type,uniform,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0};
+  this.zombies.push(z);return z;
  }
  wall(a,b){return this.world.crossesWall(a.x,a.y,b.x,b.y,this.stage);}
  event(type,x,y,text='',other={}){this.events.push({id:++this.eventId,time:round(this.elapsed),type,x:round(x),y:round(y),text,...other});if(this.events.length>48)this.events.shift();}
 
+ fillBallroom(){
+  const {ballroom}=this.world.neighborhood.club;
+  const count=18+4*(this.fighters().length-1);
+  // Stagger the rows across the open parquet between the banquet tables.
+  for(let i=0;i<count;i++){
+   const x=ballroom.x+27.5-(i%9)*3,y=ballroom.y+6.5+Math.floor(i/9)*1.2;
+   const z=this.spawn(x,y,i%6===0?1:0,false,undefined,['waiter','golfer','chef','golfer'][i%4]);
+   if(z)z.ballroom=i+1;
+  }
+ }
  enterFloor(p,link){
   if(this.pending.some(e=>e.p===p))return;
   if(link.breaker){
    this.world.setClubPower(true);
+   this.alarmAt=this.elapsed;
+   for(const z of this.zombies)if(z.ballroom)z.alert=true;
    this.event('repair',p.x,p.y);
-   this.event('notice',p.x,p.y,'Club power restored. The 2F balcony doors are open.');
+   this.event('notice',p.x,p.y,'Alarm! Ballroom doors open. Escape through Room 202 on 2F.');
    return;
   }
   p.x=link.tx;p.y=link.ty;p.interact=.6;
@@ -334,6 +347,7 @@ class Game{
   if(!n||this.visitedFloors.has(n))return;
   this.visitedFloors.add(n);
   if(this.world.courts){
+   if(n===2)this.fillBallroom();
    const guards=this.world.neighborhood.club.guards[n-1];
    guards.slice(0,2+this.fighters().length).forEach(([x,y,uniform],i)=>this.placeResident(x,y,i%3===1?1:0,uniform));
    return;
@@ -425,7 +439,7 @@ class Game{
  reload(p){const g=GUNS[p.weapon];if(p.rl<=0&&p.reserve>0&&p.guns[p.weapon]<g.cap){p.rl=g.reload*(!this.world.courts&&p.role===3?.65:1);this.event('reload',p.x,p.y);}}
  noise(p){
   for(const z of this.zombies){
-   if(z.alert||this.world.level(p.x)!==this.world.level(z.x)||dist(z,p)>=13)continue;
+   if((z.ballroom&&this.alarmAt===null)||z.alert||this.world.level(p.x)!==this.world.level(z.x)||dist(z,p)>=13)continue;
    if(z.rise===-1&&this.world.field(p.x,p.y,this.stage)[this.world.cell(z.x,z.y)]<0)continue;
    z.alert=true;
   }
@@ -464,7 +478,26 @@ class Game{
    this.event('notice',p.x,p.y,p.name+' is down!');
   }
  }
+ // Lead pursuers can descend the service stairs. The rest fan out near
+ // the ballroom exit, leaving the stair arrival point clear for returning players.
+ alarmTarget(z,alive){
+  if(!z.ballroom||this.world.level(z.x)!==2||!alive.some(p=>this.world.level(p.x)===3))return null;
+  const club=this.world.neighborhood.club,stairs=club.forward[2];
+  if(z.ballroom%5===1){
+   if(dist(z,stairs)>.72)return stairs;
+   if(!this.zombies.some(o=>o!==z&&dist(o,club.up)<.8)){
+    z.x=stairs.tx;z.y=stairs.ty;z.cd=.65;
+   }
+   return null;
+  }
+  // Keep the rear ranks in the ballroom until someone returns upstairs.
+  // A smaller group spills into the landing without surrounding the stair tile.
+  if(z.ballroom%3!==0)return null;
+  const point={x:club.ballroom.x+32.5+z.ballroom%5,y:club.ballroom.y+7.5+Math.floor(z.ballroom/10)};
+  return dist(z,point)>.6?point:null;
+ }
  zombieStep(z,dt,alive){
+  if(z.ballroom&&this.alarmAt===null)return;
   z.cd-=dt;
   const knocked=z.knockdown>1e-8;
   z.stun=Math.max(0,z.stun-dt);
@@ -499,9 +532,11 @@ class Game{
    const cost=this.world.field(p.x,p.y,this.stage)[this.world.cell(z.x,z.y)];
    if(cost>=0&&cost+d*.1<best){best=cost+d*.1;target=p;}
   }
+  const pursuing=!!target;
+  if(!target)target=this.alarmTarget(z,alive);
   if(!target)return;
   z.alert=true;
-  if(dist(z,target)<.82&&!this.wall(z,target)){
+  if(pursuing&&dist(z,target)<.82&&!this.wall(z,target)){
    if(z.cd<=0){this.hurt(target,[14,10,28][z.type],z.id);z.cd=.83;}return;
   }
   const dest=this.wall(z,target)?this.world.route(z,target,this.stage,1)[0]||target:target;
@@ -618,6 +653,6 @@ class Game{
    if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
    if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
   }
-  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,clubPower:this.world.neighborhood?.club.powered,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,clubPower:this.world.neighborhood?.club.powered,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

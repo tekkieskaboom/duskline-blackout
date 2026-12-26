@@ -212,7 +212,7 @@ function handle(m){
  if(world.courts&&typeof m.clubPower==='boolean'&&m.clubPower!==world.neighborhood.club.powered){
   world.setClubPower(m.clubPower);
   floors[2]=null;stationaryKey='';lastMini=0;
-  glassOpened=m.clubPower&&state?.clubPower===false?performance.now():-Infinity;
+  glassOpened=m.clubPower&&m.alarmAge!=null?performance.now()-m.alarmAge*1000:-Infinity;
  }
  if(m.type==='cutscene'){showComic(m);return;}
  if(panel>=0&&['state','ended','lobby'].includes(m.type)){
@@ -223,7 +223,7 @@ function handle(m){
  if(m.type==='error'){if(active)notify(m.message);else status(m.message);if(!joined){intentional=true;ws?.close();}return;}
  if(m.type==='left'){intentional=true;joined=false;ws?.close();returnLobby(false);status('');return;}
  if(m.type==='lobby'){latestLobby=m;myId=m.you;returnLobby(true);renderLobby(m);return;}
- if(m.type==='state'||m.type==='ended'){if(!active){active=true;lobby.hidden=true;game.hidden=false;audio.init();resize();let me=m.players.find(p=>p[0]===myId);if(me){camera.x=me[2];camera.y=me[3];}playerVisual.clear();zVisual.clear();lastEvent=0;fx=[];requestAnimationFrame(()=>view.focus());}state=m;myId=m.you;updateVisual(m);updateHud(m);processEvents(m);if(m.type==='ended'){$('end-screen').hidden=false;$('end-title').textContent=m.result.startsWith('Evacuation')?'You survived.':'Squad lost.';$('end-text').textContent=m.result+' / '+m.kills+' zombies eliminated.';$('back').disabled=m.host!==myId;mouse.fire=false;}return;}
+ if(m.type==='state'||m.type==='ended'){if(!active){active=true;lobby.hidden=true;game.hidden=false;audio.init();resize();let me=m.players.find(p=>p[0]===myId);if(me){camera.x=me[2];camera.y=me[3];}playerVisual.clear();zVisual.clear();lastEvent=0;fx=[];requestAnimationFrame(()=>view.focus());}state=m;myId=m.you;updateVisual(m);updateHud(m);processEvents(m);clubAlarm(m);if(m.type==='ended'){$('end-screen').hidden=false;$('end-title').textContent=m.result.startsWith('Evacuation')?'You survived.':'Squad lost.';$('end-text').textContent=m.result+' / '+m.kills+' zombies eliminated.';$('back').disabled=m.host!==myId;mouse.fire=false;}return;}
 }
 function returnLobby(inRoom){
  $('intro').hidden=inRoom;$('profiles').hidden=!inRoom;
@@ -386,7 +386,16 @@ window.addEventListener('keyup',e=>{if(pressed.delete(codeFor(e)))sendInput();})
 window.addEventListener('blur',clearInput);
 view.addEventListener('mousemove',e=>{const r=view.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;});view.addEventListener('mousedown',e=>{audio.init();view.focus();if(e.button===0){mouse.fire=true;sendInput();}else if(e.button===2)send('melee');});window.addEventListener('mouseup',e=>{if(e.button===0&&mouse.fire){mouse.fire=false;sendInput();}});view.addEventListener('contextmenu',e=>e.preventDefault());
 setInterval(sendInput,50);
-let glassOpened=-Infinity;
+let glassOpened=-Infinity,lastAlarmPulse=-1;
+function clubAlarm(m){
+ if(!m.courts||m.alarmAge==null){lastAlarmPulse=-1;return;}
+ const age=m.alarmAge;
+ if(age>=24||!world.level(camera.x))return;
+ const pulse=Math.floor(age/1.5);
+ if(pulse===lastAlarmPulse)return;
+ lastAlarmPulse=pulse;
+ audio.effect('clubAlarm');
+}
 let roster='',floors=[],route=[],goal,stationaryKey='',tips='',fpsStart=0,frames=0;
 function updateHud(m){
  const me=m.players.find(p=>p[0]===myId);if(!me)return;
@@ -403,7 +412,7 @@ function updateHud(m){
  text('step','OBJECTIVE  0'+(m.stage+1)+' / 0'+world.goals.length);
  const team=m.players.filter(a=>a[8]&&a[5]!==2);
  text('objective',world.courts&&m.stage===3&&!goal.tx?'Board the van  '+team.filter(a=>a[18]).length+'/'+team.length:goal.title);
- text('range',searching?'SEARCH BUILDINGS & GARAGES':world.courts&&(goal.tx||goal.breaker)?(goal.breaker?'B1 ELECTRICAL':goal.jump?'2F EAST BALCONY':'CLUB DETOUR')+'  /  '+route.length+' m':world.courts&&m.stage===3?'COUNTY AUTO':world.courts&&m.stage>0?'BATTERY SECURED  /  '+route.length+' m':m.stage===3&&!goal.tx?'SHUTTER  /  '+m.hold+' s':goal.location.toUpperCase()+'   /   '+route.length+' m');
+ text('range',searching?'SEARCH BUILDINGS & GARAGES':world.courts&&(goal.tx||goal.breaker)?(goal.breaker?'B1 ELECTRICAL':goal.jump?'2F ROOM 202':'CLUB DETOUR')+'  /  '+route.length+' m':world.courts&&m.stage===3?'COUNTY AUTO':world.courts&&m.stage>0?'BATTERY SECURED  /  '+route.length+' m':m.stage===3&&!goal.tx?'SHUTTER  /  '+m.hold+' s':goal.location.toUpperCase()+'   /   '+route.length+' m');
  text('hp',me[5]===2?'KIA':me[5]===1?m.bleed+'s':me[4]);$('hpbar').style.width=me[4]+'%';
  $('hpbar').style.background=me[4]<35?'#ff6251':'#5adeb8';
  text('stamina',m.stamina);text('stamina-label',m.winded?'WINDED':m.sprinting?'SPRINT':'STAMINA');$('stamina-bar').style.width=m.stamina+'%';
@@ -1925,7 +1934,7 @@ function paintBalcony(c,club){
  c.restore();
 }
 function clubMechanisms(c,n,now){
- const {powered,glass,breaker}=world.neighborhood.club;
+ const {powered,glass,breaker,powerDoors}=world.neighborhood.club;
  const lamp=powered?'#76ffb0':'#ff7249';
  if(n===3){
   c.save();c.translate(breaker.x,breaker.y+1.65);
@@ -1939,19 +1948,44 @@ function clubMechanisms(c,n,now){
  }
  if(n!==2)return;
  const slide=powered?Math.min(1,Math.max(0,(now-glassOpened)/550)):0;
- c.save();c.translate(glass.x+glass.w/2,glass.y);
- box(c,-1.64,0,3.28,1,'#354952');
- for(const j of [.12,.78])box(c,-1.64,j,3.28,.05,'#b7cad3');
- for(const d of [-1,1]){
-  c.save();c.scale(d,1);c.translate(1.5*slide,0);
-  box(c,0,-.66,1.5,1.56,clubGradient(c,0,-.66,1.5,.9,'#c9f9ffce','#3787a09e','#90d4ecdc'));
-  for(const i of [0,1.43])box(c,i,-.69,.07,1.61,'#263941');
-  for(const j of [-.68,.81])box(c,0,j,1.5,.08,'#d6e0d8');
-  line(c,.22,.46,.86,-.5,'#eaffff9c',.08);
-  box(c,.1,.06,1.3,.09,lamp);
+ for(const door of powerDoors){
+  const vertical=door.w===1,half=Math.max(door.w,door.h)/2;
+  const x=door.x+door.w/2,y=door.y+door.h/2;
+  c.save();c.translate(x,y);
+  if(vertical)c.rotate(Math.PI/2);
+  box(c,-half-.14,-.5,2*half+.28,1,'#354952');
+  for(const j of [-.38,.28])box(c,-half-.14,j,2*half+.28,.05,'#b7cad3');
+  for(const d of [-1,1]){
+   c.save();c.scale(d,1);c.translate(half*slide,0);
+   box(c,0,-.86,half,1.32,clubGradient(c,0,-.86,half,.46,'#c9f9ffce','#3787a09e','#90d4ecdc'));
+   for(const i of [0,half-.07])box(c,i,-.88,.07,1.36,'#263941');
+   for(const j of [-.88,.41])box(c,0,j,half,.08,'#d6e0d8');
+   line(c,.22,.13,.86,-.72,'#eaffff9c',.08);
+   box(c,.1,-.28,half-.2,.09,lamp);
+   c.restore();
+  }
   c.restore();
+  const name=door===glass?'202 BALCONY':'BALLROOM';
+  // Hang the sign on the approach side so the closed room cannot mask it.
+  const signX=vertical?x+(x<glass.x?-2.65:2.65):x;
+  clubSign(c,name+(powered?'  /  OPEN':'  /  LOCKED'),signX,y-(vertical?half+.5:1.28),12,lamp);
  }
- clubSign(c,powered?'BALCONY  /  OPEN':'LOCKED  /  B1 POWER',0,-1.04,14,lamp);
+}
+function clubLights(c,age,cam,rx,ry){
+ if(age==null||age<0||age>=24)return;
+ // Two brief brownouts, then steady power. Keep the red pulse local to fixtures.
+ const dip=(center,width)=>Math.max(0,1-Math.abs(age-center)/width);
+ const dark=.32*dip(.26,.2)+.23*dip(.83,.26);
+ if(dark)box(c,cam.x-rx,cam.y-ry,rx*2,ry*2,'rgba(3,10,20,'+dark+')');
+ const pulse=.5+.5*Math.cos(age*TAU/1.5);
+ c.save();c.globalAlpha=.22+.7*pulse;
+ for(const o of world.lights){
+  if(Math.abs(o.x-cam.x)<rx+5&&Math.abs(o.y-cam.y)<ry+5)glow(c,o.x,o.y,6,'#ff362358');
+ }
+ for(const o of world.neighborhood.club.powerDoors){
+  const x=o.x+o.w/2,y=o.y+o.h/2;
+  glow(c,x,y,3,'#ff251f9e');
+ }
  c.restore();
 }
 function floorWidth(bounds){
@@ -2814,7 +2848,10 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  if(!daylight)for(const v of people.values())if(nearby(v)&&!v.data[5]&&!v.data[18]){
   glow(c,v.x,v.y,4,'#dac39648');beam(c,v,v===me?aim:v.data[6],stage,v===me);
  }
- if(view&&n)clubMechanisms(c,n,now);
+ if(view&&n){
+  clubMechanisms(c,n,now);
+  clubLights(c,m.alarmAge,cam,width/zoom/2,height/zoom/Y/2);
+ }
  if(view)drawRoofs(c,view,cam,width/zoom/2,height/zoom/Y/2,now,zoom);
  if(!world.courts&&stage===3)glow(c,44,29,9,'#ff332d'+(Math.floor(70+45*Math.sin(now/180))).toString(16).padStart(2,'0'));
  for(const item of world.pickups)if(onScreen(item)&&m.loot.includes(item.id)){

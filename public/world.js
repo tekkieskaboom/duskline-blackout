@@ -287,7 +287,7 @@
   fixture('rack',g+51,35,1,3);
 
   const u=floor('CLUB 2F',[
-   [7,21,'waiter'],[31,20,'waiter'],[40,24,'waiter'],[28,41,'golfer'],[14,10,'golfer'],[26,30,'waiter']
+   [7,21,'waiter'],[25,5,'waiter'],[47,19,'waiter'],[39,11,'golfer'],[14,10,'golfer'],[45,34,'waiter']
   ]);
   hall(u+2,2,15,12,'BOARDROOM');
   hall(u+18,2,16,12,'MEETING ROOM');
@@ -302,7 +302,7 @@
    const left=i!==1;
    fixture('bed',x+(left?1:5),36,3,4);
    fixture('nightstand',x+(left?0:8),36,1,1);
-   fixture('dresser',x+(left?5:1),43,3,1);
+   fixture('dresser',x+(left?5:0),43,3,1);
   }
   // Formal board table and a smaller conference table.
   for(const [x,width] of [[5,9],[40,5]]){
@@ -336,8 +336,11 @@
   fixture('bookcase',u+43,29,1,4);
   for(const x of [16,36])for(const y of [19,26])fixture('banquet',u+x,y,2,2);
   fixture('piano',u+30,15,4,2);
-  doors(u,[6,14,4,1],[24,14,4,1],[45,14,4,1],[11,20,1,4],[42,22,1,4],
+  // The northern meeting suite bypasses the sealed ballroom during the outage.
+  doors(u,[6,14,4,1],[17,10,1,3],[34,10,1,3],[45,14,4,1],
    [15,31,3,1],[25,31,3,1],[35,31,3,1]);
+  club.ballroomDoors=[[11,20,1,4],[24,14,4,1],[42,22,1,4]].map(([x,y,w,h])=>({x:u+x,y,w,h}));
+  club.ballroom=club.interiors[1].find(r=>r.name==='GRAND BALLROOM');
 
   const b=floor('CLUB B1',[
    [15,31,'maintenance'],[24,12,'maintenance'],[33,21,'maintenance'],
@@ -365,20 +368,21 @@
     links.push({x:i+.5,y:j+.5,tx:a+.5,ty:d+.5,min:2,stairs,action,title:action,location:action});
   }
   passagePair(79,10,g+11,41,'Enter Country Club','Return to Cedar Courts');
-  passagePair(g+45,41,u+6,40,'Up to the ballroom','Down to the kitchen',true);
-  passagePair(u+47,37,b+8,40,'Service stairs to B1','Return to 2F landing',true);
+  passagePair(g+45,41,u+6,40,'Up to the west gallery','Down to the kitchen',true);
+  passagePair(u+47,37,b+8,40,'Reach B1 via meeting rooms','Return to 2F landing',true);
   // The only route beyond the barricades is a one-way drop from 2F.
   levels[2].h=55;
   club.powered=false;
-  club.glass={x:u+46,y:44,w:3,h:1};
-  club.balcony={x:u+43,y:45,w:9,h:6,name:'EAST BALCONY'};
+  club.glass={x:u+25,y:44,w:3,h:1};
+  club.powerDoors=[...club.ballroomDoors,club.glass];
+  club.balcony={x:u+22,y:45,w:9,h:6,name:'ROOM 202 BALCONY'};
   const deck=club.balcony;
   room(deck.x,deck.y,deck.w,deck.h,deck.name,2);
   club.interiors[1].push(deck);
   club.up=links[5];
   club.breaker={x:b+27.5,y:40.5,min:2,breaker:true,title:'Restore power in Electrical',action:'Restore club power'};
   obstacles[(b+27)+42*W]=1; // Raised switch cabinet just behind the interaction point.
-  club.jump={x:u+47.5,y:50.5,tx:87.5,ty:10.5,min:2,jump:true,title:'Jump from the 2F balcony',action:'Jump down to County Auto'};
+  club.jump={x:u+26.5,y:50.5,tx:87.5,ty:10.5,min:2,jump:true,title:'Escape via Room 202 balcony',action:'Jump down to County Auto'};
   links.push(club.breaker,club.jump);
   club.forward=[links[0],links[2],links[4],club.breaker,club.up,club.jump];
   goals.splice(0,5,
@@ -431,10 +435,11 @@
   const club=neighborhood?.club;
   if(!club||club.powered===on)return;
   club.powered=on;
-  const {x,y,w,h}=club.glass;
-  if(on)club.doors.push(club.glass);
-  else club.doors.splice(club.doors.indexOf(club.glass),1);
-  rect(x,y,w,h,on?2:0);
+  for(const door of club.powerDoors){
+   if(on)club.doors.push(door);
+   else club.doors.splice(club.doors.indexOf(door),1);
+   rect(door.x,door.y,door.w,door.h,on?2:0);
+  }
   cache.clear();
  }
  function setRoadblocks(id){
