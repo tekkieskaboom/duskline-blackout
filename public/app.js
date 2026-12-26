@@ -446,7 +446,7 @@ function updateHud(m){
 const jackets=['#d75636','#edb53c','#55b7ac','#849fbb','#b27caa'];
 const TAU=Math.PI*2,Y=.81;
 function resize(){
- lastViewer=null;stairFade=null;
+ lastViewer=null;passageFade=null;
  const r=view.getBoundingClientRect();if(!r.width||!r.height)return;
  const d=Math.min(1.4,window.devicePixelRatio||1);
  cw=r.width;ch=r.height;view.width=Math.round(cw*d);view.height=Math.round(ch*d);ctx.setTransform(d,0,0,d,0,0);
@@ -3106,12 +3106,12 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  visible.sort((a,b)=>a.v.y-b.v.y);
  for(const {v,alpha} of visible){
   let sprite=v;
-  if(!preview&&v===viewer&&stairFade?.motion){
+  if(!preview&&v===viewer&&passageFade?.motion){
    // A render-only step onto the landing. Live movement or combat takes over immediately.
-   if(v.moving||pose(v,false,now,v.data[12])[0])stairFade.motion=false;
+   if(v.moving||pose(v,false,now,v.data[12])[0])passageFade.motion=false;
    else{
-    const t=stairProgress(now),lift=(stairFade.up?1:-1)*.62*(1-t);
-    sprite={...v,y:v.y+lift,moving:true,gait:t*12,travelAngle:stairFade.up?-Math.PI/2:Math.PI/2};
+    const t=passageProgress(now),lift=(passageFade.up?1:-1)*.62*(1-t);
+    sprite={...v,y:v.y+lift,moving:true,gait:t*12,travelAngle:passageFade.up?-Math.PI/2:Math.PI/2};
    }
   }
   actor(c,sprite,v.data.length<=8,now,v===me,alpha);
@@ -3225,38 +3225,39 @@ function drawMini(viewer){
  c.restore();
 }
 
-let lastMini=0,lastViewer=null,lastFloor=0,stairFade=null;
-const stairDip=130,stairDuration=420;
-function trackStairs(viewer,now){
- const floor=viewer&&world.courts&&state.phase==='playing'?world.level(viewer.x):0;
- if(!floor||viewer!==lastViewer||viewer.data[5]||now-stairFade?.start>=stairDuration)stairFade=null;
- if(floor&&lastFloor&&floor!==lastFloor&&viewer===lastViewer&&!viewer.data[5]){
-  const link=world.links.find(o=>o.stairs&&world.level(o.x)===lastFloor&&world.level(o.tx)===floor);
+let lastMini=0,lastViewer=null,lastFloor=null,passageFade=null;
+const passageDip=130,passageDuration=420;
+function trackPassage(viewer,now){
+ // Floor zero is the street. Only a missing viewer or inactive session has no floor.
+ const floor=viewer&&world.courts&&state.phase==='playing'&&!viewer.data[5]?world.level(viewer.x):null;
+ if(floor==null||viewer!==lastViewer||floor!==lastFloor||(passageFade&&now-passageFade.start>=passageDuration))passageFade=null;
+ if(floor!=null&&lastFloor!=null&&floor!==lastFloor&&viewer===lastViewer){
+  const link=world.links.find(o=>!o.jump&&o.tx!=null&&world.level(o.x)===lastFloor&&world.level(o.tx)===floor);
   if(link){
    // Capture only on a floor change, before arena paints the new landing.
    const image=document.createElement('canvas');
    image.width=view.width;image.height=view.height;
    image.getContext('2d').drawImage(view,0,0);
-   stairFade={image,start:now,up:lastFloor===1||lastFloor===3,
-    motion:!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
+   passageFade={image,start:now,up:lastFloor===1||lastFloor===3,
+    motion:link.stairs&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches};
   }
  }
  lastViewer=viewer;lastFloor=floor;
 }
-function stairProgress(now){
- const t=Math.max(0,Math.min(1,(now-stairFade.start-stairDip)/(stairDuration-stairDip)));
+function passageProgress(now){
+ const t=Math.max(0,Math.min(1,(now-passageFade.start-passageDip)/(passageDuration-passageDip)));
  return t*t*(3-2*t);
 }
-function paintStairFade(now){
- if(!stairFade)return;
- const t=Math.max(0,Math.min(1,(now-stairFade.start)/stairDip));
- const progress=stairProgress(now);
+function paintPassageFade(now){
+ if(!passageFade)return;
+ const t=Math.max(0,Math.min(1,(now-passageFade.start)/passageDip));
+ const progress=passageProgress(now);
  ctx.save();
  ctx.globalAlpha=.86*(1-progress);
  box(ctx,0,0,cw,ch,'#060a10');
  if(t<1){
   ctx.globalAlpha=1-t*t*(3-2*t);
-  ctx.drawImage(stairFade.image,0,0,cw,ch);
+  ctx.drawImage(passageFade.image,0,0,cw,ch);
  }
  ctx.restore();
 }
@@ -3288,10 +3289,10 @@ function draw(now){requestAnimationFrame(draw);if(departureAt!==null){departure(
   audio.effect('step',world.roomAt(v.x,v.y)>=0?'wood':'dirt',Math.hypot(dx,dy),(dx-dy)/7);
  }
  }let p=local?.data[5]===2?[...playerVisual.values()].find(v=>v.data[8]&&!v.data[5])||local:local;if(p){if(world.level(camera.x)!==world.level(p.x)){camera.x=p.x;camera.y=p.y;lastMini=0;}camera.x+=(p.x-camera.x)*(1-Math.exp(-dt*14));camera.y+=(p.y-camera.y)*(1-Math.exp(-dt*14));}
- trackStairs(p,now);
+ trackPassage(p,now);
  audio.ambience?.(now,camera,zVisual);
  arena(ctx,cw,ch,camera,scale,state,playerVisual,zVisual,now,false,p);
- paintStairFade(now);
+ paintPassageFade(now);
  if(now>noticeUntil)$('notice').classList.remove('visible');
  if(now-lastMini>120){drawMini(p);lastMini=now;}
 }

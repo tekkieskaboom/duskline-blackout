@@ -460,14 +460,29 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
-  if(link.stairs){
-   assert.equal(vm.runInContext('stairFade.up',c),room.world.level(link.x)!==2);
-   vm.runInContext('draw(stairFade.start+255)',c);
-   assert(vm.runInContext('stairProgress(stairFade.start+255)>0 && stairProgress(stairFade.start+255)<1',c));
-   vm.runInContext('draw(stairFade.start+450)',c);
+  if(link.jump)assert(vm.runInContext('Number.isFinite(playerVisual.get(myId).balconyJump)',c));
+  if(!link.jump&&!link.breaker){
+   if(link.stairs)assert.equal(vm.runInContext('passageFade.up',c),room.world.level(link.x)!==2);
+   else assert.equal(vm.runInContext('passageFade.motion',c),false);
+   vm.runInContext('draw(passageFade.start+255)',c);
+   assert(vm.runInContext('passageProgress(passageFade.start+255)>0 && passageProgress(passageFade.start+255)<1',c));
+   vm.runInContext('draw(passageFade.start+450)',c);
   }
-  assert.equal(vm.runInContext('stairFade',c),null);
-  if(link===missionClub.forward[0])assert.equal(get('objective').textContent,'Find an exit');
+  assert.equal(vm.runInContext('passageFade',c),null);
+  if(link===missionClub.forward[0]){
+   assert.equal(get('objective').textContent,'Find an exit');
+   // Walk back outside and enter again through the same door.
+   for(const floor of [0,1]){
+    now+=600;host.interact=0;
+    room.lobbyAction(host,{type:'interact'});
+    receive(room.frame(host));
+    vm.runInContext('draw(performance.now()+100)',c);
+    assert.equal(vm.runInContext('world.level(camera.x)',c),floor);
+    assert.equal(vm.runInContext('passageFade.motion',c),false);
+    vm.runInContext('draw(passageFade.start+450)',c);
+    assert.equal(vm.runInContext('passageFade',c),null);
+   }
+  }
   assert.equal(day.neighborhood.club.powered,room.world.neighborhood.club.powered);
   assert.equal(day.sightAt(host.x).daylight,!room.world.level(host.x)||room.world.neighborhood.club.powered);
  }
