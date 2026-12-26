@@ -181,7 +181,7 @@ class Game{
    }
    const dx=Math.cos(axe.a),dy=Math.sin(axe.a);
    const step=Math.min(10-axe.travel,time*16);
-   const wall=this.world.ray(axe.x,axe.y,axe.a,step+.08,this.stage);
+   const wall=this.world.sightRay(axe.x,axe.y,axe.a,step+.08,this.stage);
    let reach=Math.max(0,wall-.08),target=null;
    // Sweep this tick's segment against enemy hit circles, keeping the first contact.
    for(const z of this.zombies){
@@ -190,11 +190,23 @@ class Game{
     const along=x*dx+y*dy,across=x*dy-y*dx;
     if(along<0||Math.abs(across)>r)continue;
     const hit=Math.max(0,along-Math.sqrt(r*r-across*across));
-    if(hit>reach||this.wall(axe,z))continue;
+    if(hit>reach||!this.world.canSee(axe.x,axe.y,z.x,z.y,this.stage))continue;
     reach=hit;target=z;
    }
    axe.x+=dx*reach;axe.y+=dy*reach;axe.travel+=reach;
    if(target||wall<step+.08||axe.travel>=10-1e-8){
+    // A hit circle can overlap cover. Drop at the victim's feet in that
+    // case, or back up along a missed throw to the last clear spot.
+    if(this.world.solid(axe.x,axe.y,this.stage)){
+     if(target){
+      axe.x=target.x;axe.y=target.y;
+     }else{
+      while(axe.travel>0&&this.world.solid(axe.x,axe.y,this.stage)){
+       const back=Math.min(.1,axe.travel);
+       axe.x-=dx*back;axe.y-=dy*back;axe.travel-=back;
+      }
+     }
+    }
     axe.landed=true;
     const owner=[...this.players.values()].find(p=>p.id===axe.owner);
     if(target)this.hit(owner,target,145);
