@@ -450,14 +450,23 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    room.step(TICK);receive(room.frame(host));
    assert.equal(get('objective').textContent,'Restore power in B1 Electrical');
   }
+  now+=600; // Advance beyond the previous simulated landing.
   Object.assign(host,{x:link.x,y:link.y,interact:0});
   receive(room.frame(host));
+  vm.runInContext('draw(performance.now())',c);
   assert.equal(get('objective').textContent,link===missionClub.forward[1]?'Find an exit':link.title);
   assert(get('prompt').textContent.includes(link.action.toUpperCase()));
   room.lobbyAction(host,{type:'interact'});
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
+  if(link.stairs){
+   assert.equal(vm.runInContext('stairFade.up',c),room.world.level(link.x)!==2);
+   vm.runInContext('draw(stairFade.start+255)',c);
+   assert(vm.runInContext('stairProgress(stairFade.start+255)>0 && stairProgress(stairFade.start+255)<1',c));
+   vm.runInContext('draw(stairFade.start+450)',c);
+  }
+  assert.equal(vm.runInContext('stairFade',c),null);
   if(link===missionClub.forward[0])assert.equal(get('objective').textContent,'Find an exit');
   assert.equal(day.neighborhood.club.powered,room.world.neighborhood.club.powered);
   assert.equal(day.sightAt(host.x).daylight,!room.world.level(host.x)||room.world.neighborhood.club.powered);
