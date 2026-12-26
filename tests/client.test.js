@@ -284,7 +284,30 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   assert.equal(sample(670),0);
  }
  const clubWorld=vm.runInContext('world',c);
- // Outdoors, a null roof must not grant all-around vision or minimap intel.
+ // Both the minimap and world sprites use peripheral sight, then the
+ // longer beam. A door admits nearby sight even when facing away.
+ {
+  const eye={x:19.5,y:13,data:[-1,0,0,0,0,0,0]};
+  const check=(x,y)=>{
+   const sight=view(eye,2),alpha=fade(sight,1000)({x,y});
+   assert.equal(!sight.entityHidden(x,y),alpha>0);
+   return alpha;
+  };
+  assert.equal(check(17.5,13),1);
+  assert.equal(check(19.5,11),1);
+  assert.equal(check(19.5,15),1);
+  const edge=check(19.5,16.1);assert(edge>0&&edge<1);
+  assert.equal(check(19.5,17),0);
+  eye.data[6]=Math.PI/2;
+  assert.equal(check(19.5,17),1);
+  eye.x=5;eye.y=11.5;
+  assert.equal(check(5,9),0); // House wall.
+  eye.x=7;
+  assert(check(7,9)>0); // Open doorway.
+  eye.x=14.5;eye.y=7;
+  assert.equal(check(17.5,7),0); // Parked vehicle.
+ }
+ // Beyond the immediate surroundings the flashlight still controls visibility.
  {
   const eye={x:19.5,y:13,data:[-1,0,0,0,0,0,0]},target={x:19.5,y:7};
   const sight=()=>view(eye,2),sample=ms=>fade(sight(),ms)(target);
@@ -303,14 +326,14 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   target.y=13;assert.equal(sample(720),1);
   eye.x=14.5;eye.y=7;eye.data[6]=0;target.x=18.5;target.y=7;
   assert.equal(sample(740),0); // Sedan blocks sight immediately.
-  eye.x=3.5;eye.y=11.5;target.x=5.5;target.y=11.5;
+  eye.x=3.5;eye.y=11.5;eye.data[6]=Math.PI;target.x=5.5;target.y=11.5;
   const partial=sample(950); // Mailbox is low, but the wall clips one edge.
   assert(partial>0&&partial<1);
   eye.y=target.y=11.85;
   assert.equal(sample(1150),1);
   for(const [x,y,w,h] of clubWorld.neighborhood.barriers){
    const dx=w===1?1:0,dy=h===1?1:0;
-   eye.x=x+Math.ceil(w/2)-.5-dx;eye.y=y+Math.ceil(h/2)-.5-dy;eye.data[6]=Math.atan2(dy,dx);
+   eye.x=x+Math.ceil(w/2)-.5-dx;eye.y=y+Math.ceil(h/2)-.5-dy;eye.data[6]=Math.atan2(-dy,-dx);
    target.x=eye.x+2*dx;target.y=eye.y+2*dy;
    assert(!sight().entityHidden(target.x,target.y));
   }
@@ -325,9 +348,10 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    const eye={x:x-dir*dx,y:y-dir*dy,data:[-1,0,0,0,0,0,a]};
    assert(!view(eye,2).hidden(target.x,target.y));
    eye.data[6]=a+Math.PI;
-   assert(view(eye,2).hidden(target.x,target.y));
+   assert(!view(eye,2).hidden(target.x,target.y));
+   assert(view(eye,2).hidden(x+dir*dx*3,y+dir*dy*3));
    eye.x=x-dir*dx*.05;eye.y=y-dir*dy*.05;
-   assert(view(eye,2).hidden(target.x,target.y));
+   assert.notEqual(view(eye,2).open,clubWorld.roofAt(target.x,target.y));
    eye.x=x+dir*dx*.05;eye.y=y+dir*dy*.05;
    assert(!view(eye,2).hidden(target.x,target.y));
   }

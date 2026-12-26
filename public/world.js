@@ -536,11 +536,11 @@
  }
  // Match the flashlight footprint on the client and the host. Peeking
  // grants sight only. Taking something still requires crossing the doorway.
- const sightCone={halfAngle:.468,range:12};
- function inSightCone(viewer,angle,x,y,stage){
+ const sightCone={halfAngle:.468,range:12,near: courts?3.5:0};
+ function inPlayerSight(viewer,angle,x,y,stage){
   const dx=x-viewer.x,dy=y-viewer.y,d=Math.hypot(dx,dy);
-  return d<=sightCone.range&&dx*Math.cos(angle)+dy*Math.sin(angle)>=d*Math.cos(sightCone.halfAngle)
-   &&canSee(viewer.x,viewer.y,x,y,stage);
+  const ahead=d<=sightCone.range&&dx*Math.cos(angle)+dy*Math.sin(angle)>=d*Math.cos(sightCone.halfAngle);
+  return (d<=sightCone.near||ahead)&&canSee(viewer.x,viewer.y,x,y,stage);
  }
  function nearestPickup(p,items,stage){
   let best=null,range=1.8;
@@ -550,5 +550,5 @@
   }
   return best;
  }
- return {roofAt,covered,sightCone,inSightCone,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
+ return {roofAt,covered,sightCone,inPlayerSight,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
 });

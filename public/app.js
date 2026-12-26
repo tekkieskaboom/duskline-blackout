@@ -2324,12 +2324,18 @@ function actor(c,v,z,now,me=false,alpha=1){
  c.restore();
  if(!z&&!me&&a[1]){c.save();c.translate(v.x,v.y-1.37);c.scale(.025,.025);label(c,a[1]+(a[5]===1?'  + '+Math.ceil(a[17])+'s':a[5]===2?' KIA':''),0,0,12,a[5]?'#ff6c52':'#b3ffff');c.restore();}
 }
-function traceSight(c,v,rot,stage){
- const {halfAngle,range}=world.sightCone;
- c.moveTo(v.x,v.y);
- for(let i=-36;i<=36;i++){
-  const a=rot+i*halfAngle/36,d=world.sightRay(v.x,v.y,a,range,stage);
+function traceSight(c,v,rot,stage,surround=false){
+ const {halfAngle,range,near}=world.sightCone;
+ function ray(a,length){
+  const d=world.sightRay(v.x,v.y,a,length,stage);
   c.lineTo(v.x+Math.cos(a)*d,v.y+Math.sin(a)*d);
+ }
+ if(!surround)c.moveTo(v.x,v.y);
+ for(let i=-36;i<=36;i++)ray(rot+i*halfAngle/36,range);
+ // Complete one continuous outline so the feather never cuts a seam
+ // between peripheral vision and the longer flashlight beam.
+ if(surround){
+  for(let i=0;i<=144;i++)ray(rot+halfAngle+i*(TAU-2*halfAngle)/144,near);
  }
  c.closePath();
 }
@@ -2347,7 +2353,7 @@ function softSight(v,angle,stage,light){
  const c=sightLayer.getContext('2d');
  c.save();c.clearRect(0,0,size,size);
  c.scale(px,px);c.translate(radius-v.x,radius-v.y);
- c.beginPath();traceSight(c,v,angle,stage);
+ c.beginPath();traceSight(c,v,angle,stage,!light);
  if(light){
   c.clip();glow(c,v.x,v.y,world.sightCone.range,light);
  }else{
@@ -2373,7 +2379,7 @@ function compositeSight(c,v,angle,stage,light){
  c.restore();
 }
 function beam(c,v,rot,stage,power){
- if(world.courts)return compositeSight(c,v,rot,stage,power?'#ffe9b99e':'#fff2ce60');
+ if(world.courts)return compositeSight(c,v,rot,stage,power?'#ffe9b980':'#fff2ce50');
  c.save();c.beginPath();traceSight(c,v,rot,stage);c.clip();c.globalCompositeOperation='screen';
  glow(c,v.x,v.y,world.sightCone.range,power?'#ffe9b99e':'#fff2ce60');c.restore();
 }
@@ -2513,20 +2519,20 @@ const roofArt=new WeakMap(),roofFades=new WeakMap();
 function roofView(viewer,stage){
  const open=viewer&&world.roofAt(viewer.x,viewer.y);
  const angle=viewer?.data[0]===myId?aim:viewer?.data[6];
- // Only an occupied room grants full visibility. Two outdoor positions
- // both have a null roof, but still require directional sight for entities.
+ // The occupied room stays open. Elsewhere use nearby sight plus the beam.
  function needsSight(x,y){
   return world.courts&&(!open||world.roofAt(x,y)!==open);
  }
- function outsideCone(x,y){
-  return !viewer||!world.inSightCone(viewer,angle,x,y,stage);
+ function outOfSight(x,y){
+  return !viewer||!world.inPlayerSight(viewer,angle,x,y,stage);
  }
  function hidden(x,y){
   const lot=world.roofAt(x,y);
-  return lot&&lot!==open&&outsideCone(x,y);
+  return lot&&lot!==open&&outOfSight(x,y);
  }
  function entityHidden(x,y){
-  return needsSight(x,y)&&outsideCone(x,y);
+  if(!world.courts)return false;
+  return needsSight(x,y)?outOfSight(x,y):!world.canSee(viewer.x,viewer.y,x,y,stage);
  }
  return {open,viewer,angle,stage,hidden,needsSight,entityHidden};
 }
@@ -2538,14 +2544,14 @@ function entitySight(view,now){
  const last=sightHistory.get(viewer),current=new Map();
  sightHistory.set(viewer,{time:now,values:current});
  const elapsed=last?now-last.time:Infinity;
- const {range,halfAngle}=world.sightCone;
+ const {range,halfAngle,near}=world.sightCone;
  const cs=Math.cos(angle),sn=Math.sin(angle);
  return (o,key=o)=>{
   let target=1;
   if(needsSight(o.x,o.y)){
    const dx=o.x-viewer.x,dy=o.y-viewer.y,d=Math.hypot(dx,dy);
    const forward=dx*cs+dy*sn,side=Math.abs(dx*sn-dy*cs);
-   const edge=forward*Math.sin(halfAngle)-side*Math.cos(halfAngle);
+   const edge=Math.max(near-d,forward*Math.sin(halfAngle)-side*Math.cos(halfAngle));
    const bearing=Math.atan2(dy,dx);
    const reach=world.sightRay(viewer.x,viewer.y,bearing,Math.max(range,d),stage);
    // A turn can leave a brief afterimage. A wall never does.
@@ -2564,11 +2570,10 @@ function entitySight(view,now){
      break;
     }
    }
-   // Narrow the feather near the apex so close attackers and supplies
-   // directly underfoot remain readable when the cone is less than a tile wide.
-   const width=Math.min(sightFeather,d*Math.sin(halfAngle));
-   const t=width?Math.max(0,Math.min(1,margin/width)):1;
+   const t=Math.max(0,margin/sightFeather);
    target=t*t*(3-2*t);
+  }else if(!world.canSee(viewer.x,viewer.y,o.x,o.y,stage)){
+   current.set(key,0);return 0;
   }
   const before=last?.values.get(key);
   const step=elapsed/160;

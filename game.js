@@ -547,7 +547,7 @@ class Game{
   if(this.world.courts&&this.stage===0&&!this.batterySeen){
    const battery=this.world.goals[0];
    this.batterySeen=alive.some(p=>dist(p,battery)<5&&(this.world.covered(p,battery)
-    ?this.world.inSightCone(p,p.aim,battery.x,battery.y,this.stage)
+    ?this.world.inPlayerSight(p,p.aim,battery.x,battery.y,this.stage)
     :this.world.canSee(p.x,p.y,battery.x,battery.y,this.stage)));
    if(this.batterySeen)this.event('notice',battery.x,battery.y,'Working battery spotted. Follow the amber route.');
   }
