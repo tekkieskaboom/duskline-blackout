@@ -175,6 +175,37 @@ mockEnv.DuskAudio.init();mockEnv.DuskAudio.setConnected(true);assert.equal(speak
 mockEnv.document.hidden=false;mockEnv.DuskAudio.setConnected(true);assert.equal(speakerConnections,1);
 mockEnv.DuskAudio.setVolume('music',80);assert.equal(writes,1);
 
+// Trace the real scheduler in memory without connecting an output device.
+{
+ const notes=[],clock={state:'running',currentTime:0};
+ const test={clock,record:(...args)=>notes.push(args)};
+ test.window=test;
+ vm.runInNewContext(audioSource.replace('return{init,setConnected,effect,',
+  'ctx=clock;note=record;pan=()=>null;return{schedule,position:()=>[step,next],init,setConnected,effect,'),test);
+ const a=test.DuskAudio;
+ for(const [area,bpm,barsize] of [['courts',54,16],['club',72,12],['courts',54,16]]){
+  notes.length=0;
+  a.setPeriod(0,area);
+  a.schedule();
+  const [step,next]=a.position();
+  assert.equal(step,1);
+  assert(Math.abs(next-clock.currentTime-.05-15/bpm)<1e-8);
+  assert.equal(notes[0][2],440*2**(((area==='club'?38:40)-69)/12));
+  for(let i=1;i<barsize*32;i++){
+   const cursor=a.position();
+   a.setPeriod(i%5,area);
+   assert.deepEqual(a.position(),cursor);
+   clock.currentTime=cursor[1]-.01;
+   a.schedule();
+  }
+  assert.equal(a.position()[0],barsize*32);
+  assert(notes.every(([,time,f,len,v,,end,attack])=>
+   Number.isFinite(time)&&f>0&&end>0&&len>attack&&attack>0&&v>0&&v<.08));
+ }
+ a.setPeriod('day');
+ assert.equal(a.position()[0],0);
+}
+
 for(const [role,hero] of world.cast.entries()){
  const lobby=g.lobbyView(p);lobby.players[0].role=role;
  env.chooseCast(lobby);

@@ -426,7 +426,7 @@ function updateHud(m){
  const packStatus=m.packWait?m.packWait+'s':'READY';
  text('identity',hero.name+' / '+hero.job+(world.courts&&me[12]===4?' · PACK '+packStatus:''));
  text('skill','Q  '+hero.skill+'  '+(me[13]?me[13]+'s':'READY'));
- audio.setPeriod(m.stage);
+ audio.setPeriod(m.stage,world.courts?(world.level(p.x)?'club':'courts'):null);
  const near=o=>Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!world.crossesWall(o.x,o.y,p.x,p.y,m.stage);
  let hint='';
  if(me[18])hint='ABOARD   /   E TO EXIT';

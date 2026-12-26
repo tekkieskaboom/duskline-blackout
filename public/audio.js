@@ -262,13 +262,64 @@ window.DuskAudio=(()=>{
    if(i%2===0&&danger>.15)dust(musicBus,t,.105,.046,6800,2700);
   }
  }
+ // Cedar Courts: slow swells under a distant, answering pair of harmonics.
+ // Leave the attack transients and upper mids clear for positional sounds.
+ const streets=[
+  [40,47,54,67,66],[36,43,52,64,59],[33,45,52,60,64],[35,42,50,62,59],
+  [40,47,55,66,71],[38,45,52,69,66],[36,43,50,64,62],[35,42,52,60,59]
+ ];
+ function courtsStep(t,n,d){
+  const i=n%16,bar=Math.floor(n/16),[bass,fifth,air,call,reply]=streets[bar%8];
+  if(i===0){
+   note(musicBus,t,hz(bass),d*23,.061,'sine',hz(bass),d*4,.55);
+   const out=pan(musicBus,-.18);
+   note(out,t,hz(fifth),d*21,.028,'triangle',hz(fifth)*.998,d*5,.48);
+   note(pan(musicBus,.18),t,hz(air),d*19,.023,'sine',hz(air)*1.003,d*4,.5);
+  }
+  const second=bar%16>=8;
+  if((i===(second?6:3)&&bar%4!==3)||(i===11&&bar%2===0)){
+   const f=hz(i===11?reply:call),out=pan(musicBus,i===11?-.26:.26);
+   note(out,t,f,d*12,.032,'sine',f,.26,.21);
+   note(out,t,f*2.002,d*7,.008,'sine',f*2,.19,.2);
+  }
+ }
+ // Country Club: a hushed three-beat dance, with a high reply every other phrase.
+ const gallery=[
+  [38,53,57,64],[34,53,57,62],[31,50,58,65],[33,52,55,61],
+  [38,53,57,65],[36,52,55,64],[34,50,53,60],[33,49,55,58],
+  [38,52,57,65],[41,53,60,67],[40,55,58,62],[33,52,55,61],
+  [34,53,57,62],[31,50,58,64],[33,52,57,62],[33,52,55,61]
+ ];
+ function clubStep(t,n,d){
+  const i=n%12,bar=Math.floor(n/12),ch=gallery[bar%16];
+  if(i===0){
+   const f=hz(ch[0]);
+   note(musicBus,t,f,d*15,.067,'triangle',f,d,.52);
+   note(pan(musicBus,-.19),t,f*2,d*13,.031,strings,f*1.996,d*2,.45);
+  }
+  const pickup=i===10&&bar%4===2,echo=i===2&&bar%8===5;
+  if(i!==0&&i!==4&&i!==8&&!pickup&&!echo)return;
+  if(i===8&&bar%4===3)return;
+  const pitch=pickup?ch[2]:echo?ch[1]+12:i===0?ch[3]:i===4?ch[1]:ch[2];
+  const f=hz(pitch),out=pan(musicBus,i===4?-.21:.16),v=i===0?.072:pickup||echo?.036:.048;
+  note(out,t,f,d*12,v,keys,f,.026,.09);
+  note(out,t,f*1.004,d*10,v*.44,'sine',f,.04,.13);
+  if(i===0&&bar%32>=16&&bar%2===0)
+   note(pan(musicBus,-.26),t,hz(ch[2]+12),d*18,.022,'sine',hz(ch[2]+12),d*3,.44);
+ }
+ const areaMusic={
+  courts:{play:courtsStep,interval:15/54},
+  club:{play:clubStep,interval:15/72}
+ };
+ let area=null;
  function schedule(){
   if(ctx.state!=='running')return;
   const t=ctx.currentTime;
   if(next<t)next=t+.02;
   while(next<t+.19){
-   const d=mission>=0?15/(mission===3?150:mission===4?142:126):.215;
-   if(music)(mission>=0?score:barStep)(next,step,d);
+   const d=area==='courts'?15/54:area==='club'?15/72:mission>=0?15/(mission===3?150:mission===4?142:126):.215;
+   const play=area==='courts'?courtsStep:area==='club'?clubStep:mission>=0?score:barStep;
+   if(music)play(next,step,d);
    next+=d;step++;
   }
  }
@@ -361,8 +412,17 @@ window.DuskAudio=(()=>{
    snarl(pan(sfxBus,(who.x-cam.x)/6,.95/(1+.04*near*near)),t,[100,151,68][who.data[3]]*rand(.91,1.12),rand(.84,1.75));
   }
  }
- function setPeriod(period){
+ function setPeriod(period,location=null){
   const stage=typeof period==='number'?period:-1;
+  // Let the last notes decay over the next entrance. Power and mission
+  // changes within one area leave the playhead alone.
+  if(location||area){
+   const changed=area!==location;
+   area=location;mission=stage;night=stage>=3;
+   if(!changed)return;
+   step=0;danger=0;next=ctx?ctx.currentTime+.05:0;
+   return;
+  }
   if(stage===mission)return;
   const reset=mission<0||stage<0||stage===3;
   mission=stage;night=stage>=3;
