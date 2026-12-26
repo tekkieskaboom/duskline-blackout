@@ -398,3 +398,52 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
  assert.deepEqual(site.barriers,room.world.neighborhood.barriers);
  console.log('PASS: all',site.layouts,'roadblock layouts and session changes.');
 }
+
+// Shooting clears low cover. Walking, reaching and staircase access do not.
+{
+ const game=new Game(),p=game.join('Marksman','').p;
+ game.lobbyAction(p,{type:'mission',courts:true});
+ game.start();game.stage=2;
+ const map=game.world;
+ map.setRoadblocks(0);
+ function shootAcross(x,y,tx,ty,weapon,clear){
+  game.zombies=[];
+  Object.assign(p,{x,y,aim:Math.atan2(ty-y,tx-x),weapon,cd:0,rl:0});
+  p.guns[weapon]=3;
+  const z=game.spawn(tx,ty);
+  assert(z&&map.crossesWall(x,y,tx,ty,2));
+  assert.equal(map.canSee(x,y,tx,ty,2),clear);
+  const hp=z.hp;
+  game.shoot(p);
+  assert.equal(z.hp<hp,clear,weapon+' at '+tx+','+ty);
+ }
+ for(const weapon of ['pistol','rifle','shotgun','nailgun']){
+  shootAcross(16.5,10.5,16.5,12.5,weapon,true); // barricade
+  shootAcross(67.5,23.5,69.5,23.5,weapon,true); // fallen tree
+  shootAcross(58.5,30.5,58.5,32.5,weapon,true); // picnic table
+  shootAcross(14.5,8.5,17.5,8.5,weapon,false); // sedan
+ }
+ for(const {x,y,w,h,kind} of map.neighborhood.club.fixtures){
+  if(['chair','roundTable','banquet'].includes(kind))
+   assert.equal(map.sightRay(x+.5,y+.5,0,w-.5,2),w-.5);
+ }
+ const stairs=map.links.filter(l=>l.stairs);
+ assert.equal(stairs.length,4);
+ for(const stair of stairs){
+  const {x,y}=stair;
+  for(const side of [-1,1]){
+   const from={x:x+side*3,y};
+   shootAcross(from.x,y,x,y,'pistol',true);
+   assert(!map.passage(from,2));
+   const path=map.route(from,stair,2);
+   assert(path.some(point=>point.y===y+2));
+   assert.equal(map.passage(path.at(-1),2),stair);
+   for(let j=-3;j<=1;j++)assert(map.solid(x+side*2,y+j,2));
+  }
+  for(let i=-2;i<=2;i++)assert(map.solid(x+i,y-3,2));
+  for(let i=-1;i<=1;i++)assert(!map.blocked(x+i,y+1,.27,2));
+  assert(map.canSee(x,y-4,x,y,2));
+  assert.equal(map.passage({x,y:y+1},2),stair);
+ }
+ console.log('PASS: gunfire over low cover, solid vehicles and front access to every stairwell.');
+}

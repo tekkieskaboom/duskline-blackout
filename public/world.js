@@ -29,7 +29,7 @@
  for(const a of [[94,15,4,3],[104,32,3,4],[117,21,4,3],[139,20,4,3],[149,29,3,4],[159,22,4,3]])rect(...a,2);
  const machinery=[[92,22,3,9],[98,28,3,9],[112,29,10,3],[115,11,3,6],[137,11,6,3],[137,26,3,10],[143,31,3,7],[156,30,9,4],[161,10,3,9]];
  for(const a of machinery)rect(...a,0);
- const LOW_COVER=2; // Solid to movement and weapons, transparent to sight.
+ const LOW_COVER=2; // Blocks movement and reach, but allows sight and gunfire.
  const obstacles=new Uint8Array(W*H);
  function prop(kind,x,y){
   const w=kind==='truck'?2:1,h=kind==='truck'?4:kind==='bed'?2:1;
@@ -117,7 +117,7 @@
   rect(45,1,2,44,0);rect(45,27,2,4,3);
   function asset(kind,x,y,w=1,h=1){
    props.push({kind,x:x+w/2,y:y+h/2,w,h});
-   for(let j=y;j<y+h;j++)obstacles.fill(kind==='mail'?LOW_COVER:1,j*W+x,j*W+x+w);
+   for(let j=y;j<y+h;j++)obstacles.fill(['mail','table','bench','sofa'].includes(kind)?LOW_COVER:1,j*W+x,j*W+x+w);
   }
   function entry(x,y,w,h,side=false){
    rect(x,y,w,h,2);
@@ -294,7 +294,7 @@
 
   const u=floor('CLUB 2F',[
    [14,10,'businessman'],[25,5,'businesswoman'],[24,37,'guest'],
-   [39,11,'businessman'],[37,37,'guest'],[45,34,'waiter']
+   [39,11,'businessman'],[37,37,'guest'],[45,33,'waiter']
   ]);
   hall(u+2,2,15,12,'BOARDROOM');
   hall(u+18,2,16,12,'MEETING ROOM');
@@ -385,6 +385,13 @@
   passagePair(79,10,g+11,41,'Enter Country Club','Return to Cedar Courts');
   passagePair(g+45,41,u+6,40,'Up to the west gallery','Down to the kitchen',true);
   passagePair(u+47,37,b+8,40,'Take service stairs to B1','Return to 2F landing',true);
+  // Guard the back and both sides. Leave a three-tile opening facing south.
+  for(const stair of links.filter(o=>o.stairs)){
+   const x=Math.floor(stair.x),y=Math.floor(stair.y);
+   for(let j=-3;j<=1;j++)for(let i=-2;i<=2;i++){
+    if(j===-3||Math.abs(i)===2)obstacles[(y+j)*W+x+i]=LOW_COVER;
+   }
+  }
   links[4].title='Restore power in B1 Electrical';
   // Keep the next stairway as the route target without revealing the outage.
   club.search={...links[2],title:club.inspect.title};

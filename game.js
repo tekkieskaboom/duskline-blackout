@@ -457,11 +457,11 @@ class Game{
   const rays=p.weapon==='shotgun'?[-.18,-.09,0,.09,.18]:[0];
   for(const off of rays){
    const a=p.aim+off,dx=Math.cos(a),dy=Math.sin(a);
-   let target=null,best=this.world.ray(p.x,p.y,a,g.range,this.stage);
+   let target=null,best=this.world.sightRay(p.x,p.y,a,g.range,this.stage);
    for(const z of this.zombies){
     if(z.hp<=0)continue;
     const vx=z.x-p.x,vy=z.y-p.y,t=vx*dx+vy*dy,perp=Math.abs(vx*dy-vy*dx);
-    if(t<=.08||t>=best||perp>=(z.type===2?.56:.34)||this.wall(p,z))continue;
+    if(t<=.08||t>=best||perp>=(z.type===2?.56:.34)||!this.world.canSee(p.x,p.y,z.x,z.y,this.stage))continue;
     // A nail keeps the full ray to the first obstacle. Other rounds stop at the nearest enemy.
     if(g.pierces)this.hit(p,z,g.damage);
     else{best=t;target=z;}

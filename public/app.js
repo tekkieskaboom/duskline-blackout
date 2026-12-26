@@ -1519,6 +1519,23 @@ function clubStairs(c,up,service){
  }
  const glint=service?'#e0f0ef':'#ffedbe',metal=service?'#77959c':'#c9964c';
  const wood=service?'#425969':'#86472c',dark=service?'#142331':'#311b1a';
+ // Level guardrails wrap the stairwell outside the sloped handrails.
+ function guard(x,y,u,v){
+  const count=Math.max(Math.abs(u-x),Math.abs(v-y))*3;
+  edge(x+.19,y+.13,u+.19,v+.13,'#07090b66',.41);
+  edge(x,y,u,v,dark,.32);
+  edge(x,y-.05,u,v-.05,wood,.18);
+  for(let i=0;i<=count;i++){
+   const a=x+(u-x)*i/count,b=y+(v-y)*i/count,r=i%3?.034:.095;
+   fill(a-r,b-1.04,2*r,1.09,clubGradient(c,a-r,0,a+r,0,dark,metal,glint,wood));
+   if(i%3===0)fill(a-.14,b-.1,.28,.2,metal);
+  }
+  edge(x,y-.45,u,v-.45,metal,.058);
+  edge(x,y-1,u,v-1,dark,.21);
+  edge(x,y-1.04,u,v-1.04,metal,.135);
+  edge(x,y-1.08,u,v-1.08,glint,.046);
+ }
+ guard(-2,-3,2,-3);
  // Converging rails rise above the top tread or disappear into the stairwell.
  const half=t=>(up?1.18:.78)+t*(up?.35:.75);
  const y=t=>(up?-2.47:-1.96)+(up?3.38:2.87)*(.67*t+.33*t*t);
@@ -1564,6 +1581,13 @@ function clubStairs(c,up,service){
   for(let j=0;j<8;j++){
    const a=j/8,b=a+.125;
    edge(x(a),rail(a)-.04,x(b),rail(b)-.04,glint,.053);
+  }
+ }
+ for(const side of [-2,2]){
+  guard(side,-3,side,1);
+  for(const end of [-3,1]){
+   oval(c,side,end-1.07,.16,.16,metal);
+   oval(c,side-.04,end-1.12,.08,.07,glint);
   }
  }
  for(const d of [-1,1])edge(d*.29,-.27,0,up?-.52:-.02,'#fff1c9',.075);
