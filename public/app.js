@@ -1519,33 +1519,16 @@ function clubStairs(c,up,service){
  }
  const glint=service?'#e0f0ef':'#ffedbe',metal=service?'#77959c':'#c9964c';
  const wood=service?'#425969':'#86472c',dark=service?'#142331':'#311b1a';
- // Level guardrails wrap the stairwell outside the sloped handrails.
- function guard(x,y,u,v){
-  const count=Math.max(Math.abs(u-x),Math.abs(v-y))*3;
-  edge(x+.19,y+.13,u+.19,v+.13,'#07090b66',.41);
-  edge(x,y,u,v,dark,.32);
-  edge(x,y-.05,u,v-.05,wood,.18);
-  for(let i=0;i<=count;i++){
-   const a=x+(u-x)*i/count,b=y+(v-y)*i/count,r=i%3?.034:.095;
-   fill(a-r,b-1.04,2*r,1.09,clubGradient(c,a-r,0,a+r,0,dark,metal,glint,wood));
-   if(i%3===0)fill(a-.14,b-.1,.28,.2,metal);
-  }
-  edge(x,y-.45,u,v-.45,metal,.058);
-  edge(x,y-1,u,v-1,dark,.21);
-  edge(x,y-1.04,u,v-1.04,metal,.135);
-  edge(x,y-1.08,u,v-1.08,glint,.046);
- }
- guard(-2,-3,2,-3);
- // Converging rails rise above the top tread or disappear into the stairwell.
- const half=t=>(up?1.18:.78)+t*(up?.35:.75);
- const y=t=>(up?-2.47:-1.96)+(up?3.38:2.87)*(.67*t+.33*t*t);
- panel('#060a11a8',[-1.59,1.02],[-1.3,-1.97],[1.66,-1.84],[2.12,.84],[1.85,1.21]);
- fill(-1.64,-2.1,3.28,3.14,'#14141a');
- if(!up){
-  fill(-1.67,-2.2,3.34,.16,metal);fill(-1.67,-2.23,3.34,.046,glint);
-  for(const d of [-1,1]){
-   panel(grad(d>0?'#162126':'#29363c',wood,dark),[d*1.59,-2.05],[d*.75,-2.05],[d*1.53,.91],[d*1.59,.93]);
-  }
+ // One continuous railing sits on the rim. The stair cheeks taper
+ // toward the back so the depth stays visible through the balusters.
+ const rim=1.95,back=-2.86,front=.91;
+ const half=t=>up?1.43+.36*t:.88+.91*t;
+ const y=t=>back+.08+(front-back-.08)*(.62*t+.38*t*t);
+ fill(-rim+.14,back+.15,2*rim+.2,front-back+.15,'#060a1166');
+ fill(-rim,back,2*rim,front-back+.13,dark);
+ for(const d of [-1,1]){
+  const side=clubGradient(c,d*rim,0,d*half(0),0,wood,dark,'#090c15');
+  panel(side,[d*rim,back],[d*half(0),back],[d*half(1),front],[d*rim,front]);
  }
  const count=8;
  for(let j=0;j<count;j++){
@@ -1563,33 +1546,38 @@ function clubStairs(c,up,service){
   }
   edge(-b,mid,b,mid,service?'#bfd8dc':'#eac088',.036);
  }
- if(!up)fill(-1.55,-2.05,3.1,2.96,grad('#02050afa','#07111cc4','#0d121600'));
+ // Light catches the rising flight. The descending flight falls into shadow.
+ fill(-rim,back,2*rim,front-back,up?
+  grad('#ffdda029','#00000000','#10070830'):
+  grad('#030611ed','#09101a9e','#0d121600'));
  for(const d of [-1,1]){
-  const x=t=>d*half(t),rail=t=>y(t)-(up?.82:.14)-(up?0:.72)*t;
-  edge(x(0),y(0),x(1),y(1),dark,.24);
-  edge(x(0),y(0),x(1),y(1),metal,.095);
-  for(let j=0;j<=8;j++){
-   const t=j/8,u=x(t),v=y(t),head=rail(t),size=j%4?.04:.097;
-   edge(u,v,u+.29,v+.08,'#060a1266',.08);
-   fill(u-size,head,size*2,v-head+.09,clubGradient(c,u-size,0,u+size,0,dark,metal,glint,wood));
-   if(j%4===0){
-    fill(u-.13,v-.09,.26,.17,metal);
-    oval(c,u,head,.145,.13,metal);oval(c,u-.035,head-.03,.079,.067,glint);
-   }
-   if(j)edge(x(t-.125),rail(t-.125),u,head,dark,.16);
-  }
-  for(let j=0;j<8;j++){
-   const a=j/8,b=a+.125;
-   edge(x(a),rail(a)-.04,x(b),rail(b)-.04,glint,.053);
+  for(let j=0;j<count;j++){
+   const t=j/count,k=(j+1)/count;
+   edge(d*half(t),y(t),d*half(k),y(k),'#080c14aa',.09);
   }
  }
- for(const side of [-2,2]){
-  guard(side,-3,side,1);
-  for(const end of [-3,1]){
-   oval(c,side,end-1.07,.16,.16,metal);
-   oval(c,side-.04,end-1.12,.08,.07,glint);
+ function guard(x,y,u,v){
+  const horizontal=y===v;
+  const height=.87;
+  edge(x,y,u,v,dark,.3);
+  edge(x,y-.04,u,v-.04,wood,.18);
+  edge(x,y-.11,u,v-.11,metal,.048);
+  for(let i=0;i<=12;i++){
+   const a=x+(u-x)*i/12,b=y+(v-y)*i/12,r=i%6?.033:.092;
+   if(!horizontal)edge(a,b,a-.32*Math.sign(a),b+.16,'#06091255',.065);
+   fill(a-r,b-height,2*r,height+.04,clubGradient(c,a-r,0,a+r,0,dark,metal,glint,wood));
+   if(i%6===0)fill(a-.13,b-.095,.26,.16,metal);
+  }
+  edge(x,y-height,u,v-height,dark,.205);
+  edge(x,y-height-.035,u,v-height-.035,metal,.13);
+  edge(x,y-height-.078,u,v-height-.078,glint,.04);
+  if(!horizontal)for(const b of [y,v]){
+   oval(c,x,b-height-.04,.157,.146,metal);
+   oval(c,x-.04,b-height-.085,.081,.062,glint);
   }
  }
+ guard(-rim,back,rim,back);
+ for(const side of [-rim,rim])guard(side,back,side,front);
  for(const d of [-1,1])edge(d*.29,-.27,0,up?-.52:-.02,'#fff1c9',.075);
  fill(-1.5,.91,3,.095,'#7fffd4');glow(c,0,.93,1.4,'#57ffd139');
 }
