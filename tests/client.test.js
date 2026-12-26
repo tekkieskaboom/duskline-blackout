@@ -462,7 +462,10 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
   if(link.jump)assert(vm.runInContext('Number.isFinite(playerVisual.get(myId).balconyJump)',c));
   if(!link.jump&&!link.breaker){
-   if(link.stairs)assert.equal(vm.runInContext('passageFade.up',c),room.world.level(link.x)!==2);
+   if(link.stairs){
+    assert.equal(vm.runInContext('passageFade.up',c),room.world.level(link.x)!==2);
+    assert.equal(vm.runInContext('aim',c),Math.PI/2);
+   }
    else assert.equal(vm.runInContext('passageFade.motion',c),false);
    vm.runInContext('draw(passageFade.start+255)',c);
    assert(vm.runInContext('passageProgress(passageFade.start+255)>0 && passageProgress(passageFade.start+255)<1',c));

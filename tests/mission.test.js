@@ -69,7 +69,9 @@ for(let i=0;i<30*limit&&game.phase==='playing';i++){
  if(p.weapon!=='pistol')game.lobbyAction(p,{type:'weapon',weapon:'pistol'});
  if(!enemy&&p.guns.pistol<10)game.lobbyAction(p,{type:'reload'});
  if(!p.guns.pistol&&!p.reserve&&d<1.4)game.lobbyAction(p,{type:'melee'});
- game.lobbyAction(p,{type:'input',x:walking?Math.cos(theta):0,y:walking?Math.sin(theta):0,a:aim,fire:!!enemy});
+ // Back away while firing when the full crowd reaches the ballroom doorway.
+ const retreat=courts&&game.ballroomReleased&&W.level(p.x)===2&&d<5;
+ game.lobbyAction(p,{type:'input',x:retreat?-Math.cos(aim):walking?Math.cos(theta):0,y:retreat?-Math.sin(aim):walking?Math.sin(theta):0,a:aim,fire:!!enemy});
  game.step(TICK);
 }
 if(courts){
@@ -95,6 +97,7 @@ assert(game.kills>10);
   assert(map.passage(player,room.stage)===link||map.route(player,link,room.stage).length);
   const hp=player.hp;
   use(player,link);
+  if(link.stairs)assert.equal(player.aim,Math.PI/2);
   if(link.jump){
    const bin=map.neighborhood.dumpster;
    assert.equal(player.x,bin.x);assert.equal(player.y,bin.y);
@@ -152,6 +155,9 @@ assert(game.kills>10);
  assert(!map.passage(club.jump,2));
  assert(map.solid(club.glass.x,club.glass.y,2));
  assert.equal(map.rooms[map.roomAt(club.breaker.x,club.breaker.y)].name,'ELECTRICAL');
+ assert.equal(map.roofAt(map.links[2].x,map.links[2].y).name,'GRAND ATRIUM');
+ assert(map.neighborhood.lots.length>=36&&map.neighborhood.lamps.length>=24);
+ assert(club.interiors.flat().length>=42);
  // Scout waits upstairs through the blackout while Lead finds the breaker.
  travel(b,map.links[0]);travel(b,map.links[2]);
  const waiting={x:club.ballroom.x+32.5,y:club.ballroom.y+9.5};
@@ -182,21 +188,30 @@ assert(game.kills>10);
  room.noise(b);
  assert(swarm.every(z=>!z.alert));
  assert(map.route(b,club.forward[2],2).length);
+ // Return to the service stairs before the power comes on.
+ Object.assign(b,{x:club.forward[2].x,y:club.forward[2].y});
  for(const link of club.forward){
   assert.equal(map.objective(a,room.stage),link===club.forward[1]?club.restore:link);
   travel(a,link);
   if(link.breaker){
    assert(room.frame(b).clubPower);
    assert.equal(room.frame(b).alarmAge,0);
-   assert(swarm.every(z=>z.alert));
+   room.noise(b);
+   const positions=swarm.map(z=>[z.x,z.y]);
+   for(let i=0;i<60;i++)for(const z of swarm)room.zombieStep(z,TICK,[a,b]);
+   assert.deepEqual(swarm.map(z=>[z.x,z.y]),positions);
+   assert(!room.ballroomReleased&&swarm.every(z=>!z.alert));
+   Object.assign(b,waiting);
+   room.step(TICK);
+   assert(room.ballroomReleased&&swarm.every(z=>z.alert));
    assert(club.powerDoors.every(d=>!map.solid(d.x,d.y,2)));
    const lead=swarm[0],distance=Math.hypot(b.x-lead.x,b.y-lead.y);
    room.zombieStep(lead,TICK,[a,b]);
    assert(Math.hypot(b.x-lead.x,b.y-lead.y)<distance);
    assert(map.route(b,club.jump,2).some(q=>map.roofAt(q.x,q.y)===club.ballroom));
-   // With nobody left upstairs, the leading group follows the alarm down to B1.
-   for(let i=0;i<30*15&&map.level(lead.x)===2;i++)room.zombieStep(lead,TICK,[a]);
-   assert.equal(map.level(lead.x),3);
+   // Losing sight of the squad never sends guests down the stairs.
+   for(let i=0;i<30;i++)room.zombieStep(lead,TICK,[a]);
+   assert.equal(map.level(lead.x),2);
    assert.equal(room.zombies.filter(z=>z.ballroom).length,swarm.length);
    assert(map.sightAt(b.x).daylight);
    assert.equal(map.objective(b,2),club.jump);
@@ -397,6 +412,30 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
  map.setRoadblocks(next);
  assert.deepEqual(site.barriers,room.world.neighborhood.barriers);
  console.log('PASS: all',site.layouts,'roadblock layouts and session changes.');
+}
+
+// Each open ballroom threshold has its own four-tile approach.
+for(let i=0;i<3;i++){
+ const room=new Game(),p=room.join('Scout','').p;
+ room.lobbyAction(p,{type:'mission',courts:true});
+ room.start();room.stage=2;room.fillBallroom();
+ const club=room.world.neighborhood.club,d=club.ballroomDoors[i];
+ const approach=distance=>{
+  p.x=d.x+d.w/2+(d.w===1?(d.x<club.ballroom.x?-distance:distance):0);
+  p.y=d.y+d.h/2-(d.h===1?distance:0);
+  room.checkBallroom([p]);
+ };
+ approach(3);
+ assert(!room.ballroomReleased);
+ room.enterFloor(p,club.breaker);
+ // A player already at the door when a teammate restores power also counts.
+ assert(room.ballroomReleased);
+ room.start();room.stage=2;room.fillBallroom();
+ assert(!room.ballroomReleased);
+ room.enterFloor(p,club.breaker);
+ approach(4.1);assert(!room.ballroomReleased);
+ approach(4);assert(room.ballroomReleased);
+ assert(room.zombies.filter(z=>z.ballroom).every(z=>z.alert));
 }
 
 // Shooting clears low cover. Walking, reaching and staircase access do not.

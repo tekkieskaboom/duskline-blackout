@@ -32,7 +32,7 @@ class Game{
   this.world=W;this.skipCutscenes=false;this.players=new Map();this.phase='lobby';this.host=null;this.counter=0;this.tick=0;this.resetWorld();
  }
  resetWorld(){
-  this.world.setClubPower(false);this.alarmAt=null;
+  this.world.setClubPower(false);this.alarmAt=null;this.ballroomReleased=false;
   if(this.world.courts)this.world.neighborhood.club.outageKnown=false;
   this.departing=false;this.batterySeen=false;this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
   this.tier=tiers[0];this.packReadyAt=0;this.axes=[];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
@@ -296,6 +296,12 @@ class Game{
   for(let i=0;i<this.fighters().length-1;i++){
    packs[i].forEach(([x,y],j)=>this.spawn(x+.5,y+.5,j===5?2:(j+i)%3===0?1:0));
   }
+  if(this.world.courts){
+   for(const [x,y] of [[6,69],[23,73],[18,77],[31,83],[39,86],[10,90],[5,98],[20,104],[16,113],[32,123],
+    [53,70],[69,79],[57,87],[71,97],[78,113],[66,121],[72,125],[55,130]]){
+    this.spawn(x+.5,y+.5,y%5===0?2:x%3===0?1:0,false,undefined,undefined,90);
+   }
+  }
   this.event('notice',7,8,this.world.courts?'Search buildings and garages for a working car battery.':'Find the security card. Follow the amber route.');
  }
  fighters(){
@@ -341,13 +347,13 @@ class Game{
   const occupied=new Set(players.map(p=>w.roofAt(p.x,p.y)));
   const routes=alive.map(p=>w.field(p.x,p.y,this.stage));
   const floors=new Set(alive.map(p=>w.level(p.x)));
-  // Large squads can already start at the normal cap of 70 on the street.
-  const limit=82;
+  // Leave room for arrivals in the expanded southern districts.
+  const limit=floor=>floor?82:102;
   const groups=[];
   for(const r of [...lots,...club.interiors.flat()]){
    const floor=w.level(r.x);
    if(!floors.has(floor)||occupied.has(r)||r===club.ballroom||r===club.balcony)continue;
-   if(this.zombies.filter(z=>w.level(z.x)===floor).length>=limit)continue;
+   if(this.zombies.filter(z=>w.level(z.x)===floor).length>=limit(floor))continue;
    const spots=[];
    for(let j=1;j<r.h-1;j++)for(let i=1;i<r.w-1;i++){
     const x=r.x+i+.5,y=r.y+j+.5;
@@ -368,7 +374,7 @@ class Game{
     if(w.links.some(link=>dist(link,point)<3)||this.zombies.some(z=>dist(z,point)<1.5))continue;
     const uniforms=club.guards[floor-1];
     const uniform=floor?uniforms[crypto.randomInt(uniforms.length)][2]:undefined;
-    if(!this.spawn(x,y,crypto.randomInt(4)===0?1:0,false,undefined,uniform,limit))break;
+    if(!this.spawn(x,y,crypto.randomInt(4)===0?1:0,false,undefined,uniform,limit(floor)))break;
     remaining--;
     if(spots.length)groups.push({floor,spots});
     break;
@@ -391,12 +397,13 @@ class Game{
   if(link.breaker){
    this.world.setClubPower(true);
    this.alarmAt=this.elapsed;
-   for(const z of this.zombies)if(z.ballroom)z.alert=true;
+   this.checkBallroom(this.fighters());
    this.event('repair',p.x,p.y);
    this.event('notice',p.x,p.y,'Power restored. Ballroom doors open. Escape through Room 202 on 2F.');
    return;
   }
   p.x=link.tx;p.y=link.ty;p.interact=.6;
+  if(link.stairs)p.aim=p.input.a=Math.PI/2;
   if(link.jump){
    p.landingUntil=this.elapsed+.62;
    this.event('balconyJump',p.x,p.y,'',{actor:p.id});
@@ -407,7 +414,7 @@ class Game{
   if(this.world.courts){
    if(n===2)this.fillBallroom();
    const guards=this.world.neighborhood.club.guards[n-1];
-   guards.slice(0,2+this.fighters().length).forEach(([x,y,uniform],i)=>this.placeResident(x,y,i%3===1?1:0,uniform));
+   guards.slice(0,Math.min(6,2+this.fighters().length)).concat(guards.slice(6)).forEach(([x,y,uniform],i)=>this.placeResident(x,y,i%3===1?1:0,uniform));
    return;
   }
   const ambush=n===1?
@@ -497,7 +504,7 @@ class Game{
  reload(p){const g=GUNS[p.weapon];if(p.rl<=0&&p.reserve>0&&p.guns[p.weapon]<g.cap){p.rl=g.reload*(!this.world.courts&&p.role===3?.65:1);this.event('reload',p.x,p.y);}}
  noise(p){
   for(const z of this.zombies){
-   if((z.ballroom&&this.alarmAt===null)||z.alert||this.world.level(p.x)!==this.world.level(z.x)||dist(z,p)>=13)continue;
+   if((z.ballroom&&!this.ballroomReleased)||z.alert||this.world.level(p.x)!==this.world.level(z.x)||dist(z,p)>=13)continue;
    if(z.rise===-1&&this.world.field(p.x,p.y,this.stage)[this.world.cell(z.x,z.y)]<0)continue;
    z.alert=true;
   }
@@ -536,26 +543,20 @@ class Game{
    this.event('notice',p.x,p.y,p.name+' is down!');
   }
  }
- // Lead pursuers can descend the service stairs. The rest fan out near
- // the ballroom exit, leaving the stair arrival point clear for returning players.
- alarmTarget(z,alive){
-  if(!z.ballroom||this.world.level(z.x)!==2||!alive.some(p=>this.world.level(p.x)===3))return null;
-  const club=this.world.neighborhood.club,stairs=club.forward[2];
-  if(z.ballroom%5===1){
-   if(dist(z,stairs)>.72)return stairs;
-   if(!this.zombies.some(o=>o!==z&&dist(o,club.up)<.8)){
-    z.x=stairs.tx;z.y=stairs.ty;z.cd=.65;
-   }
-   return null;
-  }
-  // Keep the rear ranks in the ballroom until someone returns upstairs.
-  // A smaller group spills into the landing without surrounding the stair tile.
-  if(z.ballroom%3!==0)return null;
-  const point={x:club.ballroom.x+32.5+z.ballroom%5,y:club.ballroom.y+7.5+Math.floor(z.ballroom/10)};
-  return dist(z,point)>.6?point:null;
+ // The glass opens with power, but guests wait for someone at a threshold.
+ checkBallroom(alive){
+  if(this.ballroomReleased||this.alarmAt===null)return;
+  const w=this.world,club=w.neighborhood.club;
+  const close=alive.some(p=>w.level(p.x)===2&&club.ballroomDoors.some(d=>{
+   const x=clamp(p.x,d.x+.5,d.x+d.w-.5),y=clamp(p.y,d.y+.5,d.y+d.h-.5);
+   return Math.hypot(p.x-x,p.y-y)<=4&&w.canSee(p.x,p.y,x,y,this.stage);
+  }));
+  if(!close)return;
+  this.ballroomReleased=true;
+  for(const z of this.zombies)if(z.ballroom)z.alert=true;
  }
  zombieStep(z,dt,alive){
-  if(z.ballroom&&this.alarmAt===null)return;
+  if(z.ballroom&&!this.ballroomReleased)return;
   z.cd-=dt;
   const knocked=z.knockdown>1e-8;
   z.stun=Math.max(0,z.stun-dt);
@@ -590,11 +591,9 @@ class Game{
    const cost=this.world.field(p.x,p.y,this.stage)[this.world.cell(z.x,z.y)];
    if(cost>=0&&cost+d*.1<best){best=cost+d*.1;target=p;}
   }
-  const pursuing=!!target;
-  if(!target)target=this.alarmTarget(z,alive);
   if(!target)return;
   z.alert=true;
-  if(pursuing&&dist(z,target)<.82&&!this.wall(z,target)){
+  if(dist(z,target)<.82&&!this.wall(z,target)){
    if(z.cd<=0){this.hurt(target,[14,10,28][z.type],z.id);z.cd=.83;}return;
   }
   const dest=this.wall(z,target)?this.world.route(z,target,this.stage,1)[0]||target:target;
@@ -707,6 +706,7 @@ class Game{
   for(let i=this.pending.length-1;i>=0;i--){
    if(this.pending[i].at<=this.elapsed+1e-8)this.resolveSpecial(this.pending.splice(i,1)[0]);
   }
+  if(club)this.checkBallroom(alive);
   this.stepAxes(dt);
   for(const z of this.zombies)if(z.hp>0)this.zombieStep(z,dt,alive);
   this.zombies=this.zombies.filter(z=>z.hp>0);

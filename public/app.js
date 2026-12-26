@@ -337,7 +337,12 @@ function updateVisual(m){
  receivedAt=performance.now();
  let alive=new Set();for(const p of m.players){alive.add(p[0]);let v=playerVisual.get(p[0]);if(!v){v={x:p[2],y:p[3],data:p};playerVisual.set(p[0],v);}target(v,p[2],p[3]);v.data=p;
  if(p[0]===myId){
-  if(p[5]!==2&&world.level(camera.x)!==world.level(p[2])){camera.x=p[2];camera.y=p[3];lastMini=0;}
+  if(p[5]!==2&&world.level(camera.x)!==world.level(p[2])){
+   if(world.courts&&world.links.some(o=>o.stairs&&world.level(o.x)===world.level(camera.x)&&world.level(o.tx)===world.level(p[2]))){
+    aim=Math.PI/2;mouse.x=cw*.5;mouse.y=ch*.72;
+   }
+   camera.x=p[2];camera.y=p[3];lastMini=0;
+  }
   const dt=Math.min(.2,Math.max(0,(receivedAt-(m.inputAt||receivedAt))/1000));
   const lead=Math.max(0,dt-(m.inputAge||0)/30);
   v.errX=p[2]+(m.vx||0)*lead-v.x;v.errY=p[3]+(m.vy||0)*lead-v.y;
@@ -919,6 +924,12 @@ function streetBuilding(c,lot,tile,plaque){
   122:['lap','#798954','#ecd9ad','#42392c','#74412e']
  };
  const shops={
+  CLINIC:['tile','#e6dbbb','#b34234','#394854'],
+  MARKET:['brick','#bd6743','#f2d679','#225546'],
+  LIBRARY:['brick','#854435','#ffe2ab','#43374c'],
+  BAKERY:['lap','#bf7653','#fdd8a4','#643449'],
+  CAFE:['timber','#447269','#ebca88','#412f35'],
+  FLORIST:['lap','#627c53','#ffddce','#553951'],
   LAUNDRY:['tile','#428f96','#a7e3df','#164257'],
   PIZZA:['brick','#a44630','#f9d394','#532225'],
   SECURITY:['panel','#3c5778','#e2b759','#162b42'],
@@ -927,7 +938,8 @@ function streetBuilding(c,lot,tile,plaque){
   'AUTO SHOP':['panel','#993a28','#ded1ac','#263644'],
   'BOAT WORKS':['lap','#2c6f85','#a8dcde','#183748']
  };
- const home=homes[name],adjacent=homes[name.slice(0,-1)];
+ const house=id=>homes[id]||(/^1[2-4]\d$/.test(id)?homes[Object.keys(homes)[Number(id)%7]]:null);
+ const home=house(name),adjacent=house(name.slice(0,-1));
  const [material,wall,trim,roof,rug]=home||shops[name]||adjacent||['panel','#627983','#ccdbd6','#394351'];
  const back=dy===y?y+h-1:y,mid=x+w/2;
  const fill=(...args)=>box(c,...args),dot=(...args)=>oval(c,...args);
@@ -1293,6 +1305,7 @@ function paintCourts(c,rnd){
  // Stop lines face approaching lanes. The signs sit on the curb.
  for(const [x,y,angle] of [[14.4,17.5,0],[20.6,12.5,2],[14.4,29.5,0],[20.6,24.5,2],
    [35.4,17.6,0],[49.5,18.6,0],[55.5,13.5,2],[63.5,18.6,0],[68.5,13.5,2],
+   [14.4,80.5,0],[35.5,93.5,0],[14.4,107.5,0],[35.5,128.5,2],[55.5,76.5,2],[77.5,103.5,0],[55.5,113.5,2],[77.5,128.5,2],
    [14.4,57.5,0],[20.6,52.5,2],[35.5,57.5,0],[55.5,53.5,2],[77.5,58.5,0]]){
   c.save();c.translate(x,y);c.rotate(angle*Math.PI/2);
   fill(-.33,-2.35,.13,1.76,'#f6f1dad6');c.restore();
@@ -1469,6 +1482,17 @@ function paintCourts(c,rnd){
  for(const o of world.props){
   if(o.paint||o.kind==='van'){streetVehicle(c,o);continue;}
   outdoorProp(c,o,rnd);
+ }
+ for(const f of site.shopFixtures)clubFixture(c,f,rnd);
+ for(const {x,y} of site.lamps){
+  const d=x<45?1:-1,u=x+d*.72;
+  stroke(x,y,x+.85,y+.52,'#0b0d1b66',.16);
+  dot(x,y,.23,.14,'#141920');
+  fill(x-.1,y-1.95,.2,1.95,clubGradient(c,x-.1,0,x+.1,0,'#161c25','#98acb1','#26333d'));
+  stroke(x,y-1.72,u,y-2.12,'#27343b',.12);
+  stroke(x,y-1.94,u,y-2.12,'#97abaf',.062);
+  dot(u,y-2.11,.36,.19,'#172332');dot(u,y-2.04,.28,.105,'#ffebb6');
+  glow(c,u,y-2.04,.84,'#ffdc7999');
  }
  for(const l of world.lights)glow(c,l.x,l.y,4.2,'#ffbf6254');
 }
@@ -1767,8 +1791,8 @@ function clubFixture(c,o,rnd){
   const wood=kind==='bookcase'||kind==='buffet',metal=kind==='locker'||kind==='rack';
   const rise=metal||kind==='bookcase'?.55:.33;
   slab(0,0,w,h,rise,wood?'#895736':metal?'#516875':'#999383',wood?'#633620':'#43545d');
-  for(let i=0;i<Math.max(w,h);i++){
-   c.save();c.translate(w===1?.5:i+.5,h===1?.5-rise:i+.5-rise);
+  for(let i=0;i<w*h;i++){
+   c.save();c.translate(i%w+.5,Math.floor(i/w)+.5-rise);
    if(w===1)c.rotate(Math.PI/2);
    if(kind==='bookcase'){
     fill(-.48,-.35,.96,.72,'#392422');
@@ -1844,6 +1868,14 @@ function clubFixture(c,o,rnd){
   slab(.58,.78,.61,.68,.4,'#f9ecd1','#604731');
   for(let j=0;j<4;j++)fill(.66,.49+j*.11,.38,.035,'#535764');
   disc(1.43,.61,.16,.14,.13,'#fef2cd','#ae845e');dot(1.43,.48,.11,.1,'#422916');
+ }else if(kind==='billiards'){
+  slab(0,0,w,h,.38,vert(-.38,1.62,'#b77d41','#6f3721'),'#64321e');
+  fill(.16,-.22,w-.32,h-.32,vert(-.22,1.46,'#135246','#21816a'));
+  for(const x of [.16,w/2,w-.16])for(const y of [-.22,h-.54])dot(x,y,.115,.115,'#090f15');
+  line(c,.3,1.09,1.48,.73,'#efcc88',.047);
+  for(const [x,y,col] of [[1.59,.69,'#ffffff'],[2.78,.51,'#f04f3a'],[3,.41,'#ffcf3d'],[3,.65,'#1641aa'],[3.22,.52,'#120c14']]){
+   dot(x+.03,y+.04,.114,.1,'#082427');dot(x,y,.098,.098,col);dot(x-.03,y-.03,.03,.03,'#ffffff');
+  }
  }else if(kind==='banquet'){
   for(const i of [.02,1.46])for(const j of [.02,1.46]){
    slab(i,j,.52,.52,.24,'#ad4842','#59212c');
@@ -2040,6 +2072,9 @@ function paintClub(c,n,rnd){
  }
  for(const r of world.rooms)if(world.level(r.x)===n){
   const {x,y,w,h,name}=r;
+  if(name==='GRAND ATRIUM')clubRug(c,x+6,y+1,5,h-2,false);
+  if(['PALM LOUNGE','MEMBERS HALL','GUEST LIBRARY','BRIDAL SALON'].includes(name))
+   clubRug(c,x+1.5,y+3,w-3,h-5,name!=='BRIDAL SALON');
   if(name==='BOARDROOM'||name==='CONFERENCE ROOM')clubRug(c,x+1.3,y+2.8,w-2.6,6.6,name==='BOARDROOM');
   if(name==='MEETING ROOM')for(const offset of [1.4,9.4])clubRug(c,x+offset,y+3.3,5.2,6.4,true);
   if(name.startsWith('GUEST BEDROOM'))clubRug(c,x+1,y+3.4,w-2,6.2,x%3===1);
@@ -2163,8 +2198,8 @@ function floorWidth(bounds){
  return road&&!bounds.x?road.x+road.length:bounds.w;
 }
 function buildFloor(n){
- // Cache each level separately, with a smaller raster for service floors.
- const bounds=world.levels[n],S=n?(world.courts?36:32):44;
+ // Keep the expanded outdoor cache below 4096 pixels on either axis.
+ const bounds=world.levels[n],S=world.courts?30:n?32:44;
  const canvas=document.createElement('canvas');canvas.width=floorWidth(bounds)*S;canvas.height=(bounds.h||world.H)*S;
  const c=canvas.getContext('2d');c.scale(S,S);c.translate(-bounds.x,0);box(c,0,0,world.W,world.H,'#060c11');
  let seed=423;const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
@@ -3110,8 +3145,8 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
    // A render-only step onto the landing. Live movement or combat takes over immediately.
    if(v.moving||pose(v,false,now,v.data[12])[0])passageFade.motion=false;
    else{
-    const t=passageProgress(now),lift=(passageFade.up?1:-1)*.62*(1-t);
-    sprite={...v,y:v.y+lift,moving:true,gait:t*12,travelAngle:passageFade.up?-Math.PI/2:Math.PI/2};
+    const t=passageProgress(now),lift=-(passageFade.up?.78:.62)*(1-t);
+    sprite={...v,y:v.y+lift,moving:true,gait:t*12,travelAngle:Math.PI/2};
    }
   }
   actor(c,sprite,v.data.length<=8,now,v===me,alpha);
