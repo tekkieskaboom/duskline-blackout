@@ -183,22 +183,23 @@ mockEnv.DuskAudio.setVolume('music',80);assert.equal(writes,1);
  vm.runInNewContext(audioSource.replace('return{init,setConnected,effect,',
   'ctx=clock;note=record;pan=()=>null;return{schedule,position:()=>[step,next],init,setConnected,effect,'),test);
  const a=test.DuskAudio;
- for(const [area,bpm,barsize] of [['courts',54,16],['club',72,12],['courts',54,16]]){
+ for(const [area,bpm,barsize] of [['courts',54,16],['club',72,12],['swarm',104,12],['courts',54,16]]){
   notes.length=0;
   a.setPeriod(0,area);
   a.schedule();
   const [step,next]=a.position();
   assert.equal(step,1);
   assert(Math.abs(next-clock.currentTime-.05-15/bpm)<1e-8);
-  assert.equal(notes[0][2],440*2**(((area==='club'?38:40)-69)/12));
+  assert.equal(notes[0][2],440*2**(((area==='courts'?40:38)-69)/12));
   for(let i=1;i<barsize*32;i++){
    const cursor=a.position();
    a.setPeriod(i%5,area);
    assert.deepEqual(a.position(),cursor);
-   clock.currentTime=cursor[1]-.01;
+   clock.currentTime=cursor[1]-.06; // Keep only one step in the 190 ms scheduling window.
    a.schedule();
   }
   assert.equal(a.position()[0],barsize*32);
+  if(area==='swarm')assert(notes.some(([, ,f,,,,end])=>f===105&&end===42));
   assert(notes.every(([,time,f,len,v,,end,attack])=>
    Number.isFinite(time)&&f>0&&end>0&&len>attack&&attack>0&&v>0&&v<.08));
  }

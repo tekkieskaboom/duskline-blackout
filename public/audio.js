@@ -307,18 +307,42 @@ window.DuskAudio=(()=>{
   if(i===0&&bar%32>=16&&bar%2===0)
    note(pan(musicBus,-.26),t,hz(ch[2]+12),d*18,.022,'sine',hz(ch[2]+12),d*3,.44);
  }
+ // The ballroom opens on a downbeat. Keep the piano theme over a
+ // galloping cello figure, with rising violins answering every four bars.
+ function swarmStep(t,n,d){
+  clubStep(t,n,d);
+  const i=n%12,bar=Math.floor(n/12),ch=gallery[bar%16];
+  if(i===0||i===6&&bar%2===1){
+   note(musicBus,t,105,d*5,i===0?.075:.046,'sine',42,.012,.08);
+  }
+  if(i%2===0){
+   const line=bar%4===3?[0,2,1,2,1,3]:[0,1,2,1,0,2];
+   const voice=line[i/2],f=hz(ch[voice]-(voice?12:0));
+   note(pan(musicBus,-.23),t,f,d*2.65,i%4===0?.061:.041,strings,f*.995,.025,.3);
+  }
+  if(bar%4===2&&i===0){
+   const f=hz(ch[2]+12);
+   note(pan(musicBus,.24),t,f,d*14,.032,strings,f*1.004,d*6,.67);
+  }
+  if(bar%4===3&&i%3===0){
+   const f=hz(ch[[1,2,3,2][i/3]]+12);
+   note(pan(musicBus,.24),t,f,d*4,.033,strings,f,.038,.35);
+  }
+ }
  const areaMusic={
   courts:{play:courtsStep,interval:15/54},
-  club:{play:clubStep,interval:15/72}
+  club:{play:clubStep,interval:15/72},
+  swarm:{play:swarmStep,interval:15/104}
  };
  let area=null;
  function schedule(){
   if(ctx.state!=='running')return;
   const t=ctx.currentTime;
   if(next<t)next=t+.02;
+  const track=areaMusic[area];
+  const d=track?.interval??(mission>=0?15/(mission===3?150:mission===4?142:126):.215);
+  const play=track?.play??(mission>=0?score:barStep);
   while(next<t+.19){
-   const d=area==='courts'?15/54:area==='club'?15/72:mission>=0?15/(mission===3?150:mission===4?142:126):.215;
-   const play=area==='courts'?courtsStep:area==='club'?clubStep:mission>=0?score:barStep;
    if(music)play(next,step,d);
    next+=d;step++;
   }
@@ -414,8 +438,7 @@ window.DuskAudio=(()=>{
  }
  function setPeriod(period,location=null){
   const stage=typeof period==='number'?period:-1;
-  // Let the last notes decay over the next entrance. Power and mission
-  // changes within one area leave the playhead alone.
+  // Let notes decay over a cue change. Stairs and mission stages keep the beat.
   if(location||area){
    const changed=area!==location;
    area=location;mission=stage;night=stage>=3;
