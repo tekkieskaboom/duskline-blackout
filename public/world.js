@@ -142,7 +142,9 @@
   lot(21,31,11,8,'PIZZA',26,-1);
   lot(56,3,7,8,'112',59);lot(69,2,5,7,'114A',70,1,true);
   // Solid facade and walkable portico. Only the main doors lead inside.
-  rect(75,3,10,7,0);rect(75,10,10,3,2);
+  site.clubFootprint=[[75,1,10,9],[85,1,4,5]];
+  for(const section of site.clubFootprint)rect(...section,0);
+  rect(75,10,10,3,2);
   lot(56,19,8,7,'116',59,-1);lot(70,19,11,6,'118',74,-1);
   // Side entrances and attached garages have interior connecting doors.
   for(const a of [[9,6,2,2],[29,6,2,2],[5,23,2,1],[12,34,1,2],[31,34,1,2],[63,22,1,2]])entry(...a,a[3]>1);
@@ -163,7 +165,7 @@
   asset('swings',23,19,4,1);asset('slide',30,20,2,3);
   asset('table',58,31,2,1);asset('table',7,5,2,1);asset('table',24,34,2,1);
   for(const [x,y] of [[6,8],[17,12],[17,27],[7,34],[7,20],[25,20],[35,8],[40,28],[42,35],[50,28],[53,16],[61,33],[67,13],[80,10]])lights.push({x,y});
-  const zones=[[2,3,12,8,'104 / CEDAR'],[15,2,5,42,'CEDAR AVE'],[2,18,11,6,'LAUNDRY'],[3,31,10,9,'GUARD OFFICE'],[34,2,10,10,'POWER COURT'],[22,18,12,6,'PLAYGROUND'],[21,31,11,8,'PIZZA SHOP'],[36,20,9,19,'CAR PARK'],[47,1,9,44,'MARKET ST'],[56,14,28,4,'MURAL LANE'],[75,3,10,10,'COUNTRY CLUB'],[57,29,7,7,'LAKE GAZEBO'],[21,2,13,8,'108 / CEDAR'],[56,3,7,8,'112 / MARKET'],[69,3,5,8,'114 / GARAGE'],[56,19,8,7,'116 / MURAL'],[70,19,11,6,'118 / MURAL']];
+  const zones=[[2,3,12,8,'104 / CEDAR'],[15,2,5,42,'CEDAR AVE'],[2,18,11,6,'LAUNDRY'],[3,31,10,9,'GUARD OFFICE'],[34,2,10,10,'POWER COURT'],[22,18,12,6,'PLAYGROUND'],[21,31,11,8,'PIZZA SHOP'],[36,20,9,19,'CAR PARK'],[47,1,9,44,'MARKET ST'],[56,14,28,4,'MURAL LANE'],[75,1,10,12,'COUNTRY CLUB'],[57,29,7,7,'LAKE GAZEBO'],[21,2,13,8,'108 / CEDAR'],[56,3,7,8,'112 / MARKET'],[69,3,5,8,'114 / GARAGE'],[56,19,8,7,'116 / MURAL'],[70,19,11,6,'118 / MURAL']];
   for(const [x,y,w,h,name] of zones)rooms.push({x,y,w,h,name});
   // Mural Lane continues past the town boundary to a roadside repair shop.
   rect(85,6,20,17,4);road(83,14,22,4);rect(105,13,1,6,0);
