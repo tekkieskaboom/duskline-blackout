@@ -1522,7 +1522,7 @@ function clubStairs(c,up,service){
  // One continuous railing sits on the rim. The stair cheeks taper
  // toward the back so the depth stays visible through the balusters.
  const rim=1.95,back=-2.86,front=.91;
- const half=t=>up?1.43+.36*t:.88+.91*t;
+ const half=t=>up?1.13+.66*t:.88+.91*t;
  const y=t=>back+.08+(front-back-.08)*(.62*t+.38*t*t);
  fill(-rim+.14,back+.15,2*rim+.2,front-back+.15,'#060a1166');
  fill(-rim,back,2*rim,front-back+.13,dark);
@@ -1530,10 +1530,10 @@ function clubStairs(c,up,service){
   const side=clubGradient(c,d*rim,0,d*half(0),0,wood,dark,'#090c15');
   panel(side,[d*rim,back],[d*half(0),back],[d*half(1),front],[d*rim,front]);
  }
- const count=8;
+ const count=up?7:8,tread=up?.46:.81;
  for(let j=0;j<count;j++){
   const t=j/count,a=half(t),b=half(t+1/count);
-  const top=y(t),bottom=y(t+1/count),mid=top+(bottom-top)*(up?.56:.81);
+  const top=y(t),bottom=y(t+1/count),mid=top+(bottom-top)*tread;
   panel(clubGradient(c,0,top,0,mid,service?'#425461':'#936048',service?'#91a8ac':'#deb580'),[-a,top],[a,top],[b,mid],[-b,mid]);
   fill(-b,mid,b*2,bottom-mid+.012,clubGradient(c,0,mid,0,bottom,dark,wood,dark));
   if(service){
@@ -1544,16 +1544,27 @@ function clubStairs(c,up,service){
    fill(-b*.62,mid,b*1.24,bottom-mid,'#511926');
    for(const d of [-1,1])edge(d*a*.52,top,d*b*.52,bottom,'#d4a058',.037);
   }
-  edge(-b,mid,b,mid,service?'#bfd8dc':'#eac088',.036);
+  if(up){
+   // A projecting lip casts a narrow shadow over each vertical face.
+   const face=clubGradient(c,0,mid,0,bottom,'#050611ed','#08061183','#08061118','#070610a6');
+   fill(-b,mid,b*2,bottom-mid,face);
+   const shade=clubGradient(c,-b,0,b,0,'#060815aa','#09091600','#09091600','#060815aa');
+   fill(-b,top,b*2,bottom-top,shade);
+   edge(-b,mid-.025,b,mid-.025,service?'#e1f9ff':'#ffdf98',.051);
+  }else edge(-b,mid,b,mid,service?'#bfd8dc':'#eac088',.036);
  }
  // Light catches the rising flight. The descending flight falls into shadow.
  fill(-rim,back,2*rim,front-back,up?
-  grad('#ffdda029','#00000000','#10070830'):
+  grad(service?'#b6edff69':'#ffdf9066','#00000000','#08091472'):
   grad('#030611ed','#09101a9e','#0d121600'));
  for(const d of [-1,1]){
   for(let j=0;j<count;j++){
    const t=j/count,k=(j+1)/count;
-   edge(d*half(t),y(t),d*half(k),y(k),'#080c14aa',.09);
+   if(up){
+    const lip=y(t)+(y(k)-y(t))*tread;
+    edge(d*half(t),y(t),d*half(k),lip,metal,.055);
+    edge(d*half(k),lip,d*half(k),y(k),dark,.065);
+   }else edge(d*half(t),y(t),d*half(k),y(k),'#080c14aa',.09);
   }
  }
  function guard(x,y,u,v){
@@ -1578,6 +1589,7 @@ function clubStairs(c,up,service){
  }
  guard(-rim,back,rim,back);
  for(const side of [-rim,rim])guard(side,back,side,front);
+ if(up)for(const d of [-1,1])edge(d*.29,-.25,0,-.50,'#100d18',.145);
  for(const d of [-1,1])edge(d*.29,-.27,0,up?-.52:-.02,'#fff1c9',.075);
  fill(-1.5,.91,3,.095,'#7fffd4');glow(c,0,.93,1.4,'#57ffd139');
 }
