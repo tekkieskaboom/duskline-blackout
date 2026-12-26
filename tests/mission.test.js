@@ -93,7 +93,18 @@ assert(game.kills>10);
  };
  const travel=(player,link)=>{
   assert(map.passage(player,room.stage)===link||map.route(player,link,room.stage).length);
+  const hp=player.hp;
   use(player,link);
+  if(link.jump){
+   const bin=map.neighborhood.dumpster;
+   assert.equal(player.x,bin.x);assert.equal(player.y,bin.y);
+   assert.equal(player.hp,hp);
+   assert(room.frame(player).landing);
+   assert(map.solid(bin.x-1,bin.y,2)&&map.solid(bin.x+1,bin.y,2));
+   assert(!map.blocked(bin.x,bin.y+1,.27,2));
+   for(let i=0;i<20;i++)room.step(TICK);
+   assert(!room.frame(player).landing);
+  }
   if(link.breaker){
    assert(map.neighborhood.club.powered);
    assert.equal(player.x,link.x);assert.equal(player.y,link.y);
@@ -151,7 +162,12 @@ assert(game.kills>10);
  assert(!map.route(b,swarm[0],2).length);
  assert(map.route(b,club.forward[2],2).length);
  assert.equal(map.rooms[map.roomAt(club.glass.x+1,club.glass.y-1)].name,'GUEST BEDROOM 202');
+ assert.equal(map.objective(b,2),club.inspect);
+ room.step(TICK);assert(!room.frame(a).outageKnown);
  Object.assign(b,waiting);
+ room.step(TICK);
+ assert(room.frame(a).outageKnown&&room.frame(b).outageKnown);
+ assert.equal(map.objective(b,2),club.forward[2]);
  assert(!map.route(b,club.jump,2).length);
  assert(!map.sightAt(b.x).daylight);
  room.noise(b);
@@ -203,7 +219,7 @@ assert(game.kills>10);
  assert.equal(room.zombies.length,count);
  use(b,map.goals[3]);assert.equal(room.phase,'cutscene');
  room.start();assert(!club.powered);assert(club.powerDoors.every(d=>map.solid(d.x,d.y,2)));
- assert.equal(room.frame(a).alarmAge,null);
+ assert.equal(room.frame(a).alarmAge,null);assert(!room.frame(a).outageKnown);
  console.log('PASS: split squad, shared provisions, return doors and late boarding.');
 }
 // Roofs are local to each viewer and never reveal the adjoining garage.

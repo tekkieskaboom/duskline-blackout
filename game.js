@@ -33,6 +33,7 @@ class Game{
  }
  resetWorld(){
   this.world.setClubPower(false);this.alarmAt=null;
+  if(this.world.courts)this.world.neighborhood.club.outageKnown=false;
   this.departing=false;this.batterySeen=false;this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
   this.tier=tiers[0];this.packReadyAt=0;this.axes=[];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
   this.zombies=[];this.loot=this.world.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
@@ -46,7 +47,7 @@ class Game{
   const p={id,role,name:String(name||NAMES[(id-1)%5]).trim().slice(0,20)||'Survivor',color:COLORS[(id-1)%5],connected:true,last:Date.now(),ready:false,x:24+(id%3-1)*.8,y:19+(id%2)*.8};
   this.resetPlayer(p);this.players.set(token,p);if(!this.host)this.host=p.id;return{token,p};
  }
- resetPlayer(p){Object.assign(p,{boarded:false,hp:100,stamina:100,rest:0,winded:false,sprinting:false,down:false,dead:false,bleed:0,x:6+(p.id%3)*.8,y:8+(p.id%2)*.9,aim:0,guns:{pistol:18},weapon:'pistol',reserve:74,meds:this.world.courts&&p.role===0?2:1,special:0,rolling:0,rollCD:0,rollAngle:0,kills:0,cd:0,rl:0,interact:0,input:{x:0,y:0,a:0,fire:false},lastAttack:0});}
+ resetPlayer(p){Object.assign(p,{landingUntil:0,boarded:false,hp:100,stamina:100,rest:0,winded:false,sprinting:false,down:false,dead:false,bleed:0,x:6+(p.id%3)*.8,y:8+(p.id%2)*.9,aim:0,guns:{pistol:18},weapon:'pistol',reserve:74,meds:this.world.courts&&p.role===0?2:1,special:0,rolling:0,rollCD:0,rollAngle:0,kills:0,cd:0,rl:0,interact:0,input:{x:0,y:0,a:0,fire:false},lastAttack:0});}
  disconnect(t){let p=this.players.get(t);if(p){p.connected=false;p.last=Date.now();p.input={x:0,y:0,a:p.aim,fire:false};this.chooseHost();}}
  remove(t){let p=this.players.get(t);if(!p)return;this.players.delete(t);this.chooseHost();}
  chooseHost(){if(![...this.players.values()].some(p=>p.id===this.host&&p.connected))this.host=[...this.players.values()].find(p=>p.connected)?.id||null;}
@@ -85,7 +86,7 @@ class Game{
    if(t==='interact'&&p.interact<=0){p.boarded=false;p.interact=.35;}
    return;
   }
-  if(p.rolling>0)return;
+  if(p.rolling>0||p.landingUntil>this.elapsed)return;
   if(t==='roll'){
    if(p.rollCD>0||p.stamina<this.world.roll.cost||p.winded||this.pending.some(e=>e.p===p&&e.role!==4))return;
    const {x,y,a}=p.input;
@@ -342,7 +343,10 @@ class Game{
    return;
   }
   p.x=link.tx;p.y=link.ty;p.interact=.6;
-  if(link.jump)this.event('balconyJump',p.x,p.y,'',{actor:p.id});
+  if(link.jump){
+   p.landingUntil=this.elapsed+.62;
+   this.event('balconyJump',p.x,p.y,'',{actor:p.id});
+  }
   const n=this.world.level(p.x);
   if(!n||this.visitedFloors.has(n))return;
   this.visitedFloors.add(n);
@@ -587,6 +591,12 @@ class Game{
   this.elapsed+=dt;
   if(this.checkVan())return;
   const alive=all.filter(p=>p.connected&&!p.down&&!p.dead&&!p.boarded);
+  const club=this.world.neighborhood?.club;
+  if(club&&this.stage===2&&!club.powered&&!club.outageKnown){
+   club.outageKnown=alive.some(p=>this.world.level(p.x)===2&&club.ballroomDoors.some(({sign})=>
+    this.world.inPlayerSight(p,p.input.a,sign.x,sign.y,this.stage)));
+   if(club.outageKnown)this.event('notice',0,0,'Ballroom locked by power outage. Reach B1 Electrical through the meeting rooms.');
+  }
   if(this.world.courts&&this.stage===0&&!this.batterySeen){
    const battery=this.world.goals[0];
    this.batterySeen=alive.some(p=>dist(p,battery)<5&&(this.world.covered(p,battery)
@@ -602,6 +612,7 @@ class Game{
    this.phase='ended';this.result=this.world.courts?'Squad lost. Cedar Courts has fallen.':'Squad lost. The hospital remains under quarantine.';return;}
   this.wipeAt=0;this.dialogueStep(alive);
   for(const p of all){if(!p.connected||p.dead)continue;if(p.boarded){p.interact=Math.max(0,p.interact-dt);continue;}p.special=Math.max(0,p.special-dt);p.rollCD=Math.max(0,p.rollCD-dt);p.shove=Math.max(0,p.shove-dt);p.cd=Math.max(0,p.cd-dt);p.interact=Math.max(0,p.interact-dt);if(p.down){p.bleed-=dt;if(p.bleed<=0){p.down=false;p.dead=true;}continue;}if(p.rl>0){p.rl-=dt;if(p.rl<=0){let g=GUNS[p.weapon],n=Math.min(g.cap-p.guns[p.weapon],p.reserve);p.reserve-=n;p.guns[p.weapon]+=n;p.rl=0;}}let {x,y,a,fire}=p.input;p.aim=a;let l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}const running=l>.1&&p.input.sprint&&!p.winded&&p.stamina>0;
+   if(p.landingUntil>this.elapsed){p.sprinting=false;continue;}
    if(p.rolling>0){
     const d=this.world.roll.speed*Math.min(dt,p.rolling);
     this.world.move(p,d*Math.cos(p.rollAngle),d*Math.sin(p.rollAngle),.27,this.stage);
@@ -653,6 +664,6 @@ class Game{
    if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
    if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
   }
-  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,clubPower:this.world.neighborhood?.club.powered,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,clubPower:this.world.neighborhood?.club.powered,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

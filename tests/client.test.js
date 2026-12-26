@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),world=require('../public/world'),{Game}=require('../game');
+const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict'),world=require('../public/world'),{Game,TICK}=require('../game');
 let drawCalls=0;let ctx=new Proxy({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)})}, {get(o,k){if(k in o)return o[k];if(String(k).includes('Gradient'))return()=>({addColorStop(){}});return()=>{drawCalls++;};},set(o,k,v){o[k]=v;return true;}});
 class Node {constructor(tag='div'){this.tag=tag;this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){}};this.hidden=false;this.textContent='';this.value='';this.width=270;this.height=170;}
  append(...n){this.children.push(...n);}replaceChildren(...n){this.children=n;}setAttribute(k,v){this[k]=v;}addEventListener(){}focus(){}getBoundingClientRect(){return{width:980,height:760,left:0,top:0};}getContext(){return ctx;}
@@ -410,7 +410,14 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  const uniforms=new Set();
  assert(room.zombies.every(z=>!z.uniform));
  room.stage=2;
- for(const link of room.world.neighborhood.club.forward){
+ const missionClub=room.world.neighborhood.club;
+ for(const link of missionClub.forward){
+  if(link===missionClub.forward[2]){
+   assert.equal(get('objective').textContent,'Find the Grand Ballroom');
+   Object.assign(host,{x:missionClub.inspect.x,y:missionClub.inspect.y});
+   room.step(TICK);receive(room.frame(host));
+   assert.equal(get('objective').textContent,'Restore power in B1 Electrical');
+  }
   Object.assign(host,{x:link.x,y:link.y,interact:0});
   receive(room.frame(host));
   assert.equal(get('objective').textContent,link.title);

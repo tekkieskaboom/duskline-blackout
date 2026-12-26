@@ -74,7 +74,10 @@
    const club=neighborhood.club;
    if(stage>=2&&(n||p.x<85)){
     if(n===3)return club.powered?club.up:club.breaker;
-    if(n===2&&club.powered)return club.jump;
+    if(n===2){
+     if(club.powered)return club.jump;
+     if(!club.outageKnown)return club.inspect;
+    }
     return club.forward[n];
    }
    return goals[stage];
@@ -340,6 +343,14 @@
   doors(u,[6,14,4,1],[17,10,1,3],[34,10,1,3],[45,14,4,1],
    [15,31,3,1],[25,31,3,1],[35,31,3,1]);
   club.ballroomDoors=[[11,20,1,4],[24,14,4,1],[42,22,1,4]].map(([x,y,w,h])=>({x:u+x,y,w,h}));
+  // Sign centers are shared by the painted plaques and the sight check.
+  for(const door of club.ballroomDoors){
+   const vertical=door.w===1;
+   door.sign={x:door.x+door.w/2+(vertical?(door.x<u+20?-2.9:2.9):0),y:door.y-(vertical?.5:.85)};
+  }
+  const west=club.ballroomDoors[0].sign;
+  club.inspect={x:west.x,y:west.y+2.5,title:'Find the Grand Ballroom',inspect:true};
+  club.outageKnown=false;
   club.ballroom=club.interiors[1].find(r=>r.name==='GRAND BALLROOM');
 
   const b=floor('CLUB B1',[
@@ -369,7 +380,8 @@
   }
   passagePair(79,10,g+11,41,'Enter Country Club','Return to Cedar Courts');
   passagePair(g+45,41,u+6,40,'Up to the west gallery','Down to the kitchen',true);
-  passagePair(u+47,37,b+8,40,'Reach B1 via meeting rooms','Return to 2F landing',true);
+  passagePair(u+47,37,b+8,40,'Take service stairs to B1','Return to 2F landing',true);
+  links[4].title='Restore power in B1 Electrical';
   // The only route beyond the barricades is a one-way drop from 2F.
   levels[2].h=55;
   club.powered=false;
@@ -382,7 +394,14 @@
   club.up=links[5];
   club.breaker={x:b+27.5,y:40.5,min:2,breaker:true,title:'Restore power in Electrical',action:'Restore club power'};
   obstacles[(b+27)+42*W]=1; // Raised switch cabinet just behind the interaction point.
-  club.jump={x:u+26.5,y:50.5,tx:87.5,ty:10.5,min:2,jump:true,title:'Escape via Room 202 balcony',action:'Jump down to County Auto'};
+  // The filled center is a walkable landing. High sides and the back rim
+  // keep the survivor on the pile until they step off the street-facing lip.
+  site.dumpster={x:87.5,y:7.5};
+  for(const [dx,dy] of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0]]){
+   const {x,y}=site.dumpster;
+   obstacles[Math.floor(y+dy)*W+Math.floor(x+dx)]=LOW_COVER;
+  }
+  club.jump={x:u+26.5,y:50.5,tx:site.dumpster.x,ty:site.dumpster.y,min:2,jump:true,title:'Escape via Room 202 balcony',action:'Jump onto dumpster'};
   links.push(club.breaker,club.jump);
   club.forward=[links[0],links[2],links[4],club.breaker,club.up,club.jump];
   goals.splice(0,5,
