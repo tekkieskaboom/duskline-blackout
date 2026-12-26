@@ -156,7 +156,7 @@ assert(game.kills>10);
  travel(b,map.links[0]);travel(b,map.links[2]);
  const waiting={x:club.ballroom.x+32.5,y:club.ballroom.y+9.5};
  const swarm=room.zombies.filter(z=>z.ballroom);
- assert.equal(swarm.length,22);
+ assert.equal(swarm.length,34);
  const gala=['tuxedo','ivoryTux','rubyGown','sapphireGown'];
  for(const uniform of gala)assert(swarm.some(z=>z.uniform===uniform));
  assert(!room.zombies.some(z=>!z.ballroom&&gala.includes(z.uniform)));
@@ -447,3 +447,48 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
  }
  console.log('PASS: gunfire over low cover, solid vehicles and front access to every stairwell.');
 }
+
+// The ballroom is scripted. Minute arrivals must stay hidden and unalerted.
+for(let size=1;size<=5;size++){
+ const room=new Game(),squad=Array.from({length:size},(_,i)=>room.join('Resident '+i,'').p);
+ room.lobbyAction(squad[0],{type:'mission',courts:true});
+ room.start();
+ const w=room.world,club=w.neighborhood.club;
+ room.fillBallroom();
+ const swarm=room.zombies.filter(z=>z.ballroom);
+ assert.equal(swarm.length,30+4*(size-1));
+ assert(swarm.every(z=>!z.alert&&w.roofAt(z.x,z.y)===club.ballroom));
+ const verify=added=>{
+  assert.equal(added.length,size+1);
+  for(const z of added){
+   const r=w.roofAt(z.x,z.y);
+   assert(r&&r!==club.ballroom&&r!==club.balcony&&!z.alert&&z.rise===null);
+   assert(squad.some(p=>w.field(p.x,p.y,room.stage)[w.cell(z.x,z.y)]>=0));
+   for(const p of squad){
+    assert.notEqual(w.roofAt(p.x,p.y),r);
+    assert(Math.hypot(z.x-p.x,z.y-p.y)>10);
+    assert(!w.canSee(p.x,p.y,z.x,z.y,room.stage));
+   }
+  }
+ };
+ const before=room.nextZombie;
+ room.elapsed=60-2*TICK;
+ room.step(TICK);assert.equal(room.nextZombie,before);
+ room.step(TICK);verify(room.zombies.filter(z=>z.id>before));
+ room.step(TICK);assert.equal(room.nextZombie,before+size+1);
+ room.stage=2;
+ const stair=w.links.find(l=>l.stairs&&w.level(l.x)===2);
+ for(const p of squad){p.x=stair.x;p.y=stair.y;}
+ if(size>1){squad[1].x=club.breaker.x;squad[1].y=club.breaker.y;}
+ room.elapsed=120-TICK;
+ const previous=room.nextZombie;
+ room.step(TICK);
+ const added=room.zombies.filter(z=>z.id>previous);
+ verify(added);
+ assert(added.every(z=>z.uniform));
+ const z=added[0];
+ room.zombieStep(z,TICK,squad);assert(!z.alert);
+ const near=[1,-1].map(dx=>({x:z.x+dx,y:z.y})).find(p=>!w.blocked(p.x,p.y,.27,2));
+ if(near){room.zombieStep(z,TICK,[near]);assert(z.alert);}
+}
+console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 1-5.');

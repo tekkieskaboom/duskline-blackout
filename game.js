@@ -326,21 +326,62 @@ class Game{
  placeResident(x,y,type,uniform){
   this.spawn(x,y,type,false,sleepers.get(Math.floor(x)+','+Math.floor(y)),uniform);
  }
- spawn(x,y,type=0,alert=false,seatAngle,uniform){
-  if(this.world.blocked(x,y,.27,this.stage)||(this.zombies.length>=70&&this.zombies.filter(z=>this.world.level(z.x)===this.world.level(x)).length>=70))return;
+ spawn(x,y,type=0,alert=false,seatAngle,uniform,limit=70){
+  if(this.world.blocked(x,y,.27,this.stage)||(this.zombies.length>=limit&&this.zombies.filter(z=>this.world.level(z.x)===this.world.level(x)).length>=limit))return;
   const z={id:++this.nextZombie,x,y,hp:this.tier.hp[type],type,uniform,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0};
   this.zombies.push(z);return z;
  }
  wall(a,b){return this.world.crossesWall(a.x,a.y,b.x,b.y,this.stage);}
  event(type,x,y,text='',other={}){this.events.push({id:++this.eventId,time:round(this.elapsed),type,x:round(x),y:round(y),text,...other});if(this.events.length>48)this.events.shift();}
 
+ reinforceCourts(alive,all){
+  if(!alive.length)return;
+  const w=this.world,{lots,club}=w.neighborhood;
+  const players=all.filter(p=>p.connected&&!p.dead);
+  const occupied=new Set(players.map(p=>w.roofAt(p.x,p.y)));
+  const routes=alive.map(p=>w.field(p.x,p.y,this.stage));
+  const floors=new Set(alive.map(p=>w.level(p.x)));
+  // Large squads can already start at the normal cap of 70 on the street.
+  const limit=82;
+  const groups=[];
+  for(const r of [...lots,...club.interiors.flat()]){
+   const floor=w.level(r.x);
+   if(!floors.has(floor)||occupied.has(r)||r===club.ballroom||r===club.balcony)continue;
+   if(this.zombies.filter(z=>w.level(z.x)===floor).length>=limit)continue;
+   const spots=[];
+   for(let j=1;j<r.h-1;j++)for(let i=1;i<r.w-1;i++){
+    const x=r.x+i+.5,y=r.y+j+.5;
+    if(w.blocked(x,y,.27,this.stage)||w.roofAt(x,y)!==r)continue;
+    if(!routes.some(field=>field[w.cell(x,y)]>=0))continue;
+    spots.push({x,y});
+   }
+   if(spots.length)groups.splice(crypto.randomInt(groups.length+1),0,{floor,spots});
+  }
+  // Try one arrival per room before reusing any of the safe rooms.
+  let remaining=alive.length+1;
+  while(groups.length&&remaining){
+   const {floor,spots}=groups.shift();
+   while(spots.length){
+    const [point]=spots.splice(crypto.randomInt(spots.length),1);
+    const {x,y}=point;
+    if(players.some(p=>w.level(p.x)===floor&&(dist(p,point)<=10||w.canSee(p.x,p.y,x,y,this.stage))))continue;
+    if(w.links.some(link=>dist(link,point)<3)||this.zombies.some(z=>dist(z,point)<1.5))continue;
+    const uniforms=club.guards[floor-1];
+    const uniform=floor?uniforms[crypto.randomInt(uniforms.length)][2]:undefined;
+    if(!this.spawn(x,y,crypto.randomInt(4)===0?1:0,false,undefined,uniform,limit))break;
+    remaining--;
+    if(spots.length)groups.push({floor,spots});
+    break;
+   }
+  }
+ }
  fillBallroom(){
   const {ballroom}=this.world.neighborhood.club;
-  const count=18+4*(this.fighters().length-1);
+  const count=30+4*(this.fighters().length-1);
   const guests=['tuxedo','rubyGown','ivoryTux','sapphireGown','waiter','tuxedo','sapphireGown','ivoryTux','rubyGown','chef','rubyGown'];
   // Stagger the rows across the open parquet between the banquet tables.
   for(let i=0;i<count;i++){
-   const x=ballroom.x+27.5-(i%9)*3,y=ballroom.y+6.5+Math.floor(i/9)*1.2;
+   const x=ballroom.x+27.5-(i%9)*3,y=ballroom.y+6.5+Math.floor(i/9);
    const z=this.spawn(x,y,i%6===0?1:0,false,undefined,guests[i%guests.length]);
    if(z)z.ballroom=i+1;
   }
@@ -601,6 +642,7 @@ class Game{
   this.tick++;
   const all=[...this.players.values()];
   if(!all.some(p=>p.connected))return;
+  const minute=Math.floor((this.elapsed+1e-8)/60);
   this.elapsed+=dt;
   if(this.checkVan())return;
   const alive=all.filter(p=>p.connected&&!p.down&&!p.dead&&!p.boarded);
@@ -668,6 +710,7 @@ class Game{
   this.stepAxes(dt);
   for(const z of this.zombies)if(z.hp>0)this.zombieStep(z,dt,alive);
   this.zombies=this.zombies.filter(z=>z.hp>0);
+  if(this.world.courts&&this.elapsed+1e-8>=(minute+1)*60)this.reinforceCourts(alive,all);
  }
  lobbyView(p){return{courts:this.world.courts,type:'lobby',skipCutscenes:this.skipCutscenes,phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
  frame(p){
