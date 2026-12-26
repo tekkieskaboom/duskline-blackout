@@ -223,7 +223,7 @@ function handle(m){
  if(m.type==='error'){if(active)notify(m.message);else status(m.message);if(!joined){intentional=true;ws?.close();}return;}
  if(m.type==='left'){intentional=true;joined=false;ws?.close();returnLobby(false);status('');return;}
  if(m.type==='lobby'){latestLobby=m;myId=m.you;returnLobby(true);renderLobby(m);return;}
- if(m.type==='state'||m.type==='ended'){if(!active){active=true;lobby.hidden=true;game.hidden=false;audio.init();resize();let me=m.players.find(p=>p[0]===myId);if(me){camera.x=me[2];camera.y=me[3];}playerVisual.clear();zVisual.clear();lastEvent=0;fx=[];requestAnimationFrame(()=>view.focus());}state=m;myId=m.you;updateVisual(m);updateHud(m);processEvents(m);clubAlarm(m);if(m.type==='ended'){$('end-screen').hidden=false;$('end-title').textContent=m.result.startsWith('Evacuation')?'You survived.':'Squad lost.';$('end-text').textContent=m.result+' / '+m.kills+' zombies eliminated.';$('back').disabled=m.host!==myId;mouse.fire=false;}return;}
+ if(m.type==='state'||m.type==='ended'){if(!active){active=true;lobby.hidden=true;game.hidden=false;audio.init();resize();let me=m.players.find(p=>p[0]===myId);if(me){camera.x=me[2];camera.y=me[3];}playerVisual.clear();zVisual.clear();lastEvent=0;fx=[];requestAnimationFrame(()=>view.focus());}state=m;myId=m.you;updateVisual(m);updateHud(m);processEvents(m);if(m.type==='ended'){$('end-screen').hidden=false;$('end-title').textContent=m.result.startsWith('Evacuation')?'You survived.':'Squad lost.';$('end-text').textContent=m.result+' / '+m.kills+' zombies eliminated.';$('back').disabled=m.host!==myId;mouse.fire=false;}return;}
 }
 function returnLobby(inRoom){
  $('intro').hidden=inRoom;$('profiles').hidden=!inRoom;
@@ -386,16 +386,7 @@ window.addEventListener('keyup',e=>{if(pressed.delete(codeFor(e)))sendInput();})
 window.addEventListener('blur',clearInput);
 view.addEventListener('mousemove',e=>{const r=view.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;});view.addEventListener('mousedown',e=>{audio.init();view.focus();if(e.button===0){mouse.fire=true;sendInput();}else if(e.button===2)send('melee');});window.addEventListener('mouseup',e=>{if(e.button===0&&mouse.fire){mouse.fire=false;sendInput();}});view.addEventListener('contextmenu',e=>e.preventDefault());
 setInterval(sendInput,50);
-let glassOpened=-Infinity,lastAlarmPulse=-1;
-function clubAlarm(m){
- if(!m.courts||m.alarmAge==null){lastAlarmPulse=-1;return;}
- const age=m.alarmAge;
- if(age>=24||!world.level(camera.x))return;
- const pulse=Math.floor(age/1.5);
- if(pulse===lastAlarmPulse)return;
- lastAlarmPulse=pulse;
- audio.effect('clubAlarm');
-}
+let glassOpened=-Infinity;
 let roster='',floors=[],route=[],goal,stationaryKey='',tips='',fpsStart=0,frames=0;
 function updateHud(m){
  const me=m.players.find(p=>p[0]===myId);if(!me)return;
@@ -1972,21 +1963,12 @@ function clubMechanisms(c,n,now){
  }
 }
 function clubLights(c,age,cam,rx,ry){
- if(age==null||age<0||age>=24)return;
- // Two brief brownouts, then steady power. Keep the red pulse local to fixtures.
+ if(age==null||age<0||age>=1.09)return;
+ // Two brief brownouts, then steady power.
  const dip=(center,width)=>Math.max(0,1-Math.abs(age-center)/width);
  const dark=.32*dip(.26,.2)+.23*dip(.83,.26);
  if(dark)box(c,cam.x-rx,cam.y-ry,rx*2,ry*2,'rgba(3,10,20,'+dark+')');
- const pulse=.5+.5*Math.cos(age*TAU/1.5);
- c.save();c.globalAlpha=.22+.7*pulse;
- for(const o of world.lights){
-  if(Math.abs(o.x-cam.x)<rx+5&&Math.abs(o.y-cam.y)<ry+5)glow(c,o.x,o.y,6,'#ff362358');
- }
- for(const o of world.neighborhood.club.powerDoors){
-  const x=o.x+o.w/2,y=o.y+o.h/2;
-  glow(c,x,y,3,'#ff251f9e');
- }
- c.restore();
+
 }
 function floorWidth(bounds){
  const road=world.neighborhood?.outbound;

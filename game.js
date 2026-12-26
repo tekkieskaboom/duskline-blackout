@@ -338,7 +338,7 @@ class Game{
    this.alarmAt=this.elapsed;
    for(const z of this.zombies)if(z.ballroom)z.alert=true;
    this.event('repair',p.x,p.y);
-   this.event('notice',p.x,p.y,'Alarm! Ballroom doors open. Escape through Room 202 on 2F.');
+   this.event('notice',p.x,p.y,'Power restored. Ballroom doors open. Escape through Room 202 on 2F.');
    return;
   }
   p.x=link.tx;p.y=link.ty;p.interact=.6;
