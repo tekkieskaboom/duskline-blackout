@@ -435,14 +435,14 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  for(const z of members){
   uniforms.add(z.uniform);
   const model=env.enemyModel(z.type,z.id,z.uniform);
-  assert.equal(model,{golfer:11,waiter:12,chef:13,maintenance:14,guest:15,businessman:16,businesswoman:17}[z.uniform]);
+  assert.equal(model,{golfer:11,waiter:12,chef:13,maintenance:14,guest:15,businessman:16,businesswoman:17,tuxedo:18,ivoryTux:19,rubyGown:20,sapphireGown:21}[z.uniform]);
   z.knockdown=1;
   const status=room.frame(host).effects[z.id];
   assert.deepEqual(status,room.frame(guest).effects[z.id]);
   assert.equal(status.down,1);
   assert.equal(status.uniform,z.uniform);
  }
- assert.deepEqual(uniforms,new Set(['golfer','waiter','chef','maintenance','guest','businessman','businesswoman']));
+ assert.deepEqual(uniforms,new Set(['golfer','waiter','chef','maintenance','guest','businessman','businesswoman','tuxedo','ivoryTux','rubyGown','sapphireGown']));
  for(const uniform of uniforms){
   const z=members.find(enemy=>enemy.uniform===uniform);
   room.hit(host,z,z.hp);
@@ -477,7 +477,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  env.DuskAudio.effect('shot',tool,1,0);
 }
 
-for(let kind=5;kind<=17;kind++){
+for(let kind=5;kind<=21;kind++){
  for(const act of ['','strike','rise','fall','slump']){
   const pose=[kind,.72,3,act,'',7,false,0];
   const local=env.Figures(...pose,true);
@@ -487,4 +487,4 @@ for(let kind=5;kind<=17;kind++){
   assert.equal(local,env.Figures(...pose,true));
  }
 }
-console.log('PASS: thirteen Cedar Courts enemy models use distinct cached sprites in every pose.');
+console.log('PASS: seventeen Cedar Courts enemy models use distinct cached sprites in every pose.');

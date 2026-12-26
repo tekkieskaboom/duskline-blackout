@@ -325,10 +325,11 @@ class Game{
  fillBallroom(){
   const {ballroom}=this.world.neighborhood.club;
   const count=18+4*(this.fighters().length-1);
+  const guests=['tuxedo','rubyGown','ivoryTux','sapphireGown','waiter','tuxedo','sapphireGown','ivoryTux','rubyGown','chef','rubyGown'];
   // Stagger the rows across the open parquet between the banquet tables.
   for(let i=0;i<count;i++){
    const x=ballroom.x+27.5-(i%9)*3,y=ballroom.y+6.5+Math.floor(i/9)*1.2;
-   const z=this.spawn(x,y,i%6===0?1:0,false,undefined,['waiter','golfer','chef','golfer'][i%4]);
+   const z=this.spawn(x,y,i%6===0?1:0,false,undefined,guests[i%guests.length]);
    if(z)z.ballroom=i+1;
   }
  }

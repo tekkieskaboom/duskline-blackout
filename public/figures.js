@@ -5,7 +5,7 @@ window.Figures=(()=>{
  const cache=new Map(),size=144,N=size*size;
  const depth=new Float32Array(N),pigment=new Uint32Array(N),light=new Float32Array(N);
  const coats=[0xef4926,0xe99e29,0x33c9ac,0x5883ae,0x9051b2,0xa2bbb4,0x9a463d,0x888255,0x62787d,0xc7af98,0x53684e];
- // Model slots 5–17 share the existing walker, runner and brute skeletons.
+ // Model slots 5–21 share the existing walker, runner and brute skeletons.
  const neighbors=[
   {job:'Post carrier',coat:0x5286ab,pants:0x202e4b,trim:0xe3e5cf},
   {job:'Jogger',coat:0xbe2655,pants:0x252335,trim:0x98ffbf},
@@ -19,7 +19,11 @@ window.Figures=(()=>{
   {job:'Maintenance',coat:0x306581,pants:0x243747,trim:0xf9b546},
   {job:'Overnight guest',coat:0x92d6cf,pants:0x587f86,trim:0xfff6de},
   {job:'Businessman',coat:0x334670,pants:0x273453,trim:0xc73134},
-  {job:'Businesswoman',coat:0x903959,pants:0x481e36,trim:0xffcc68}
+  {job:'Businesswoman',coat:0x903959,pants:0x481e36,trim:0xffcc68},
+  {job:'Black tie',coat:0x222331,pants:0x181a24,trim:0xf9efe1},
+  {job:'Ivory dinner jacket',coat:0xf5e7ca,pants:0x262330,trim:0x362438},
+  {job:'Ruby gown',coat:0xb72042,pants:0x74112c,trim:0xffcf81},
+  {job:'Sapphire gown',coat:0x284ba4,pants:0x182969,trim:0xd9fbff}
  ];
  function bake(kind,angle,phase,act,weapon,t,run,heading,still,courts,fast){
   const z=kind>=5,heavy=kind===7,runner=kind===6||kind>=11&&fast;
@@ -66,6 +70,7 @@ window.Figures=(()=>{
   let muzzle;
   
   const neighbor=courts&&z?neighbors[kind-5]:null;
+  const tux=kind===18||kind===19,gown=kind===20||kind===21;
   const resident=courts&&!z;
   const skin=resident?[0xc1825d,0xe0a284,0xd89871,0x915639,0xb27150][kind]:z?0xb0ad81:[0xcc8862,0x9d603e,0xdba47d,0x855033,0xc89168][kind];
   const cloth=neighbor?neighbor.coat:courts?[0x178f88,0x786555,0xd64129,0x25466b,0x8658c1][kind]:coats[kind],pants=neighbor?neighbor.pants:z?0x393736:[0x253348,0x76512b,0x202332,0x172539,0x435775][kind],leather=0x30261f,steel=0x56616b,black=0x171e25,blood=0x8e1711;
@@ -120,10 +125,10 @@ window.Figures=(()=>{
    origin[1]+n*(freeRun&&long?-.72:loading?-.42*pulse:0),
    origin[2]+n*(freeRun?(long?-.25:-.63):pitch/len)+up
   ];
-  const chest=kind===16?12:kind===17?8.5:resident?[11,11,8,12,9][kind]:heavy?14:z?10:[9,13,8,11,9][kind];
-  const sleeve=kind===15?7:kind===17?5:resident?[6,5.7,4.6,6.1,5.3][kind]:z?5.9:[5.5,7.4,4.8,6.2,5.1][kind];
+  const chest=tux||kind===16?12:gown||kind===17?8.5:resident?[11,11,8,12,9][kind]:heavy?14:z?10:[9,13,8,11,9][kind];
+  const sleeve=kind===15?7:gown?4.5:kind===17?5:resident?[6,5.7,4.6,6.1,5.3][kind]:z?5.9:[5.5,7.4,4.8,6.2,5.1][kind];
   const cuff=resident?[0xc4dbbc,0xf9eedf,0xffe4c2,0xcede55,0x684491][kind]:kind===0?0xecebdc:kind===1?0xe7f457:kind===2?0x151924:kind===3?0x1c2a44:0xc2aed6;
-  const forearm=kind>=15||resident&&kind===4?cloth:z||kind===4||kind===2?skin:cloth;
+  const forearm=gown?pants:kind>=15||resident&&kind===4?cloth:z||kind===4||kind===2?skin:cloth;
   const shoe=kind===15?0xfff5df:kind>=16?0x201d28:neighbor&&(runner||kind===10)?neighbor.trim:kind===2?0xf3eada:kind===4?0x50372d:leather;
   for(const side of [-1,1]){
    const foot=side*stride*(run?21:13)-(still&&ready&&!run?side*brace*1.55:0),lift=Math.max(0,Math.cos(phase)*side)*(run?17:7);
@@ -167,6 +172,19 @@ window.Figures=(()=>{
     }
    }
    ball(knee[0]+3,knee[1],knee[2],3.8,z?blood:steel);
+  }
+  if(gown){
+   // Taper each pleat from the waist to a trailing, stride-driven hem.
+   const ruby=kind===20,folds=ruby?[0x701632,0xb92343,0xdb4054]:[0x142960,0x2554ad,0x4586d1];
+   const swish=stride*(runner?4:2.6),train=ruby?12:17;
+   for(let j=0;j<16;j++){
+    const a=j*Math.PI/8,u=Math.cos(a),v=Math.sin(a);
+    const back=Math.max(0,-u),flare=1+back*.32;
+    const waist=[u*6,v*6,hip-1];
+    const hem=[u*14-back*train+seat*16,v*15*flare+swish,6+2*Math.sin(a*3+phase)+seat*2];
+    rod(waist,hem,3.7,folds[j%2?0:j%4?1:2],5.1);
+    if(j%2===0)ball(hem[0],hem[1],hem[2]+4,1.3,neighbor.trim);
+   }
   }
   upper=down;
   rod([0,0,35-bob-27*seat],[lean,0,h],9,cloth,chest);
@@ -226,10 +244,10 @@ window.Figures=(()=>{
     ball(...palm,3.8,leather);ball(...joint,6.4,cloth);
     upper=true;continue;
    }
-   rod(shoulder,elbow,heavy?8:sleeve,kind===12?0xf1eddd:cloth,sleeve*.8);
+   rod(shoulder,elbow,heavy?8:sleeve,gown?skin:kind===12?0xf1eddd:cloth,sleeve*.8);
    rod(elbow,hand,kind===1?5.6:4.5,forearm,3.3);
    ball(...hand,3.8,z?blood:leather);
-   ball(...shoulder,heavy?9:sleeve+.6,kind===12?0xf1eddd:cloth);
+   ball(...shoulder,heavy?9:sleeve+.6,gown?skin:kind===12?0xf1eddd:cloth);
    if(!z){
     const trim=shoulder.map((v,i)=>v*.34+elbow[i]*.66);
     ball(...trim,sleeve+.15,cuff);
@@ -241,7 +259,8 @@ window.Figures=(()=>{
      if(kind<15)ball(...band,heavy?7.5:6,neighbor.trim);
      else{
       const wrist=hand.map((n,i)=>n*.75+elbow[i]*.25);
-      ball(...wrist,kind===15?5.3:4.1,0xfff3da);
+      ball(...wrist,kind===15?5.3:4.1,gown?neighbor.trim:0xfff3da);
+      if(tux)ball(wrist[0],wrist[1]+side*4,wrist[2]+1,1.45,0xe8b451);
       if(kind===16&&side<0){
        // The leather document case swings with the reaching wrist.
        const [a,b,d]=hand;
@@ -274,7 +293,37 @@ window.Figures=(()=>{
   }
   if(neighbor){
    const {trim}=neighbor;
-   if(kind===15){
+   if(tux){
+    const ivory=kind===19,satin=ivory?0x242032:0x55596c;
+    // Starched shirt, peak lapels, bow tie and a rose on the left lapel.
+    rod([lean+9,0,h+4],[lean+9,0,h-12],6.6,0xfff8eb,2.8);
+    for(const d of [-1,1]){
+     rod([lean-4,d*9,h+6],[lean+7,d*8,h+4],2.7,satin);
+     rod([lean+8,d*9,h+4],[lean+10,d*2,h-10],3.3,satin,1.7);
+     rod([lean+11,0,h+1],[lean+13,d*5,h+2],1.6,ivory?0x75162e:0x12121b,3);
+     if(!ivory)rod([-4,d*6,hip],[-15,d*10+stride*3,hip-17],5.5,cloth,2.7);
+    }
+    ball(lean+14,0,h+1,2,0x171522);
+    for(let j=0;j<3;j++)ball(lean+14-j,0,h-3-j*3,1.1,black);
+    rod([lean+6,-13,h+6],[lean+10,-9,h],2,0x357354);
+    ball(lean+7,-12,h+6,3.3,ivory?0xad1b29:0xde2349);
+    ball(lean+8,-13,h+8,1.8,0xff6b77);
+   }else if(gown){
+    // Off-shoulder satin, a jeweled waist and a draped necklace.
+    for(const d of [-1,1]){
+     rod([lean-6,d*10,h+3],[lean+8,d*11,h],3.6,cloth);
+     rod([lean+8,d*11,h],[lean+10,0,h-5],2.6,cloth);
+     rod([lean-5,d*7,h-12],[lean+7,d*6,h-12],1.8,trim);
+    }
+    for(let j=-5;j<=5;j++)ball(lean+10,j*1.65,h-2+j*j*.26,1.4,trim);
+    ball(lean+12,0,h-3,2,kind===20?0xffebb0:0x78ddff);
+    if(kind===21){
+     for(let j=-4;j<=4;j++)ball(lean-5,j*3.3,h+4-Math.abs(j),4.2,0xcddef1);
+    }else{
+     for(let j=0;j<5;j++)ball(lean+3,12+3*Math.sin(j*1.26),h+4+3*Math.cos(j*1.26),2.7,0xed3550);
+     ball(lean+4,12,h+5,2.4,trim);
+    }
+   }else if(kind===15){
     // Terry-cloth shawl collar, wrap front and loosely knotted sash.
     for(const d of [-1,1]){
      rod([lean-4,d*8,h+5],[lean+9,d*7,h+2],3.6,trim);
@@ -562,7 +611,32 @@ window.Figures=(()=>{
   const hair=[0x5f301b,0x382319,0x18161c,0x251b14,0x71351f][kind]||leather;
   if(neighbor){
    const {trim}=neighbor;
-   if(kind===15){
+   if(kind===18){
+    // Silk top hat with a champagne band.
+    for(let i=0;i<32;i++)ball(x-1+11*Math.cos(i*.19635),11*Math.sin(i*.19635),top+6,1.9,0x191927);
+    rod([x-1,0,top+8],[x-3,0,top+15],9,0x242335,9.6);
+    for(let i=0;i<28;i++)ball(x-2+9*Math.cos(i*.2244),9*Math.sin(i*.2244),top+11,1.5,0xd9b467);
+    ball(x-3,0,top+16,9.3,0x333449);
+   }else if(kind===19){
+    for(let j=-2;j<=2;j++)rod([x+5,j*3,top+9-j*j],[x-8,j*3+2,top+6],3.8,j%2?0x302027:0x51332c);
+    for(const d of [-1,1])rod([x+9,0,top-2],[x+9,d*6,top-4],2.1,0x322029,.9);
+   }else if(gown){
+    const ruby=kind===20,hairColor=ruby?0x321d2a:0xc58a48;
+    ball(x-4,0,top+5,9.5,hairColor);
+    for(const d of [-1,1]){
+     rod([x+4,0,top+10],[x-5,d*7,top+4],4,ruby?0x572636:0xe4af62);
+     rod([x,d*8,top+1],[x,d*9,top-4],1.2,trim,2.1);
+    }
+    if(ruby){
+     for(let j=0;j<6;j++)ball(x-10+5*Math.cos(j*1.05),6*Math.sin(j*1.05),top+11,4.4,hairColor);
+     for(let j=0;j<5;j++)ball(x-8+3*Math.cos(j*1.26),6+3*Math.sin(j*1.26),top+14,2.8,0xe12546);
+     ball(x-8,6,top+16,2.2,trim);
+    }else{
+     for(let j=-2;j<=2;j++)rod([x-7,j*3,top+6],[x-16,j*4,top-5+stride*2],3.7,j%2?0xb77734:hairColor);
+     for(let j=-3;j<=3;j++)ball(x+2-j*j*.48,j*2.7,top+15-Math.abs(j)*1.7,2.1,trim);
+     ball(x+3,0,top+16,2.4,0x5ccfff);
+    }
+   }else if(kind===15){
     // Layered towel twist, with a contrasting spa stripe.
     ball(x-3,0,top+7,10.2,trim);
     for(let j=-2;j<=2;j++)rod([x+6-j*j,j*3,top+6],[x-6,j*3,top+12-j*j],3.6,j===1?0x66b7b0:trim);
