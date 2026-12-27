@@ -504,6 +504,16 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
   if(link===missionClub.up){
+   const localWorld=vm.runInContext('world',c),[west,north,east]=localWorld.neighborhood.club.ballroomDoors;
+   const closed=d=>localWorld.solid(d.x+.5,d.y+.5,2);
+   assert(closed(west)&&closed(north)&&closed(east));
+   receive({...room.frame(host),doorSlides:[1,0,1]});
+   assert(!closed(west)&&closed(north)&&!closed(east));
+   const slide=vm.runInContext('panelSlide',c);
+   assert.equal(slide(west,west.changedAt+33.5,1),.5);
+   now+=100;receive(room.frame(host));
+   assert(closed(west)&&closed(north)&&closed(east));
+   assert.equal(slide(west,west.changedAt+33.5,0),.5);
    assert.equal(get('range').textContent,'SEARCH THE 2F GUEST ROOMS');
    assert.equal(vm.runInContext('route.length',c),0);
    receive({...room.frame(host),balconySeen:true});

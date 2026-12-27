@@ -221,6 +221,17 @@ function handle(m){
   floors[2]=null;stationaryKey='';lastMini=0;
   glassOpened=m.clubPower&&m.alarmAge!=null?performance.now()-m.alarmAge*1000:-Infinity;
  }
+ if(world.courts&&m.doorSlides){
+  const club=world.neighborhood.club,now=performance.now();
+  m.doorSlides.forEach((slide,i)=>{
+   const door=club.ballroomDoors[i];
+   if(slide!==club.doorSlides[i]){
+    door.from=panelSlide(door,now,club.doorSlides[i]);
+    door.changedAt=now;
+    world.setDoorSlide(i,slide);
+   }
+  });
+ }
  if(m.type==='cutscene'){toggleAtlas(false);showComic(m);return;}
  if(panel>=0&&['state','ended','lobby'].includes(m.type)){
   departureAt=null;$('comic').hidden=true;panel=-1;bubble=-1;
@@ -2451,8 +2462,13 @@ function paintBalcony(c,club){
  }
  c.restore();
 }
+function panelSlide(door,now,target){
+ if(door.changedAt==null)return target;
+ const t=Math.min(1,Math.max(0,(now-door.changedAt)/67));
+ return door.from+(target-door.from)*t;
+}
 function clubMechanisms(c,n,now){
- const {powered,glass,breaker,powerDoors}=world.neighborhood.club;
+ const {powered,glass,breaker,powerDoors,doorSlides}=world.neighborhood.club;
  const lamp=powered?'#76ffb0':'#ff7249';
  if(n===3){
   c.save();c.translate(breaker.x,breaker.y+1.65);
@@ -2465,8 +2481,10 @@ function clubMechanisms(c,n,now){
   c.restore();
  }
  if(n!==2)return;
- const slide=powered?Math.min(1,Math.max(0,(now-glassOpened)/550)):0;
- for(const door of powerDoors){
+ const balconySlide=powered?Math.min(1,Math.max(0,(now-glassOpened)/550)):0;
+ for(const [i,door] of powerDoors.entries()){
+  const progress=door===glass?balconySlide:panelSlide(door,now,doorSlides[i]);
+  const slide=progress*progress*(3-2*progress);
   const vertical=door.w===1,half=Math.max(door.w,door.h)/2;
   const x=door.x+door.w/2,y=door.y+door.h/2;
   c.save();c.translate(x,y);
@@ -2489,7 +2507,7 @@ function clubMechanisms(c,n,now){
   }else{
    const sign=door.sign;
    clubSign(c,'GRAND BALLROOM',sign.x,sign.y-.24,14,powered?lamp:'#fff1c8');
-   clubSign(c,powered?'DOORS OPEN':'LOCKED  /  POWER OUTAGE',sign.x,sign.y+.27,13,lamp);
+   clubSign(c,powered?(slide>.95?'DOORS OPEN':'AUTOMATIC DOORS'):'LOCKED  /  POWER OUTAGE',sign.x,sign.y+.27,13,lamp);
   }
  }
 }
@@ -3652,6 +3670,8 @@ function drawClubPlan(c,b,view,now=performance.now()){
   const x=d.x+d.w/2,y=d.y+d.h/2,dx=d.w===1?1:0,dy=1-dx;
   const before=world.roofAt(x-dx,y-dy),after=world.roofAt(x+dx,y+dy);
   if(!known.has(before)&&!known.has(after))continue;
+  // A powered automatic door can still be shut.
+  if(club.ballroomDoors.includes(d)&&world.solid(x,y,state.stage))continue;
   // A new doorway appears with its room. Existing thresholds stay visible.
   const first=Math.min(roomDiscoveredAt.get(before)??Infinity,roomDiscoveredAt.get(after)??Infinity);
   c.globalAlpha=revealProgress(now-first);

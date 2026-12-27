@@ -462,6 +462,9 @@
   // The northern meeting suite bypasses the sealed ballroom during the outage.
   doors(u,[6,14,4,1],[17,10,1,3],[34,10,1,3],[45,14,4,1]);
   club.ballroomDoors=[[11,20,1,4],[24,14,4,1],[42,22,1,4]].map(([x,y,w,h])=>({x:u+x,y,w,h}));
+  club.doorSlides=[0,0,0];
+  club.doorCells=new Set();
+  for(const d of club.ballroomDoors)for(let y=d.y;y<d.y+d.h;y++)for(let x=d.x;x<d.x+d.w;x++)club.doorCells.add(y*W+x);
   // Sign centers are shared by the painted plaques and the sight check.
   for(const door of club.ballroomDoors){
    const vertical=door.w===1;
@@ -703,21 +706,40 @@
  function crossesWall(x,y,a,b,stage){const d=Math.hypot(a-x,b-y);return ray(x,y,Math.atan2(b-y,a-x),d,stage)<d;}
  const cell=(x,y)=>Math.floor(y)*W+Math.floor(x);
  const cache=new Map();
- function field(x,y,stage){
-  const goal=cell(x,y),key=goal+stage*W*H;
+ function field(x,y,stage,automatic=false){
+  // Plan a survivor's approach through powered sensors. Enemy paths use
+  // the physical gap, so they cannot navigate through a closed panel.
+  const doors=automatic&&neighborhood?.club.powered?neighborhood.club.doorCells:null;
+  const goal=cell(x,y),key=goal+(stage+(doors?10:0))*W*H;
   if(cache.has(key))return cache.get(key);
   const q=new Uint16Array(W*H),d=new Int16Array(W*H).fill(-1);
   q[0]=goal;d[goal]=0;
   for(let h=0,n=1;h<n;h++){
    const i=q[h];
-   for(const j of [i+1,i-1,i+W,i-W])if(d[j]===-1&&!solid(j%W,Math.floor(j/W),stage)){d[j]=d[i]+1;q[n++]=j;}
+   for(const j of [i+1,i-1,i+W,i-W])if(d[j]===-1&&(doors?.has(j)||!solid(j%W,Math.floor(j/W),stage))){d[j]=d[i]+1;q[n++]=j;}
   }
   if(cache.size>48)cache.clear();cache.set(key,d);return d;
+ }
+ // Four tile-wide thresholds open from the center out. The cached floor
+ // stays intact while the collision and sight grid follow the moving leaves.
+ function setDoorSlide(index,slide,force=false){
+  const club=neighborhood.club,d=club.ballroomDoors[index];
+  const opening=v=>v>=.95?4:v>=.45?2:0;
+  const previous=opening(club.doorSlides[index]);
+  club.doorSlides[index]=slide;
+  const lanes=opening(slide);
+  if(!force&&lanes===previous)return;
+  for(let i=0;i<4;i++){
+   const x=d.x+(d.w===1?0:i),y=d.y+(d.h===1?0:i);
+   obstacles[cell(x,y)]=club.powered&&Math.abs(i-1.5)>=lanes/2?1:0;
+  }
+  cache.clear();
  }
  function setClubPower(on){
   const club=neighborhood?.club;
   if(!club||club.powered===on)return;
   club.powered=on;
+  club.ballroomDoors.forEach((_,i)=>setDoorSlide(i,0,true));
   for(const door of club.powerDoors){
    if(on)club.doors.push(door);
    else club.doors.splice(club.doors.indexOf(door),1);
@@ -750,7 +772,7 @@
   cache.clear();
  }
  function route(p,goal,stage,max=180){
-  const d=field(goal.x,goal.y,stage),path=[];
+  const d=field(goal.x,goal.y,stage,goal.jump),path=[];
   let i=cell(p.x,p.y);
   while(d[i]>0&&path.length<max){
    i=[i+1,i-1,i+W,i-W].find(j=>d[j]===d[i]-1);
@@ -936,5 +958,5 @@
    for(const id of ids)choose(pickups[id],options.filter(({x,y})=>clear(x,y)));
   }
  }
- return {setClubPower,activeLink,sightAt,roofAt,covered,sightCone,inPlayerSight,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
+ return {setClubPower,setDoorSlide,activeLink,sightAt,roofAt,covered,sightCone,inPlayerSight,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
 });

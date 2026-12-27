@@ -427,11 +427,28 @@ class Game{
   const {ballroom}=this.world.neighborhood.club;
   const count=30+4*(this.fighters().length-1);
   const guests=['tuxedo','rubyGown','ivoryTux','sapphireGown','waiter','tuxedo','sapphireGown','ivoryTux','rubyGown','chef','rubyGown'];
-  // Stagger the rows across the open parquet between the banquet tables.
+  // Sample open floor around the banquet tables, leaving room at each
+  // entrance. Place each guest as far as possible from the previous guests.
+  const candidates=[];
+  for(let y=1.5;y<ballroom.h-1;y++)for(let x=1.5;x<ballroom.w-1;x++){
+   const spot={x:ballroom.x+x,y:ballroom.y+y};
+   if(this.world.blocked(spot.x,spot.y,.56,2))continue;
+   if(this.world.neighborhood.club.ballroomDoors.some(d=>Math.hypot(spot.x-d.x-d.w/2,spot.y-d.y-d.h/2)<3))continue;
+   candidates.push(spot);
+  }
+  let next={x:ballroom.x+ballroom.w-3.5,y:ballroom.y+8.5};
   for(let i=0;i<count;i++){
-   const x=ballroom.x+27.5-(i%9)*3,y=ballroom.y+6.5+Math.floor(i/9);
-   const z=this.spawn(x,y,i%6===0?1:0,false,undefined,guests[i%guests.length]);
-   if(z)z.ballroom=i+1;
+   const z=this.spawn(next.x,next.y,i%6===0?1:0,false,undefined,guests[i%guests.length]);
+   if(z){
+    z.ballroom=i+1;
+    z.aim=(i*2.4)%(2*Math.PI);
+   }
+   let best=0,pick;
+   for(const spot of candidates){
+    spot.space=Math.min(spot.space??Infinity,dist(spot,next));
+    if(spot.space>best){best=spot.space;pick=spot;}
+   }
+   next=pick;
   }
  }
  exploreStreet(p){
@@ -490,7 +507,7 @@ class Game{
    this.alarmAt=this.elapsed;
    this.checkBallroom(this.fighters());
    this.event('repair',p.x,p.y);
-   this.event('notice',p.x,p.y,'Power restored. Ballroom doors open. Search the 2F guest rooms for a balcony.');
+   this.event('notice',p.x,p.y,'Power restored. Approach the automatic ballroom doors. Search the 2F guest rooms for a balcony.');
    return;
   }
   p.x=link.tx;p.y=link.ty;p.interact=.6;
@@ -637,16 +654,29 @@ class Game{
   }
  }
  // The glass opens with power, but guests wait for someone at a threshold.
- checkBallroom(alive){
-  if(this.ballroomReleased||this.alarmAt===null)return;
+ checkBallroom(alive,dt=TICK){
   const w=this.world,club=w.neighborhood.club;
-  const close=alive.some(p=>w.level(p.x)===2&&club.ballroomDoors.some(d=>{
-   const x=clamp(p.x,d.x+.5,d.x+d.w-.5),y=clamp(p.y,d.y+.5,d.y+d.h-.5);
-   return Math.hypot(p.x-x,p.y-y)<=4&&w.canSee(p.x,p.y,x,y,this.stage);
-  }));
-  if(!close)return;
-  this.ballroomReleased=true;
-  for(const z of this.zombies)if(z.ballroom)z.alert=true;
+  if(!club.powered)return;
+  club.ballroomDoors.forEach((d,i)=>{
+   const near=alive.some(p=>{
+    if(w.level(p.x)!==2)return false;
+    const x=clamp(p.x,d.x+.5,d.x+d.w-.5),y=clamp(p.y,d.y+.5,d.y+d.h-.5);
+    if(Math.hypot(p.x-x,p.y-y)>4)return false;
+    // Test the approach up to the near face, not through the closed glass.
+    const sx=d.w===1?Math.sign(p.x-x):0,sy=d.h===1?Math.sign(p.y-y):0;
+    return w.canSee(p.x,p.y,x+sx*.51,y+sy*.51,this.stage);
+   });
+   if(near&&!this.ballroomReleased){
+    this.ballroomReleased=true;
+    for(const z of this.zombies)if(z.ballroom)z.alert=true;
+   }
+   const slide=club.doorSlides[i];
+   if(!near&&!slide)return;
+   const crossing=o=>o.x>d.x-.28&&o.x<d.x+d.w+.28&&o.y>d.y-.28&&o.y<d.y+d.h+.28;
+   if(!near&&(this.zombies.some(z=>z.hp>0&&crossing(z))||
+      [...this.players.values()].some(p=>p.connected&&!p.dead&&crossing(p))))return;
+   w.setDoorSlide(i,clamp(slide+dt*(near?2:-2),0,1));
+  });
  }
  zombieStep(z,dt,alive){
   if(z.ballroom&&!this.ballroomReleased)return;
@@ -817,7 +847,7 @@ class Game{
   for(let i=this.pending.length-1;i>=0;i--){
    if(this.pending[i].at<=this.elapsed+1e-8)this.resolveSpecial(this.pending.splice(i,1)[0]);
   }
-  if(club)this.checkBallroom(alive);
+  if(club)this.checkBallroom(alive,dt);
   this.stepAxes(dt);
   for(const z of this.zombies)if(z.hp>0)this.zombieStep(z,dt,alive);
   this.zombies=this.zombies.filter(z=>z.hp>0);
@@ -831,6 +861,6 @@ class Game{
    if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
    if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
   }
-  return {streetRuns:this.streetSnapshot(),exploredRooms:this.world.courts?[...this.exploredRooms]:undefined,packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,balconySeen:this.balconySeen,breakerSeen:this.breakerSeen,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),clubSeen:this.clubSeen,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  return {streetRuns:this.streetSnapshot(),exploredRooms:this.world.courts?[...this.exploredRooms]:undefined,packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,doorSlides:this.world.neighborhood?.club.doorSlides.slice(),balconySeen:this.balconySeen,breakerSeen:this.breakerSeen,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),clubSeen:this.clubSeen,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};
