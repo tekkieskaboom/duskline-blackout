@@ -373,7 +373,7 @@
 
   const u=floor('CLUB 2F',[
    [14,10,'businessman'],[25,5,'businesswoman'],[24,76,'guest'],
-   [39,11,'businessman'],[37,37,'guest'],[45,33,'waiter']
+   [39,11,'businessman'],[37,39,'guest'],[45,33,'waiter']
   ]);
   hall(u+2,2,15,12,'BOARDROOM');
   hall(u+18,2,16,12,'MEETING ROOM');
@@ -381,19 +381,52 @@
   hall(u+2,15,9,29,'WEST GALLERY');
   hall(u+12,15,30,16,'GRAND BALLROOM',4);
   hall(u+43,15,9,29,'SERVICE LANDING');
-  // Only the ballroom opens onto the reception suite and guest wing.
-  hall(u+12,32,14,12,'BRIDAL SALON');
-  hall(u+27,32,15,12,'RECEPTION LOUNGE');
-  doors(u,[26,36,1,4],[23,44,3,1],[28,44,3,1]);
-  fixture('dresser',u+13,34,3,1);
-  fixture('couch',u+13,38,1,4);
-  fixture('roundTable',u+17,37,2,2);
-  fixture('chair',u+16,38,1,1,-1);
-  fixture('chair',u+19,38,1,1,1);
-  fixture('buffet',u+38,34,3,1);
-  fixture('couch',u+34,41,4,1);
-  fixture('roundTable',u+35,37,2,2);
-  plants(u,[23,34],[40,39],[29,34]);
+  // Three reception plans, each with a west or east approach. Only the
+  // ballroom connects to this suite, so the power doors still gate the wing.
+  club.receptionLayouts=6;
+  const reception=run?.reception??0,fromWest=reception%2===0;
+  if(reception<2){
+   // Adjoining suites with a connecting door at the far end of the partition.
+   hall(u+12,32,14,12,'BRIDAL SALON');
+   hall(u+27,32,15,12,'RECEPTION LOUNGE');
+   doors(u,[fromWest?18:32,31,4,1],[26,fromWest?35:39,1,3],[fromWest?28:23,44,3,1]);
+   fixture('dresser',u+13,34,3,1);
+   fixture('couch',u+13,38,1,4);
+   fixture('roundTable',u+17,37,2,2);
+   fixture('chair',u+16,38,1,1,-1);
+   fixture('chair',u+19,38,1,1,1);
+   fixture('buffet',u+38,34,3,1);
+   fixture('couch',u+34,41,4,1);
+   fixture('roundTable',u+35,37,2,2);
+   plants(u,[23,34],[40,39],[29,34]);
+  }else if(reception<4){
+   // Staggered doors lead across the bar into the opposite guest corridor.
+   hall(u+12,32,9,12,'BRIDAL SALON');
+   hall(u+22,32,10,12,'COCKTAIL BAR');
+   hall(u+33,32,9,12,'RECEPTION LOUNGE');
+   doors(u,[fromWest?14:37,31,3,1],[21,fromWest?39:34,1,3],
+    [32,fromWest?34:39,1,3],[fromWest?34:17,44,3,1]);
+   fixture('dresser',u+12,34,1,4);
+   fixture('couch',u+14,40,3,1);
+   fixture('roundTable',u+15,36,2,2);
+   fixture('buffet',u+25,33,4,1);
+   for(const x of [25,27,29])fixture('chair',u+x,35,1,1);
+   fixture('couch',u+25,42,4,1);
+   fixture('roundTable',u+37,36,2,2);
+   fixture('couch',u+40,39,1,4);
+   plants(u,[12,42],[20,32],[22,43],[31,32],[33,43],[41,34]);
+  }else{
+   // A long reception hall doubles back through the portrait gallery.
+   hall(u+12,32,30,5,'RECEPTION LOUNGE');
+   hall(u+12,38,30,6,'PORTRAIT GALLERY');
+   doors(u,[fromWest?15:36,31,3,1],[fromWest?37:14,37,3,1],[fromWest?23:28,44,3,1]);
+   for(const x of [19,31]){
+    fixture('buffet',u+x,32,4,1);
+    fixture('bench',u+x,41,3,1);
+   }
+   fixture('couch',u+25,36,4,1);
+   plants(u,[12,32],[41,32],[12,43],[41,43],[24,38],[29,38]);
+  }
   // Formal board table and a smaller conference table.
   for(const [x,width] of [[5,9],[40,5]]){
    fixture('desk',u+x,7,width,2);
@@ -427,8 +460,7 @@
   for(const x of [16,36])for(const y of [19,26])fixture('banquet',u+x,y,2,2);
   fixture('piano',u+30,15,4,2);
   // The northern meeting suite bypasses the sealed ballroom during the outage.
-  doors(u,[6,14,4,1],[17,10,1,3],[34,10,1,3],[45,14,4,1],
-   [18,31,4,1],[32,31,4,1]);
+  doors(u,[6,14,4,1],[17,10,1,3],[34,10,1,3],[45,14,4,1]);
   club.ballroomDoors=[[11,20,1,4],[24,14,4,1],[42,22,1,4]].map(([x,y,w,h])=>({x:u+x,y,w,h}));
   // Sign centers are shared by the painted plaques and the sight check.
   for(const door of club.ballroomDoors){
@@ -595,7 +627,7 @@
    const {x,y}=site.dumpster;
    obstacles[Math.floor(y+dy)*W+Math.floor(x+dx)]=LOW_COVER;
   }
-  club.jump={x:deck.x+deck.w/2+side*2.5,y:deck.y+(side?4.5:5.5),tx:site.dumpster.x,ty:site.dumpster.y,min:2,jump:true,title:'Find the balcony exit',action:'Jump onto dumpster'};
+  club.jump={x:deck.x+deck.w/2+side*2.5,y:deck.y+(side?4.5:5.5),tx:site.dumpster.x,ty:site.dumpster.y,min:2,jump:true,title:'Find the balcony exit',action:'Jump!'};
   links.push(club.breaker,club.jump);
   club.forward=[links[0],links[2],links[4],club.breaker,club.up,club.jump];
   goals.splice(0,5,

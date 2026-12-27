@@ -240,9 +240,9 @@ assert(game.kills>10);
  for(const stair of [map.links[3],map.links[4]]){
   const path=map.route(stair,club.jump,2);
   const rooms=new Set(path.map(p=>map.roofAt(p.x,p.y)?.name));
-  for(const name of ['GRAND BALLROOM','GUEST GALLERY',club.exitRoom.name,club.balcony.name])
+  for(const name of ['GRAND BALLROOM','RECEPTION LOUNGE',club.exitRoom.name,club.balcony.name])
    assert(rooms.has(name),'Escape route must visit '+name);
-  assert(rooms.has('BRIDAL SALON')||rooms.has('RECEPTION LOUNGE'));
+  assert(rooms.has('BRIDAL SALON')||rooms.has('PORTRAIT GALLERY'));
  }
  assert(!map.passage(club.breaker,2));
  assert(!map.passage(a,2)); // No path back up from the street.
@@ -445,10 +445,12 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
   const w=game.world,frame=game.frame(team[0]),battery=w.goals[0];
   const copy=W.createWorld(true,undefined,JSON.parse(JSON.stringify(frame.run)));
   assert.deepEqual(copy.pickups,w.pickups);
+  assert.deepEqual(copy.neighborhood.club.doors,w.neighborhood.club.doors);
   assert.deepEqual(copy.links,w.links);
   assert.deepEqual(copy.goals.slice(1),w.goals.slice(1));
   assert.equal(frame.battery,null);
   if(previous){
+   assert.notEqual(frame.run.reception,previous.neighborhood.run.reception);
    assert.notEqual(frame.run.balcony,previous.neighborhood.run.balcony);
    assert.notEqual(frame.run.breaker,previous.neighborhood.run.breaker);
    assert.notEqual(frame.run.location,previous.neighborhood.run.location);
@@ -660,11 +662,20 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
 }
 // Every powered exit must be reachable only through the ballroom and its own suite.
 {
- const names=new Set();
- for(let balcony=0;balcony<7;balcony++){
-  const map=W.createWorld(true,undefined,{balcony,seed:190+balcony,location:balcony%5,layout:0});
+ const names=new Set(),plans=new Set();
+ const layouts=W.createWorld(true).neighborhood.club.receptionLayouts;
+ for(let reception=0;reception<layouts;reception++)for(let balcony=0;balcony<7;balcony++){
+  const map=W.createWorld(true,undefined,{reception,balcony,seed:190+balcony,location:balcony%5,layout:0});
   const {club,dumpster}=map.neighborhood,{jump,exitRoom,glass}=club;
   names.add(exitRoom.name);
+  plans.add(JSON.stringify(club.doors.filter(d=>map.level(d.x)===2&&d.y>=31&&d.y<=44)));
+  assert.equal(jump.action,'Jump!');
+  for(const [x,y] of club.guards[1])assert(!map.blocked(x,y,.27,2));
+  for(const {x,y,w,h} of club.doors.filter(d=>map.level(d.x)===2&&d.y>=31&&d.y<=44)){
+   for(let lane=0;lane<Math.max(w,h);lane++)for(let step=-2;step<=2;step++){
+    assert(!map.blocked(x+.5+(w===1?step:lane),y+.5+(h===1?step:lane),.27,2));
+   }
+  }
   assert.equal(map.roofAt(jump.x,jump.y),club.balcony);
   assert.deepEqual([jump.tx,jump.ty],[dumpster.x,dumpster.y]);
   for(const stair of [map.links[3],map.links[4]]){
@@ -676,6 +687,11 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
    const path=map.route(stair,jump,2);
    const visited=new Set(path.map(q=>map.roofAt(q.x,q.y)));
    assert(visited.has(club.ballroom)&&visited.has(club.balcony));
+   const rooms=new Set([...visited].map(r=>r?.name));
+   assert(rooms.has('RECEPTION LOUNGE'));
+   assert(rooms.has(reception<2?'BRIDAL SALON':reception<4?'COCKTAIL BAR':'PORTRAIT GALLERY'));
+   const field=map.field(stair.x,stair.y,2);
+   for(const r of club.guestRooms)assert(field[map.cell(r.x,r.y)]>=0);
    assert.deepEqual(club.guestRooms.filter(r=>visited.has(r)),[exitRoom]);
    assert.equal(map.passage(path.at(-1),2),jump);
   }
@@ -685,5 +701,6 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
   }
  }
  assert.equal(names.size,7);
- console.log('PASS: all seven balcony routes through the powered ballroom.');
+ assert.equal(plans.size,layouts);
+ console.log('PASS: '+(7*layouts)+' balcony routes through the powered ballroom.');
 }

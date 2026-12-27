@@ -280,6 +280,7 @@ class Game{
    const {layout,layouts,streets,storms,run,club}=this.world.neighborhood;
    const choose=list=>list[crypto.randomInt(list.length)];
    const next={
+    reception:choose(Array.from({length:club.receptionLayouts},(_,i)=>i).filter(i=>i!==run?.reception)),
     balcony:choose(club.guestRooms.map((_,i)=>i).filter(i=>i!==run?.balcony)),
     breaker:choose(club.breakerSites.map((_,i)=>i).filter(i=>i!==run?.breaker)),
     location:choose(streets.map((_,i)=>i).filter(i=>i!==run?.location)),

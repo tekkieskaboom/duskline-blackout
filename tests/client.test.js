@@ -466,7 +466,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   receive(room.frame(host));
   vm.runInContext('draw(performance.now())',c);
   assert.equal(get('objective').textContent,link===missionClub.forward[1]?'Find an exit':link.title);
-  assert(get('prompt').textContent.includes(link.action.toUpperCase()));
+  assert(get('prompt').textContent.includes(link.jump?'Jump!':link.action.toUpperCase()));
   room.lobbyAction(host,{type:'interact'});
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);

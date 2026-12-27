@@ -206,7 +206,7 @@ function handle(m){
   $('comic').dataset.courts=String(m.courts);$('skyline').hidden=!m.courts;
  }
  const current=world.neighborhood?.run;
- if(world.courts&&m.run&&(current?.balcony!==m.run.balcony||current?.breaker!==m.run.breaker||current?.seed!==m.run.seed||current?.location!==m.run.location||current?.layout!==m.run.layout)){
+ if(world.courts&&m.run&&(current?.reception!==m.run.reception||current?.balcony!==m.run.balcony||current?.breaker!==m.run.breaker||current?.seed!==m.run.seed||current?.location!==m.run.location||current?.layout!==m.run.layout)){
   world=WORLD.createWorld(true,undefined,m.run);
   floors=[];stationaryKey='';route=[];lastMini=0;
  }
@@ -567,12 +567,14 @@ function updateHud(m){
  const clubMusic=m.clubPower?'swarm':'club';
  audio.setPeriod(m.stage,world.courts?(world.level(p.x)?clubMusic:'courts'):null);
  const near=o=>Math.hypot(o.x-p.x,o.y-p.y)<1.8&&!world.crossesWall(o.x,o.y,p.x,p.y,m.stage);
+ const passage=world.passage(p,m.stage);
+ const actionText=o=>o.jump?o.action:o.action.toUpperCase();
  let hint='';
  if(me[18])hint='ABOARD   /   E TO EXIT';
  else if(me[5])hint=me[5]===1?'DOWNED   /   CALL FOR REVIVE':'KIA   /   SPECTATING';
  else if(m.players.some(a=>a[5]===1&&near({x:a[2],y:a[3]})))hint='E   /   REVIVE';
- else if(world.passage(p,m.stage))hint='E   /   '+world.passage(p,m.stage).action.toUpperCase();
- else if(!searching&&goal.action&&near(goal)&&!world.covered(p,goal))hint='E   /   '+goal.action.toUpperCase();
+ else if(passage)hint='E   /   '+actionText(passage);
+ else if(!searching&&goal.action&&near(goal)&&!world.covered(p,goal))hint='E   /   '+actionText(goal);
  else if(m.axes?.some(o=>o.owner===myId&&o.landed&&near(o)&&!world.covered(p,o)))hint='E   /   RECOVER AXE · HALVE REMAINING COOLDOWN';
  else{
   const item=world.nearestPickup(p,world.pickups.filter(o=>m.loot.includes(o.id)),m.stage);
@@ -2368,7 +2370,12 @@ function paintClub(c,n,rnd){
   if(name==='MEETING ROOM')for(const offset of [1.4,9.4])clubRug(c,x+offset,y+3.3,5.2,6.4,true);
   if(name.startsWith('GUEST BEDROOM'))clubRug(c,x+1,y+3.4,w-2,6.2,x%3===1);
   if(name.endsWith('GUEST HALL'))clubRug(c,x+1,y+1,3,h-2,true);
-  if(name==='GUEST GALLERY'||name==='RECEPTION LOUNGE')clubRug(c,x+2,y+2,w-4,h-4,false);
+  if(name==='PORTRAIT GALLERY'){
+   clubRug(c,x+1,y+1,w-2,h-2,true);
+  }
+  if(name==='COCKTAIL BAR')clubRug(c,x+1,y+4,w-2,6,true);
+  if(name==='RECEPTION LOUNGE'&&h===5)clubRug(c,x+2,y+1.2,w-4,2.7,false);
+  else if(name==='GUEST GALLERY'||name==='RECEPTION LOUNGE')clubRug(c,x+2,y+2,w-4,h-4,false);
   if(name==='WEST GALLERY'||name==='SERVICE LANDING')clubRug(c,x+3,y+2,3,19,true);
   if(name==='GYM'){
    for(const i of [2,7,12,17])box(c,x+i,y+2,.075,10,'#e8c27880');
@@ -2390,10 +2397,11 @@ function paintClub(c,n,rnd){
  for(let y=1;y<b.h;y++)for(let x=b.x+1;x<b.x+b.w-1;x++){
   if(!tile(x,y))clubWall(c,x,y,tile,n===3);
  }
- const paintings=n===1?[[5,27],[25,20],[35,20]]:n===2?[[5,2],[20.5,2],[48,2],[21,15],[38,15],[13.5,32],[23.5,32],[33.5,32]]:[];
+ const paintings=n===1?[[5,27],[25,20],[35,20]]:n===2?[[5,2],[20.5,2],[48,2],[21,15],[38,15],[13.3,32],[23.5,32],[40.7,32]]:[];
  for(const [i,[x,y]] of paintings.entries())clubPainting(c,b.x+b.inset+x,y,i%3,y===32?.72:.81);
  for(const f of club.fixtures)if(world.level(f.x)===n)clubFixture(c,f,rnd);
  for(const r of world.rooms)if(world.level(r.x)===n){
+  if(r.name==='PORTRAIT GALLERY')for(const i of [6,10,20,24])clubPainting(c,r.x+i,r.y,i%3,.72);
   const mid=r.x+r.w/2;
   const occupied=club.fixtures.some(f=>f.y===r.y&&f.x<mid+1.5&&f.x+f.w>mid-1.5);
   clubSign(c,r.name,mid,r.y+(occupied?1.52:.54),14);
@@ -3412,7 +3420,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
    if(type)c.drawImage(pickupArt(type),-1.13,-.77,2.26,1.54);
    const lift=.06*Math.sin(now/275);
    c.strokeStyle='#ffcb75';c.lineWidth=.044;c.beginPath();c.ellipse(0,0,.97+lift,.79+lift,0,0,TAU);c.stroke();
-   const text=world.courts&&(g.tx||g.breaker)?(g.stairs||g.breaker||g.jump?g.action:g.title).toUpperCase():world.courts?['12V BATTERY','OPEN GATE','INSTALL BATTERY','BOARD VAN'][stage]:g.tx?(g.lift?'LIFT TO BAY':g.location.toUpperCase()):['ACCESS CARD','START ENGINE','OPEN BAY',m.hold+' s','SEAL DOOR'][stage];
+   const text=g.jump?g.action:world.courts&&(g.tx||g.breaker)?(g.stairs||g.breaker?g.action:g.title).toUpperCase():world.courts?['12V BATTERY','OPEN GATE','INSTALL BATTERY','BOARD VAN'][stage]:g.tx?(g.lift?'LIFT TO BAY':g.location.toUpperCase()):['ACCESS CARD','START ENGINE','OPEN BAY',m.hold+' s','SEAL DOOR'][stage];
    c.translate(0,g.jump?1.48:g.stairs?-3.35:stage===1?1.06:-1.09);c.scale(.022,.022);
    const w=text.length*8+22;
    box(c,-w/2,-13,w,26,'#18150ff0');box(c,-w/2,-13,w,2,'#e5b35d');
