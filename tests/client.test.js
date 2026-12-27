@@ -274,7 +274,16 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  room.lobbyAction(host,{type:'skipScene'});
  receive(room.frame(host));
  vm.runInContext('draw(performance.now())',c);
+
  assert.equal(get('objective').textContent,'Find a working car battery');
+ listeners.keydown(key('KeyM','m'));
+ assert.equal(get('squad-atlas').hidden,false);
+ listeners.keydown(key('Digit2','2'));
+ assert.equal(vm.runInContext('mapTarget',c),room.frame(host).players[1][0]);
+ listeners.keydown(key('Escape','Escape'));
+ assert.equal(get('squad-atlas').hidden,true);
+ listeners.keydown(key('KeyM','m'));listeners.keydown(key('KeyM','m'));
+ assert.equal(get('squad-atlas').hidden,true);
  // The same cone drives roof cutouts, actors and minimap visibility.
  const lot={},opacity=vm.runInContext('roofOpacity',c);
  assert.equal(opacity(lot,false,0),1);
@@ -462,6 +471,13 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
+  if(link===missionClub.forward[0]){
+   listeners.keydown(key('KeyM','m'));
+   assert.equal(vm.runInContext('world.level(state.players.find(p=>p[0]===mapTarget)[2])',c),1);
+   listeners.keydown(key('Digit2','2'));
+   assert.equal(vm.runInContext('world.level(state.players.find(p=>p[0]===mapTarget)[2])',c),0);
+   listeners.keydown(key('KeyM','m'));
+  }
   if(link.jump)assert(vm.runInContext('Number.isFinite(playerVisual.get(myId).balconyJump)',c));
   if(!link.jump&&!link.breaker){
    if(link.stairs){

@@ -580,3 +580,22 @@ for(let size=1;size<=5;size++){
  if(near){room.zombieStep(z,TICK,[near]);assert(z.alert);}
 }
 console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 1-5.');
+
+{
+ const g=new Game(),a=g.join('Scout','').p,b=g.join('Partner','').p;
+ g.lobbyAction(a,{type:'mission',courts:true});g.start();g.zombies=[];
+ assert.equal(g.frame(a).clubSeen,false);
+ assert.equal(g.frame(b).battery,null);
+ const battery=g.world.goals[0],entry=g.world.links[0];
+ Object.assign(a,{x:battery.x,y:battery.y});g.step(TICK);
+ assert.deepEqual(g.frame(b).battery,battery);
+ assert.equal(g.frame(b).clubSeen,false);
+ g.stage=2;
+ Object.assign(b,{x:entry.x,y:entry.y});g.step(TICK);
+ assert.equal(g.frame(a).clubSeen,true);
+ assert.equal(g.frame(b).clubSeen,true);
+ assert.equal(g.frame(a).battery,null);
+ g.start();
+ assert.equal(g.frame(b).clubSeen,false);
+ assert.equal(g.frame(a).battery,null);
+}
