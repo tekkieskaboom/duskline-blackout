@@ -230,7 +230,9 @@ function handle(m){
  if(m.type==='error'){if(active)notify(m.message);else status(m.message);if(!joined){intentional=true;ws?.close();}return;}
  if(m.type==='left'){intentional=true;joined=false;ws?.close();returnLobby(false);status('');return;}
  if(m.type==='lobby'){latestLobby=m;myId=m.you;returnLobby(true);renderLobby(m);return;}
- if(m.type==='state'||m.type==='ended'){if(!active){active=true;lobby.hidden=true;game.hidden=false;audio.init();resize();let me=m.players.find(p=>p[0]===myId);if(me){camera.x=me[2];camera.y=me[3];}playerVisual.clear();zVisual.clear();lastEvent=0;fx=[];requestAnimationFrame(()=>view.focus());}state=m;myId=m.you;updateVisual(m);updateHud(m);processEvents(m);if(m.type==='ended'){toggleAtlas(false);$('end-screen').hidden=false;$('end-title').textContent=m.result.startsWith('Evacuation')?'You survived.':'Squad lost.';$('end-text').textContent=m.result+' / '+m.kills+' zombies eliminated.';$('back').disabled=m.host!==myId;mouse.fire=false;}return;}
+ if(m.type==='state'||m.type==='ended'){if(!active){active=true;lobby.hidden=true;game.hidden=false;audio.init();resize();let me=m.players.find(p=>p[0]===myId);if(me){camera.x=me[2];camera.y=me[3];}playerVisual.clear();zVisual.clear();lastEvent=0;fx=[];requestAnimationFrame(()=>view.focus());}state=m;myId=m.you;
+  if(world.courts)trackExploration(performance.now());
+  updateVisual(m);updateHud(m);processEvents(m);if(m.type==='ended'){toggleAtlas(false);$('end-screen').hidden=false;$('end-title').textContent=m.result.startsWith('Evacuation')?'You survived.':'Squad lost.';$('end-text').textContent=m.result+' / '+m.kills+' zombies eliminated.';$('back').disabled=m.host!==myId;mouse.fire=false;}return;}
 }
 function returnLobby(inRoom){
  toggleAtlas(false);
@@ -398,7 +400,7 @@ function mapZone(x,y,frame){
  if(name==='COUNTRY CLUB'&&!frame.clubSeen)return 'CEDAR COURTS';
  return name||(world.courts?'CEDAR COURTS':'TRANSFER HALL');
 }
-function drawAtlas(){
+function drawAtlas(now=performance.now()){
  const c=atlas.getContext('2d'),team=state.players;
  const live=p=>p[8]&&p[5]!==2;
  const focus=team.find(p=>p[0]===mapTarget&&live(p))||team.find(live)||team[0];
@@ -429,7 +431,7 @@ function drawAtlas(){
  for(let x=28;x<696;x+=36)box(c,x,70,1,760,'#22333a');
  for(let y=78;y<833;y+=36)box(c,18,y,680,1,'#22333a');
  c.save();c.translate(x0,y0);c.scale(k,k);c.translate(-b.x,0);
- drawPlan(c,b,h,null);
+ drawPlan(c,b,h,null,now);
  c.restore();
  if(!floor){
   const gate=world.goals[1];
@@ -3549,20 +3551,38 @@ function mappedRoom(x,y){
 // Share the same feathered edge between radar and atlas. The hard discovery
 // clip stays in place underneath, so the fade cannot expose unseen terrain.
 const mapFog=new WeakMap();
-function explorationFog(b,h){
+const roomDiscoveredAt=new WeakMap();
+const mapRevealMs=500;
+let revealUntil=0;
+function revealProgress(age){
+ const t=Math.min(1,Math.max(0,age/mapRevealMs));
+ return t*t*(3-2*t);
+}
+// Start transitions on receipt, including discoveries on another floor.
+// The initial snapshot (including a reconnect) is already explored.
+function trackExploration(now){
+ for(const b of world.levels)updateMapFog(b,b.h||world.H,now);
+}
+function updateMapFog(b,h,now){
  const inside=!!b.x,w=b.w;
- const key=inside?state.exploredRooms?.join(','):state.streetRuns;
- const cached=mapFog.get(b);
- if(cached&&cached.key===key)return cached.canvas;
- const canvas=cached?.canvas||document.createElement('canvas');
- if(!cached){canvas.width=w;canvas.height=h;}
- const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h);
+ const rooms=inside?(state.exploredRooms||[]).filter(id=>world.level(world.rooms[id].x)===world.level(b.x)):null;
+ const key=inside?rooms.join(','):state.streetRuns;
+ let fog=mapFog.get(b);
+ if(fog&&fog.key===key)return fog;
+ const initial=!fog;
+ if(initial){
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  const image=canvas.getContext('2d').createImageData(w,h);
+  fog={canvas,image,target:new Uint8Array(w*h),changes:new Map(),dirty:true};
+  mapFog.set(b,fog);
+ }
+ fog.key=key;
  const known=inside?new Uint8Array(w*h):streetCoverage();
  if(inside){
   // Extend to the walls so adjacent explored rooms have no dark seam.
-  for(const id of state.exploredRooms||[]){
+  for(const id of rooms){
    const r=world.rooms[id];
-   if(r.x<b.x||r.x>=b.x+w)continue;
    for(let y=r.y-1;y<=r.y+r.h;y++)known.fill(1,y*w+r.x-b.x-1,y*w+r.x-b.x+r.w+1);
   }
  }
@@ -3580,20 +3600,42 @@ function explorationFog(b,h){
   let value=0;
   for(let j=-radius;j<=radius;j++)if(y+j>=0&&y+j<h)value+=weights[j+radius]*rows[(y+j)*w+x];
   const t=Math.min(1,(1-value/(sum*sum))*(inside?4:2.1));
-  const i=(y*w+x)*4;
-  image.data[i]=7;image.data[i+1]=18;image.data[i+2]=26;
-  image.data[i+3]=Math.round(255*t*t*(3-2*t));
+  const pixel=y*w+x,i=pixel*4,alpha=Math.round(255*t*t*(3-2*t));
+  const {data}=fog.image;
+  if(initial){
+   data[i]=7;data[i+1]=18;data[i+2]=26;data[i+3]=alpha;
+  }else if(alpha!==fog.target[pixel]){
+   // Retarget only changed pixels. Fast movement must not restart older fades.
+   const old=fog.changes.get(pixel);
+   const previous=fog.target[pixel];
+   const from=old?old.from+(previous-old.from)*revealProgress(now-old.start):previous;
+   fog.changes.set(pixel,{from,start:now});
+   revealUntil=now+mapRevealMs;
+  }
+  fog.target[pixel]=alpha;
  }
- ctx.putImageData(image,0,0);
- mapFog.set(b,{key,canvas});
- return canvas;
+ return fog;
 }
-function softenMap(c,b,h){
+function explorationFog(b,h,now=performance.now()){
+ const fog=updateMapFog(b,h,now);
+ if(fog.dirty||(fog.changes.size&&fog.renderedAt!==now)){
+  fog.renderedAt=now;
+  for(const [pixel,{from,start}] of fog.changes){
+   const t=revealProgress(now-start);
+   fog.image.data[pixel*4+3]=from+(fog.target[pixel]-from)*t;
+   if(t===1)fog.changes.delete(pixel);
+  }
+  fog.canvas.getContext('2d').putImageData(fog.image,0,0);
+  fog.dirty=false;
+ }
+ return fog.canvas;
+}
+function softenMap(c,b,h,now){
  c.save();c.imageSmoothingEnabled=true;
- c.drawImage(explorationFog(b,h),b.x,0,b.w,h);
+ c.drawImage(explorationFog(b,h,now),b.x,0,b.w,h);
  c.restore();
 }
-function drawClubPlan(c,b,view){
+function drawClubPlan(c,b,view,now=performance.now()){
  const floor=world.level(b.x),club=world.neighborhood.club;
  const known=new Set((state.exploredRooms||[]).map(i=>world.rooms[i]));
  for(const r of club.interiors[floor-1]){
@@ -3604,20 +3646,24 @@ function drawClubPlan(c,b,view){
    if(world.solid(x,y,state.stage)&&!view.hidden(x+.5,y+.5))box(c,x,y,1,1,'#07121a');
   }
  }
- softenMap(c,b,b.h);
+ softenMap(c,b,b.h,now);
  for(const d of club.doors){
   if(world.level(d.x)!==floor)continue;
   const x=d.x+d.w/2,y=d.y+d.h/2,dx=d.w===1?1:0,dy=1-dx;
-  const before=known.has(world.roofAt(x-dx,y-dy)),after=known.has(world.roofAt(x+dx,y+dy));
-  // Show the threshold from the explored side without tracing the room beyond.
-  if(before||after)box(c,d.x,d.y,d.w,d.h,before&&after?'#253e49':'#799797');
+  const before=world.roofAt(x-dx,y-dy),after=world.roofAt(x+dx,y+dy);
+  if(!known.has(before)&&!known.has(after))continue;
+  // A new doorway appears with its room. Existing thresholds stay visible.
+  const first=Math.min(roomDiscoveredAt.get(before)??Infinity,roomDiscoveredAt.get(after)??Infinity);
+  c.globalAlpha=revealProgress(now-first);
+  box(c,d.x,d.y,d.w,d.h,known.has(before)&&known.has(after)?'#253e49':'#799797');
+  c.globalAlpha=1;
  }
  for(const o of world.links){
   if(world.level(o.x)!==floor||o.breaker||o.jump||!world.activeLink(o,state.stage))continue;
   if(mappedRoom(o.x,o.y))box(c,o.x-.6,o.y-.6,1.2,1.2,'#89fddf');
  }
 }
-function drawPlan(c,b,h,view){
+function drawPlan(c,b,h,view,now){
  // Conceal the randomized eastern spur and the original northern site until sighted.
  const concealed=world.courts&&!b.x&&!state.clubSeen;
  const outside=world.courts&&!b.x;
@@ -3642,7 +3688,7 @@ function drawPlan(c,b,h,view){
    box(c,countyX,dy+6,20,17,'#07121a');
   }
  }else box(c,0,0,world.W,world.H,'#07121a');
- if(world.courts&&b.x)return drawClubPlan(c,b,view);
+ if(world.courts&&b.x)return drawClubPlan(c,b,view,now);
  for(let y=0;y<h;y++){
   let first=-1;
   for(let x=b.x;x<=b.x+b.w;x++){
@@ -3677,17 +3723,17 @@ function drawPlan(c,b,h,view){
   for(const [x,y,w,h] of [...world.neighborhood.barriers,...world.neighborhood.closure,...world.neighborhood.fallen])box(c,x,y,w,h,'#ff873a');
   if(state.stage<2)box(c,45,27,2,4,'#db684a');
   c.restore();
-  softenMap(c,b,h);
+  softenMap(c,b,h,now);
  }
 }
-function drawMini(viewer){
+function drawMini(viewer,now=performance.now()){
  const view=roofView(viewer,state.stage);
  const c=mctx,b=world.levels[world.level(camera.x)];c.save();
  box(c,0,0,map.width,map.height,'#07121a');
  const h=b.h||world.H,width=world.courts&&!b.x?116:b.w,sx=Math.min(map.width/width,map.height/h*1.2);
  c.translate((map.width-width*sx)/2,0);c.scale(sx,map.height/h);c.translate(-b.x,0);
  c.beginPath();c.rect(b.x,0,width,h);c.clip();
- c.save();drawPlan(c,b,h,view);c.restore();
+ c.save();drawPlan(c,b,h,view,now);c.restore();
  if(world.courts){
   for(const item of world.pickups){
    if(!state.loot.includes(item.id)||!mappedRoom(item.x,item.y)||view.entityHidden(item.x,item.y))continue;
@@ -3774,7 +3820,7 @@ function draw(now){requestAnimationFrame(draw);if(departureAt!==null){departure(
  arena(ctx,cw,ch,camera,scale,state,playerVisual,zVisual,now,false,p);
  paintPassageFade(now);
  if(now>noticeUntil)$('notice').classList.remove('visible');
- if(now-lastMini>120){drawMini(p);if(mapOpen)drawAtlas();lastMini=now;}
+ if(now-lastMini>(world.courts&&now<revealUntil?30:120)){drawMini(p,now);if(mapOpen)drawAtlas(now);lastMini=now;}
 }
 window.addEventListener('resize',()=>{if(active)resize();});
 requestAnimationFrame(draw);

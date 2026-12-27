@@ -283,6 +283,31 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  const mapped=vm.runInContext('mappedRoom',c);
  for(const p of team)assert(mapped(p.x,p.y));
  assert(!mapped(48.5,28.5));
+ // Stagger two discoveries without restarting the first, including a map reopen.
+ {
+  const frame=room.frame(host),spans=frame.streetRuns.slice();
+  const street=vm.runInContext('world.levels[0]',c);
+  const fog=vm.runInContext('mapFog',c).get(street);
+  const render=vm.runInContext('explorationFog',c);
+  const pixel=28*street.w+55;
+  const opacity=ms=>{
+   render(street,room.world.H,ms);
+   return fog.image.data[4*pixel+3];
+  };
+  for(let y=23;y<=33;y++)spans.push(50,y,11);
+  receive({...frame,streetRuns:spans});
+  const start=fog.changes.get(pixel).start;
+  assert.equal(opacity(start),255);
+  now=start+125;
+  receive({...frame,streetRuns:[...spans,60,40,4]});
+  assert.equal(fog.changes.get(pixel).start,start);
+  assert(Math.abs(opacity(start+250)-128)<=1);
+  assert.equal(opacity(start+500),0);
+  now=start+600;
+  listeners.keydown(key('KeyM','m'));listeners.keydown(key('KeyM','m'));
+  assert.equal(opacity(now),0);
+  receive(frame);
+ }
  listeners.keydown(key('KeyM','m'));
  assert.equal(get('squad-atlas').hidden,false);
  listeners.keydown(key('Digit2','2'));
