@@ -2,8 +2,9 @@
  const w=factory(false);if(typeof module==='object')module.exports=w;else root.WORLD=w;
 })(globalThis,function createWorld(courts,lighting,run){
  'use strict';
- const clubWidth=54,clubStart=124;
- const W=courts?clubStart+3*clubWidth:174,H=courts?134:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
+ const clubWidth=54,clubStart=124,deckMargin=10;
+ const second=clubStart+clubWidth,basement=second+clubWidth+2*deckMargin;
+ const W=courts?basement+clubWidth:174,H=courts?134:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
  function rect(x,y,w,h,t){for(let j=y;j<y+h;j++)tiles.fill(t,j*W+x,j*W+x+w);}
  function room(x,y,w,h,name,t=1){rect(x,y,w,h,t);rooms.push({x,y,w,h,name});}
  room(2,3,11,11,'ICU  /  04');room(15,4,5,34,'NORTH SPINE');
@@ -17,7 +18,7 @@
  for(const a of [[52,9,4,13],[58,26,5,12],[48,35,6,4],[62,5,3,9],[67,18,2,10],[24,6,6,2],[29,32,2,5],[39,20,2,5]])rect(...a,0);
  // Disconnected tile ranges keep collision, pathfinding and sight on one floor.
  const levels=[{x:0,w:86,name:'G'},{x:86,w:44,name:'B1'},{x:130,w:44,name:'B2'}];
- const level=x=>courts?(x<clubStart?0:1+Math.floor((x-clubStart)/clubWidth)):x<86?0:x<130?1:2;
+ const level=x=>courts?(x<clubStart?0:x<second?1:x<basement?2:3):x<86?0:x<130?1:2;
  room(89,4,12,11,'B1 / LANDING',2);
  room(89,18,15,23,'LAUNDRY');
  room(107,24,19,17,'LINEN DEPOT');
@@ -303,8 +304,9 @@
   site.club={interiors:[],doors:[],fixtures:[],supplies:[],guards:[],exits:[]};
   const club=site.club;
   function floor(name,guards){
-   const x=clubStart+club.guards.length*clubWidth;
-   levels.push({x,w:clubWidth,h:91,name});
+   const left=[clubStart,second,basement][club.guards.length];
+   const inset=left===second?deckMargin:0,x=left+inset;
+   levels.push({x:left,inset,w:clubWidth+2*inset,h:91,name});
    club.interiors.push([]);
    club.guards.push(guards.map(([u,v,uniform])=>[x+u+.5,v+.5,uniform]));
    return x;
@@ -496,7 +498,7 @@
   fixture('piano',g+25,77,4,2);
   for(const x of [38,43,48])for(const y of [79,85])fixture('lounger',g+x,y,3,1);
 
-  // Each bedroom is a destination off a corridor. Only 202 has a second exit.
+  // Each bedroom is a destination off a corridor. Only the selected room opens outside.
   hall(u+22,45,10,15,'GUEST GALLERY',2);
   hall(u+22,61,10,9,'GUEST LIBRARY');
   hall(u+22,71,10,11,'GUEST BEDROOM 202');
@@ -563,9 +565,18 @@
   club.restore={...links[2],title:links[4].title};
   // The only route beyond the barricades is a one-way drop from 2F.
   club.powered=false;
-  club.glass={x:u+25,y:82,w:3,h:1};
+  // Place the glass door on the selected bedroom's outside wall. The
+  // same six-tile deck faces west, south or east, with its jump at the rail.
+  club.guestRooms=club.interiors[1].filter(r=>r.name.startsWith('GUEST BEDROOM '));
+  const suite=club.exitRoom=club.guestRooms[run?.balcony??0];
+  const side=suite.x===u+2?-1:suite.x===u+39?1:0;
+  const doorX=side<0?suite.x-1:side>0?suite.x+suite.w:suite.x+3;
+  const doorY=side?suite.y+8:suite.y+suite.h;
+  club.glass={x:doorX,y:doorY,w:side?1:3,h:side?3:1};
   club.powerDoors=[...club.ballroomDoors,club.glass];
-  club.balcony={x:u+22,y:83,w:9,h:6,name:'ROOM 202 BALCONY'};
+  club.exitNumber=suite.name.slice(-3);
+  club.balcony={x:side?doorX+(side<0?-6:1):doorX-3,y:side?doorY-3:doorY+1,
+   w:side?6:9,h:side?9:6,side,name:'ROOM '+club.exitNumber+' BALCONY'};
   const deck=club.balcony;
   room(deck.x,deck.y,deck.w,deck.h,deck.name,2);
   club.interiors[1].push(deck);
@@ -584,7 +595,7 @@
    const {x,y}=site.dumpster;
    obstacles[Math.floor(y+dy)*W+Math.floor(x+dx)]=LOW_COVER;
   }
-  club.jump={x:u+26.5,y:88.5,tx:site.dumpster.x,ty:site.dumpster.y,min:2,jump:true,title:'Escape via Room 202 balcony',action:'Jump onto dumpster'};
+  club.jump={x:deck.x+deck.w/2+side*2.5,y:deck.y+(side?4.5:5.5),tx:site.dumpster.x,ty:site.dumpster.y,min:2,jump:true,title:'Find the balcony exit',action:'Jump onto dumpster'};
   links.push(club.breaker,club.jump);
   club.forward=[links[0],links[2],links[4],club.breaker,club.up,club.jump];
   goals.splice(0,5,

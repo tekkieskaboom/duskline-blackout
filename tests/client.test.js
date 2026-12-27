@@ -471,6 +471,14 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
+  if(link===missionClub.up){
+   assert.equal(get('range').textContent,'SEARCH THE 2F GUEST ROOMS');
+   assert.equal(vm.runInContext('route.length',c),0);
+   receive({...room.frame(host),balconySeen:true});
+   assert.equal(get('objective').textContent,'Escape via Room '+missionClub.exitNumber);
+   assert(vm.runInContext('route.length',c)>0);
+   listeners.keydown(key('KeyM','m'));listeners.keydown(key('KeyM','m'));
+  }
   if(link===missionClub.forward[2]){
    assert.equal(get('range').textContent,'SEARCH THE BASEMENT');
    assert.equal(vm.runInContext('route.length',c),0);

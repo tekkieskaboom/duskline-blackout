@@ -174,7 +174,7 @@ assert(game.kills>10);
  assert(club.powerDoors.every(d=>map.solid(d.x,d.y,2)));
  assert(!map.route(b,swarm[0],2).length);
  assert(map.route(b,club.forward[2],2).length);
- assert.equal(map.rooms[map.roomAt(club.glass.x+1,club.glass.y-1)].name,'GUEST BEDROOM 202');
+ assert(club.guestRooms.includes(club.exitRoom));
  assert.equal(map.objective(b,2),club.inspect);
  assert.equal(club.inspect.title,'Find an exit');
  const secondFloor=room.zombies.filter(z=>map.level(z.x)===2&&!z.ballroom);
@@ -235,12 +235,12 @@ assert(game.kills>10);
  for(const r of bedrooms){
   const openings=club.doors.filter(d=>d.x+d.w>=r.x&&d.x<=r.x+r.w&&d.y+d.h>=r.y&&d.y<=r.y+r.h);
   assert.equal(openings.filter(d=>d!==club.glass).length,1,r.name+' must have one interior door');
-  assert.equal(openings.includes(club.glass),r.name==='GUEST BEDROOM 202');
+  assert.equal(openings.includes(club.glass),r===club.exitRoom);
  }
  for(const stair of [map.links[3],map.links[4]]){
   const path=map.route(stair,club.jump,2);
   const rooms=new Set(path.map(p=>map.roofAt(p.x,p.y)?.name));
-  for(const name of ['GRAND BALLROOM','GUEST GALLERY','GUEST LIBRARY','GUEST BEDROOM 202','ROOM 202 BALCONY'])
+  for(const name of ['GRAND BALLROOM','GUEST GALLERY',club.exitRoom.name,club.balcony.name])
    assert(rooms.has(name),'Escape route must visit '+name);
   assert(rooms.has('BRIDAL SALON')||rooms.has('RECEPTION LOUNGE'));
  }
@@ -449,6 +449,7 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
   assert.deepEqual(copy.goals.slice(1),w.goals.slice(1));
   assert.equal(frame.battery,null);
   if(previous){
+   assert.notEqual(frame.run.balcony,previous.neighborhood.run.balcony);
    assert.notEqual(frame.run.breaker,previous.neighborhood.run.breaker);
    assert.notEqual(frame.run.location,previous.neighborhood.run.location);
    for(const type of ['ammo','med','nailgun','shotgun','rifle'])
@@ -616,9 +617,17 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
  assert.equal(g.frame(a).battery,null);
  const {breaker,up}=g.world.neighborhood.club;
  Object.assign(b,{x:up.x,y:up.y});g.step(TICK);
+ assert.equal(g.frame(a).balconySeen,false);
  assert.equal(g.frame(a).breakerSeen,false);
  Object.assign(b,{x:breaker.x,y:breaker.y});g.step(TICK);
  assert(g.frame(a).breakerSeen&&g.frame(b).breakerSeen);
+ g.enterFloor(b,breaker);
+ const {glass,balcony}=g.world.neighborhood.club;
+ Object.assign(a,{x:up.tx,y:up.ty});g.step(TICK);
+ assert(!g.frame(a).balconySeen&&!g.frame(b).balconySeen);
+ Object.assign(a,{x:glass.x+glass.w/2-2*balcony.side,y:glass.y+glass.h/2-(balcony.side?0:2)});
+ g.step(TICK);
+ assert(g.frame(a).balconySeen&&g.frame(b).balconySeen);
  g.start();
  assert.equal(g.frame(a).breakerSeen,false);
  assert.equal(g.frame(b).clubSeen,false);
@@ -648,4 +657,33 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
  }
  assert.equal(names.size,base.interiors[2].length-1);
  console.log('PASS: '+names.size+' basement breaker rooms and return routes.');
+}
+// Every powered exit must be reachable only through the ballroom and its own suite.
+{
+ const names=new Set();
+ for(let balcony=0;balcony<7;balcony++){
+  const map=W.createWorld(true,undefined,{balcony,seed:190+balcony,location:balcony%5,layout:0});
+  const {club,dumpster}=map.neighborhood,{jump,exitRoom,glass}=club;
+  names.add(exitRoom.name);
+  assert.equal(map.roofAt(jump.x,jump.y),club.balcony);
+  assert.deepEqual([jump.tx,jump.ty],[dumpster.x,dumpster.y]);
+  for(const stair of [map.links[3],map.links[4]]){
+   assert(!map.route(stair,exitRoom,2).length);
+   assert(!map.route(stair,jump,2).length);
+  }
+  map.setClubPower(true);
+  for(const stair of [map.links[3],map.links[4]]){
+   const path=map.route(stair,jump,2);
+   const visited=new Set(path.map(q=>map.roofAt(q.x,q.y)));
+   assert(visited.has(club.ballroom)&&visited.has(club.balcony));
+   assert.deepEqual(club.guestRooms.filter(r=>visited.has(r)),[exitRoom]);
+   assert.equal(map.passage(path.at(-1),2),jump);
+  }
+  for(let lane=0;lane<3;lane++)for(let step=-2;step<=2;step++){
+   const x=glass.x+.5+(glass.w===1?step:lane),y=glass.y+.5+(glass.h===1?step:lane);
+   assert(!map.blocked(x,y,.27,2),exitRoom.name+' balcony door blocked');
+  }
+ }
+ assert.equal(names.size,7);
+ console.log('PASS: all seven balcony routes through the powered ballroom.');
 }
