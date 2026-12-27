@@ -187,6 +187,9 @@ assert(game.kills>10);
  assert(room.frame(a).outageKnown&&room.frame(b).outageKnown);
  assert.equal(map.objective(b,2),club.forward[2]);
  assert(!map.route(b,club.jump,2).length);
+ // With the balcony still locked, even the public gallery must be unreachable.
+ const gallery=club.interiors[1].find(r=>r.name==='GUEST GALLERY');
+ for(const stair of [map.links[3],map.links[4]])assert(!map.route(stair,gallery,2).length);
  assert(!map.sightAt(b.x).daylight);
  room.noise(b);
  assert(swarm.every(z=>!z.alert));
@@ -226,6 +229,20 @@ assert(game.kills>10);
  for(const i of [4,5,3,1])travel(b,map.links[i]);
  assert(room.frame(b).clubPower);
  assert(!map.solid(club.glass.x,club.glass.y,2));
+ const bedrooms=club.interiors[1].filter(r=>r.name.startsWith('GUEST BEDROOM'));
+ assert.equal(bedrooms.length,7);
+ for(const r of bedrooms){
+  const openings=club.doors.filter(d=>d.x+d.w>=r.x&&d.x<=r.x+r.w&&d.y+d.h>=r.y&&d.y<=r.y+r.h);
+  assert.equal(openings.filter(d=>d!==club.glass).length,1,r.name+' must have one interior door');
+  assert.equal(openings.includes(club.glass),r.name==='GUEST BEDROOM 202');
+ }
+ for(const stair of [map.links[3],map.links[4]]){
+  const path=map.route(stair,club.jump,2);
+  const rooms=new Set(path.map(p=>map.roofAt(p.x,p.y)?.name));
+  for(const name of ['GRAND BALLROOM','GUEST GALLERY','GUEST LIBRARY','GUEST BEDROOM 202','ROOM 202 BALCONY'])
+   assert(rooms.has(name),'Escape route must visit '+name);
+  assert(rooms.has('BRIDAL SALON')||rooms.has('RECEPTION LOUNGE'));
+ }
  assert(!map.passage(club.breaker,2));
  assert(!map.passage(a,2)); // No path back up from the street.
  assert.equal(room.visitedFloors.size,3);

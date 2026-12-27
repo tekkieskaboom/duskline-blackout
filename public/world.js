@@ -368,7 +368,7 @@
   fixture('rack',g+51,35,1,3);
 
   const u=floor('CLUB 2F',[
-   [14,10,'businessman'],[25,5,'businesswoman'],[24,37,'guest'],
+   [14,10,'businessman'],[25,5,'businesswoman'],[24,76,'guest'],
    [39,11,'businessman'],[37,37,'guest'],[45,33,'waiter']
   ]);
   hall(u+2,2,15,12,'BOARDROOM');
@@ -377,15 +377,19 @@
   hall(u+2,15,9,29,'WEST GALLERY');
   hall(u+12,15,30,16,'GRAND BALLROOM',4);
   hall(u+43,15,9,29,'SERVICE LANDING');
-  for(let i=0;i<3;i++){
-   const x=u+12+i*10;
-   hall(x,32,9,12,'GUEST BEDROOM 20'+(i+1));
-   // Alternate the sleeping side, leaving the center and doorway open.
-   const left=i!==1;
-   fixture('bed',x+(left?1:5),36,3,4);
-   fixture('nightstand',x+(left?0:8),36,1,1);
-   fixture('dresser',x+(left?5:0),43,3,1);
-  }
+  // Only the ballroom opens onto the reception suite and guest wing.
+  hall(u+12,32,14,12,'BRIDAL SALON');
+  hall(u+27,32,15,12,'RECEPTION LOUNGE');
+  doors(u,[26,36,1,4],[23,44,3,1],[28,44,3,1]);
+  fixture('dresser',u+13,34,3,1);
+  fixture('couch',u+13,38,1,4);
+  fixture('roundTable',u+17,37,2,2);
+  fixture('chair',u+16,38,1,1,-1);
+  fixture('chair',u+19,38,1,1,1);
+  fixture('buffet',u+38,34,3,1);
+  fixture('couch',u+34,41,4,1);
+  fixture('roundTable',u+35,37,2,2);
+  plants(u,[23,34],[40,39],[29,34]);
   // Formal board table and a smaller conference table.
   for(const [x,width] of [[5,9],[40,5]]){
    fixture('desk',u+x,7,width,2);
@@ -420,7 +424,7 @@
   fixture('piano',u+30,15,4,2);
   // The northern meeting suite bypasses the sealed ballroom during the outage.
   doors(u,[6,14,4,1],[17,10,1,3],[34,10,1,3],[45,14,4,1],
-   [15,31,3,1],[25,31,3,1],[35,31,3,1]);
+   [18,31,4,1],[32,31,4,1]);
   club.ballroomDoors=[[11,20,1,4],[24,14,4,1],[42,22,1,4]].map(([x,y,w,h])=>({x:u+x,y,w,h}));
   // Sign centers are shared by the painted plaques and the sight check.
   for(const door of club.ballroomDoors){
@@ -490,31 +494,36 @@
   fixture('piano',g+25,77,4,2);
   for(const x of [38,43,48])for(const y of [79,85])fixture('lounger',g+x,y,3,1);
 
-  // The two private wings do not bypass the ballroom or Room 202.
-  for(const [x,door,number] of [[2,5,204],[32,46,207]]){
-   doors(u,[door,44,3,1]);
+  // Each bedroom is a destination off a corridor. Only 202 has a second exit.
+  hall(u+22,45,10,15,'GUEST GALLERY',2);
+  hall(u+22,61,10,9,'GUEST LIBRARY');
+  hall(u+22,71,10,11,'GUEST BEDROOM 202');
+  doors(u,[25,60,4,1],[25,70,3,1]);
+  plants(u,[22,48],[31,48],[22,58],[31,58]);
+  fixture('bench',u+23,55,2,1);
+  fixture('bench',u+29,55,2,1);
+  fixture('bookcase',u+22,62,1,6);
+  fixture('bookcase',u+31,62,1,6);
+  fixture('couch',u+29,64,1,4);
+  fixture('bed',u+28,74,3,4);
+  fixture('nightstand',u+27,74,1,1);
+  fixture('dresser',u+22,80,3,1);
+  for(const west of [true,false]){
+   const x=west?2:39,aisle=west?16:33;
+   hall(u+aisle,45,5,44,west?'WEST GUEST HALL':'EAST GUEST HALL',2);
+   doors(u,[west?21:32,51,1,4]);
    for(let i=0;i<3;i++){
-    const y=45+i*15;
-    hall(u+x,y,x===2&&i===0?19:20,14,i===1?(x===2?'GUEST LIBRARY':'BRIDAL SALON'):'GUEST BEDROOM '+(number+i));
-    if(i)doors(u,[x+8,y-1,4,1]);
-    plants(u,[x+1,y+4],[x+18,y+9]);
-    const left=x===2?x+4:x+13,right=x===2?x+14:x+3;
-    if(i===1){
-     for(const k of [left,right]){
-      fixture(x===2?'bookcase':'dresser',u+k,y+2,3,1);
-      fixture('couch',u+k,y+9,3,1);fixture('roundTable',u+k,y+6,2,2);
-     }
-    }else{
-     fixture('bed',u+left,y+4,3,4);fixture('nightstand',u+left-1,y+4,1,1);
-     fixture('dresser',u+right,y+2,3,1);fixture('couch',u+right,y+9,3,1);
-    }
+    const y=45+i*15,number=(west?[201,203,204]:[205,206,207])[i];
+    hall(u+x,y,13,14,'GUEST BEDROOM '+number);
+    doors(u,[west?15:38,y+5,1,3]);
+    const bed=x+(west?2:8);
+    fixture('bed',u+bed,y+4,3,4);
+    fixture('nightstand',u+bed-1,y+4,1,1);
+    fixture('dresser',u+x+5,y+2,3,1);
+    fixture('couch',u+x+5,y+11,3,1);
+    plants(u,[x+2,y+11],[x+10,y+2]);
    }
   }
-  hall(u+23,53,8,17,'LINEN ROOM',2);doors(u,[22,64,1,3]);
-  hall(u+23,71,8,18,'DRESSING ROOM');doors(u,[31,80,1,3]);
-  for(const y of [56,61,65])fixture('rack',u+28,y,2,3);
-  for(const y of [74,84])fixture('dresser',u+24,y,4,1);
-  fixture('bench',u+24,80,2,1);
 
   wing(b,['PARTS STORE','GENERATOR HALL','LAUNDRY','WORKSHOP','PIPE GALLERY','COLD STORE',
    'ARCHIVES','PUMP ROOM','SERVICE BAY'],2);
@@ -552,9 +561,9 @@
   club.restore={...links[2],title:links[4].title};
   // The only route beyond the barricades is a one-way drop from 2F.
   club.powered=false;
-  club.glass={x:u+25,y:44,w:3,h:1};
+  club.glass={x:u+25,y:82,w:3,h:1};
   club.powerDoors=[...club.ballroomDoors,club.glass];
-  club.balcony={x:u+22,y:45,w:9,h:6,name:'ROOM 202 BALCONY'};
+  club.balcony={x:u+22,y:83,w:9,h:6,name:'ROOM 202 BALCONY'};
   const deck=club.balcony;
   room(deck.x,deck.y,deck.w,deck.h,deck.name,2);
   club.interiors[1].push(deck);
@@ -568,7 +577,7 @@
    const {x,y}=site.dumpster;
    obstacles[Math.floor(y+dy)*W+Math.floor(x+dx)]=LOW_COVER;
   }
-  club.jump={x:u+26.5,y:50.5,tx:site.dumpster.x,ty:site.dumpster.y,min:2,jump:true,title:'Escape via Room 202 balcony',action:'Jump onto dumpster'};
+  club.jump={x:u+26.5,y:88.5,tx:site.dumpster.x,ty:site.dumpster.y,min:2,jump:true,title:'Escape via Room 202 balcony',action:'Jump onto dumpster'};
   links.push(club.breaker,club.jump);
   club.forward=[links[0],links[2],links[4],club.breaker,club.up,club.jump];
   goals.splice(0,5,

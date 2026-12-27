@@ -1282,7 +1282,21 @@ function streetBuilding(c,lot,tile,plaque){
  if(name!=='AUTO SHOP')plaque(name,labelX,back+(garage?.08:.51),width,.68,home?16:13,wall,roof);
 }
 // Cedar Courts uses its own outdoor palette and cutaway homes, baked once per mission.
+// Sparse scenery beyond the collision grid. Kept separate from playable tiles.
+function courtsBackdrop(c,x,y,w,h){
+ box(c,x,y,w,h,'#465f40');
+ for(let j=Math.floor(y/2);j*2<y+h;j++){
+  box(c,x,j*2,w,2,j%2?'#82974b11':'#31452712');
+ }
+ for(const lane of [-7,world.H+3]){
+  box(c,x,lane-.34,w,4.68,'#817f66');box(c,x,lane,w,4,'#464d4b');
+  for(let i=Math.floor(x/3)*3;i<x+w;i+=3)box(c,i,lane+2,1.45,.08,'#c3ac72');
+ }
+ box(c,-7.35,-7,4.7,world.H+14,'#817f66');box(c,-7,-7,4,world.H+14,'#464d4b');
+ for(let j=-2;j<world.H+3;j+=3)box(c,-5,j,.08,1.45,'#c3ac72');
+}
 function paintCourts(c,rnd){
+ courtsBackdrop(c,0,0,floorWidth(world.levels[0]),world.H);
  const site=world.neighborhood;
  const fill=(...a)=>box(c,...a),stroke=(...a)=>line(c,...a),dot=(...a)=>oval(c,...a);
  function sign(text,x,y,size,color){
@@ -1341,7 +1355,7 @@ function paintCourts(c,rnd){
   }
  }
  const fog=c.createLinearGradient(0,0,span,0);
- fog.addColorStop(0,'#060c1100');fog.addColorStop(.45,'#060c1177');fog.addColorStop(1,'#060c11');
+ fog.addColorStop(0,'#060c1100');fog.addColorStop(.45,'#465f4033');fog.addColorStop(1,'#465f40');
  fill(0,-1,span,6,fog);c.restore();
  for(const [x,y] of [[15,12],[15,17],[15,24],[36,18],[50,13],[50,18],[64,13]])
   for(let j=0;j<7;j++)fill(x+.16+j*.53,y,.32,.86,'#f5f2dba3');
@@ -1356,18 +1370,46 @@ function paintCourts(c,rnd){
   if(r>.86&&rnd()<.55)for(let j=0;j<6;j++)stroke(x+.5,y+.7,x+rnd(),y-rnd()*.4,'#a7aa5a',.06);
  }
  for(let i=0;i<55;i++)fill(71+rnd()*4,28+rnd()*12,.2+rnd(),.055,'#ffcf804d');
- // Fences mark the property line and the two sides of the street gate.
- for(const x of [1,45.5,84.8])for(let y=1;y<world.H-1;y++){
-  if(x===45.5&&y>=27&&y<31)continue;
-  if(x===84.8&&(site.dx?y>=site.dy+1&&y<site.dy+23:y>=14&&y<18))continue;
-  fill(x,y,.44,1.01,'#10151c50');
-  fill(x-.18,y,.34,1.01,clubGradient(c,x-.18,y,x+.15,y,'#ddb47b','#855937','#392921'));
-  for(const dy of [.12,.45,.78])fill(x-.1,y+dy,.24,.028,'#2e292788');
-  if(y%2){
-   fill(x-.24,y,.45,.43,'#5e3e29');fill(x-.26,y,.45,.25,'#dfc295');
-   dot(x-.03,y+.12,.046,.046,'#715343');
+ // Capped brick piers and iron panels sit on the solid side of the property line.
+ function fence(x,y,length,vertical=false){
+  c.save();c.translate(x,y);
+  if(vertical)c.transform(0,1,1,0,0,0);
+  const band=(v,h,color)=>fill(0,v,length,h,color);
+  band(.24,.94,'#10201b55');
+  band(.48,.48,clubGradient(c,0,.48,0,.96,'#9c7961','#684e42','#342e2c'));
+  band(.66,.035,'#443632');band(.82,.035,'#463532');
+  for(let i=0;i<length;i+=.5){
+   fill(i,.5,.025,.16,'#473935');fill(i+.25,.69,.025,.13,'#473935');
   }
+  band(.39,.16,'#d7bc91');band(.53,.055,'#5d4d3a');
+  for(let i=.1;i<length;i+=.2){
+   fill(i,-.16,.067,.6,'#142527');fill(i,-.15,.019,.54,'#8d9680');
+  }
+  for(const v of [-.08,.24]){
+   band(v,.082,'#142324');band(v,.022,'#959983');
+  }
+  const count=Math.ceil(length/3);
+  for(let i=0;i<=count;i++){
+   const u=i*length/count;
+   fill(u-.25,-.18,.5,1.16,'#392e29');
+   for(let j=0;j<5;j++)fill(u-.22,-.14+j*.21,.44,.18,clubGradient(c,u-.22,0,u+.22,0,'#be9270','#946445','#603c31'));
+   fill(u-.31,-.29,.62,.41,'#57443a');
+   fill(u-.31,-.33,.62,.32,'#e3cda7');fill(u-.23,-.29,.46,.22,'#bfa583');
+   if(i%3===0){
+    fill(u-.13,.17,.26,.38,'#302c24');fill(u-.09,.21,.18,.24,'#ffda87');
+   }
+  }
+  c.restore();
  }
+ fence(.2,.6,world.H-1,true);
+ for(const y of [.16,world.H-1])fence(.6,y,84.8);
+ for(const x of [45.3,46]){fence(x,.5,26.5,true);fence(x,31,world.H-31.5,true);}
+ // The eastern wall follows the randomized club frontage and County Auto spur.
+ const start=site.dy+(site.dx?10:6),end=site.dy+23,limit=site.outbound.x;
+ fence(85,.5,start-.5,true);fence(85,end,world.H-end-.5,true);
+ fence(85,end,limit-85);
+ fence(site.countyX,site.dy+5,20);
+ fence(limit,site.dy+5.5,8.5,true);fence(limit,site.dy+18,5,true);
  plaque('COUNTY AUTO  /  SERVICE',96+site.dx,5.5+site.dy,14,1.08,24,'#b05032','#63211f');
  for(const l of site.lots)streetBuilding(c,l,tile,plaque);
  // Frame the actual collision openings, including shared walls and back doors.
@@ -2201,6 +2243,8 @@ function paintClub(c,n,rnd){
   if(name==='BOARDROOM'||name==='CONFERENCE ROOM')clubRug(c,x+1.3,y+2.8,w-2.6,6.6,name==='BOARDROOM');
   if(name==='MEETING ROOM')for(const offset of [1.4,9.4])clubRug(c,x+offset,y+3.3,5.2,6.4,true);
   if(name.startsWith('GUEST BEDROOM'))clubRug(c,x+1,y+3.4,w-2,6.2,x%3===1);
+  if(name.endsWith('GUEST HALL'))clubRug(c,x+1,y+1,3,h-2,true);
+  if(name==='GUEST GALLERY'||name==='RECEPTION LOUNGE')clubRug(c,x+2,y+2,w-4,h-4,false);
   if(name==='WEST GALLERY'||name==='SERVICE LANDING')clubRug(c,x+3,y+2,3,19,true);
   if(name==='GYM'){
    for(const i of [2,7,12,17])box(c,x+i,y+2,.075,10,'#e8c27880');
@@ -3164,6 +3208,10 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  c.save();box(c,0,0,width,height,'#03090d');
  c.translate(width/2,height/2);c.scale(zoom,zoom*Y);c.translate(-cam.x,-cam.y);
  const stage=m.stage,me=people.get(myId)||people.values().next().value;
+ if(world.courts&&!n){
+  const w=width/zoom,h=height/(zoom*Y);
+  courtsBackdrop(c,cam.x-w/2,cam.y-h/2,w,h);
+ }
  c.beginPath();c.rect(bounds.x,0,floorWidth(bounds),world.H);c.clip();
  c.drawImage(floors[n],bounds.x,0,floorWidth(bounds),bounds.h||world.H);
  for(const o of world.links)if(o.lift&&world.level(o.x)===n){
@@ -3344,8 +3392,20 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
 function drawPlan(c,b,h,view){
  // Conceal the randomized eastern spur and the original northern site until sighted.
  const concealed=world.courts&&!b.x&&!state.clubSeen;
+ const outside=world.courts&&!b.x;
+ if(outside){
+  box(c,0,0,116,h,'#2c453a');
+  for(let y=0;y<h;y+=8)box(c,0,y,116,4,'#adbc7110');
+ }
  c.beginPath();c.rect(b.x,0,concealed?85:b.w,h);c.clip();
- box(c,0,0,world.W,world.H,'#07121a');
+ if(outside){
+  box(c,0,0,85,h,'#07121a');
+  if(!concealed){
+   const {dx,dy,countyX}=world.neighborhood;
+   box(c,85,dy+1,dx,22,'#07121a');
+   box(c,countyX,dy+6,20,17,'#07121a');
+  }
+ }else box(c,0,0,world.W,world.H,'#07121a');
  for(let y=0;y<h;y++){
   let first=-1;
   for(let x=b.x;x<=b.x+b.w;x++){
@@ -3364,6 +3424,17 @@ function drawPlan(c,b,h,view){
    box(c,57,29,7,7,'#b58f60');
    if(concealed)box(c,75,1,10,12,"#253e49");
    else for(const section of world.neighborhood.clubFootprint)box(c,...section,'#91755c');
+   const {dy,dx,outbound}=world.neighborhood,wall='#a4977b';
+   for(const y of [0,h-1])box(c,0,y,85,1,wall);
+   box(c,0,0,1,h,wall);
+   box(c,45,0,2,27,wall);box(c,45,31,2,h-31,wall);
+   box(c,84,0,1,concealed?h:dy+(dx?10:6),wall);
+   if(!concealed){
+    box(c,85+dx,dy+5,20,1,wall);
+    box(c,84,dy+23,1,h-dy-23,wall);
+    box(c,84,dy+23,outbound.x-84,1,wall);
+    box(c,outbound.x,dy+6,1,8,wall);box(c,outbound.x,dy+18,1,6,wall);
+   }
   }
   if(!concealed)for(const door of world.links)if(world.activeLink(door,state.stage))box(c,door.x-.6,door.y-.6,1.2,1.2,'#89fddf');
   for(const [x,y,w,h] of [...world.neighborhood.barriers,...world.neighborhood.closure,...world.neighborhood.fallen])box(c,x,y,w,h,'#ff873a');
@@ -3376,7 +3447,7 @@ function drawMini(viewer){
  box(c,0,0,map.width,map.height,'#07121a');
  const h=b.h||world.H,width=world.courts&&!b.x?116:b.w,sx=Math.min(map.width/width,map.height/h*1.2);
  c.translate((map.width-width*sx)/2,0);c.scale(sx,map.height/h);c.translate(-b.x,0);
- c.beginPath();c.rect(b.x,0,b.w,h);c.clip();
+ c.beginPath();c.rect(b.x,0,width,h);c.clip();
  c.save();drawPlan(c,b,h,view);c.restore();
  if(world.courts){
   for(const item of world.pickups){
