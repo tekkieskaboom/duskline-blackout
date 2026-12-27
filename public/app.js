@@ -444,7 +444,7 @@ function drawAtlas(){
    const {x,y}=world.neighborhood.club.breaker;
    mark(X(x),Y(y),'P',brass);
   }
-  for(const o of world.links)if(world.level(o.x)===floor&&o.stairs)
+  for(const o of world.links)if(world.level(o.x)===floor&&o.stairs&&mappedRoom(o.x,o.y))
    mark(X(o.x),Y(o.y),floor===2?'↓':'↑',brass);
  }
  text('LIVE SQUAD',746,50,29);text($('timer').textContent,1088,50,22,brass,'right');
@@ -3526,6 +3526,34 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
   }
  }
 }
+function mappedRoom(x,y){
+ if(!world.courts||!world.level(x))return true;
+ const room=world.roofAt(x,y);
+ return !!room&&state.exploredRooms?.includes(world.rooms.indexOf(room));
+}
+function drawClubPlan(c,b,view){
+ const floor=world.level(b.x),club=world.neighborhood.club;
+ const known=new Set((state.exploredRooms||[]).map(i=>world.rooms[i]));
+ for(const r of club.interiors[floor-1]){
+  if(!known.has(r))continue;
+  box(c,r.x,r.y,r.w,r.h,'#253e49');
+  // Remember the floor plan, but only draw furniture currently in sight.
+  if(view)for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){
+   if(world.solid(x,y,state.stage)&&!view.hidden(x+.5,y+.5))box(c,x,y,1,1,'#07121a');
+  }
+ }
+ for(const d of club.doors){
+  if(world.level(d.x)!==floor)continue;
+  const x=d.x+d.w/2,y=d.y+d.h/2,dx=d.w===1?1:0,dy=1-dx;
+  const before=known.has(world.roofAt(x-dx,y-dy)),after=known.has(world.roofAt(x+dx,y+dy));
+  // Show the threshold from the explored side without tracing the room beyond.
+  if(before||after)box(c,d.x,d.y,d.w,d.h,before&&after?'#253e49':'#799797');
+ }
+ for(const o of world.links){
+  if(world.level(o.x)!==floor||o.breaker||o.jump||!world.activeLink(o,state.stage))continue;
+  if(mappedRoom(o.x,o.y))box(c,o.x-.6,o.y-.6,1.2,1.2,'#89fddf');
+ }
+}
 function drawPlan(c,b,h,view){
  // Conceal the randomized eastern spur and the original northern site until sighted.
  const concealed=world.courts&&!b.x&&!state.clubSeen;
@@ -3543,17 +3571,11 @@ function drawPlan(c,b,h,view){
    box(c,countyX,dy+6,20,17,'#07121a');
   }
  }else box(c,0,0,world.W,world.H,'#07121a');
- // Hide the deck silhouette and its threshold on both maps until discovered.
- const hideDeck=world.courts&&world.level(b.x)===2&&!state.balconySeen;
- const club=world.neighborhood?.club;
- const inside=(r,x,y)=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;
+ if(world.courts&&b.x)return drawClubPlan(c,b,view);
  for(let y=0;y<h;y++){
   let first=-1;
   for(let x=b.x;x<=b.x+b.w;x++){
-   // Unseen rooms show the floor plan without revealing furniture.
-   const unknown=world.courts&&b.x&&x<b.x+b.w&&(!view||view.hidden(x+.5,y+.5));
-   const secret=hideDeck&&(inside(club.balcony,x,y)||inside(club.glass,x,y));
-   if(!secret&&(unknown?world.tiles[world.cell(x,y)]:!world.solid(x,y,state.stage))){if(first<0)first=x;}
+   if(!world.solid(x,y,state.stage)){if(first<0)first=x;}
    else if(first>=0){box(c,first,y,x-first,1.1,'#253e49');first=-1;}
   }
  }
@@ -3579,7 +3601,8 @@ function drawPlan(c,b,h,view){
     box(c,outbound.x,dy+6,1,8,wall);box(c,outbound.x,dy+18,1,6,wall);
    }
   }
-  if(!concealed)for(const door of world.links)if(!door.breaker&&(!door.jump||state.balconySeen)&&world.activeLink(door,state.stage))box(c,door.x-.6,door.y-.6,1.2,1.2,'#89fddf');
+  const entry=world.links[0];
+  if(!concealed&&world.activeLink(entry,state.stage))box(c,entry.x-.6,entry.y-.6,1.2,1.2,'#89fddf');
   for(const [x,y,w,h] of [...world.neighborhood.barriers,...world.neighborhood.closure,...world.neighborhood.fallen])box(c,x,y,w,h,'#ff873a');
   if(state.stage<2)box(c,45,27,2,4,'#db684a');
  }
@@ -3594,14 +3617,16 @@ function drawMini(viewer){
  c.save();drawPlan(c,b,h,view);c.restore();
  if(world.courts){
   for(const item of world.pickups){
-   if(!state.loot.includes(item.id)||view.entityHidden(item.x,item.y))continue;
+   if(!state.loot.includes(item.id)||!mappedRoom(item.x,item.y)||view.entityHidden(item.x,item.y))continue;
    const tool=item.type==='nailgun';
    if(tool||item.type==='ammo')box(c,item.x-.52,item.y-.52,1.04,1.04,tool?'#f99afa':'#a8d7ff');
   }
  }
  if(!world.courts)for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
- if(!world.courts||((!goal.jump||state.balconySeen)&&(!goal.breaker||state.breakerSeen)&&(state.stage!==0||state.battery)&&(goal!==world.links[0]||state.clubSeen)))oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
- for(const z of state.z)if(z[7]!==-1&&!view.entityHidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
+ // Explicit squad discoveries keep their pins even when spotted through a door.
+ const knownGoal=goal.jump?state.balconySeen:goal.breaker?state.breakerSeen:mappedRoom(goal.x,goal.y);
+ if(!world.courts||(knownGoal&&(state.stage!==0||state.battery)&&(goal!==world.links[0]||state.clubSeen)))oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
+ for(const z of state.z)if(z[7]!==-1&&mappedRoom(z[1],z[2])&&!view.entityHidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
  for(const p of state.players)oval(c,p[2],p[3],1,1,p[0]===myId?'#f6ffff':'#60f0d1');
  c.restore();
 }

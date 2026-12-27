@@ -488,6 +488,20 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    listeners.keydown(key('KeyM','m'));listeners.keydown(key('KeyM','m'));
   }
   if(link===missionClub.forward[0]){
+   // The shared map and minimap must only paint the foyer on arrival.
+   const plan=vm.runInContext('drawClubPlan',c);
+   const floor=room.world.levels[1],foyer=room.world.roofAt(host.x,host.y);
+   for(const view of [null,{hidden:()=>false}]){
+    const rooms=[],markers=[];
+    plan({fillRect(x,y,w,h){
+     if(w===1.2&&h===1.2)markers.push([x,y]);
+     else if(w>1&&h>1)rooms.push([x,y,w,h]);
+    }},floor,view);
+    assert.deepEqual(rooms,[[foyer.x,foyer.y,foyer.w,foyer.h]]);
+    assert.deepEqual(markers,[[host.x-.6,host.y-.6]]);
+   }
+   const stair=missionClub.forward[1];
+   assert(!vm.runInContext('mappedRoom',c)(stair.x,stair.y));
    listeners.keydown(key('KeyM','m'));
    assert.equal(vm.runInContext('world.level(state.players.find(p=>p[0]===mapTarget)[2])',c),1);
    listeners.keydown(key('Digit2','2'));

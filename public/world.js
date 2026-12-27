@@ -647,7 +647,8 @@
   club.balcony={x:side?doorX+(side<0?-6:1):doorX-3,y:side?doorY-3:doorY+1,
    w:side?6:9,h:side?9:6,side,name:'ROOM '+club.exitNumber+' BALCONY'};
   const deck=club.balcony;
-  room(deck.x,deck.y,deck.w,deck.h,deck.name,2);
+  rect(deck.x,deck.y,deck.w,deck.h,2);
+  rooms.push(deck);
   club.interiors[1].push(deck);
   club.up=links[5];
   // B1 interaction points, one per room except the stair landing. The

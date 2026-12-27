@@ -632,6 +632,11 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
  Object.assign(a,{x:glass.x+glass.w/2-2*balcony.side,y:glass.y+glass.h/2-(balcony.side?0:2)});
  g.step(TICK);
  assert(g.frame(a).balconySeen&&g.frame(b).balconySeen);
+ const deckId=g.world.rooms.indexOf(balcony);
+ assert(deckId>=0&&!g.frame(b).exploredRooms.includes(deckId));
+ const {jump}=g.world.neighborhood.club;
+ Object.assign(a,{x:jump.x,y:jump.y});g.step(TICK);
+ assert(g.frame(b).exploredRooms.includes(deckId));
  g.start();
  assert.equal(g.frame(a).breakerSeen,false);
  assert.equal(g.frame(b).clubSeen,false);
@@ -714,6 +719,7 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
     assert(!map.blocked(x+.5+(w===1?step:lane),y+.5+(h===1?step:lane),.27,2));
    }
   }
+  assert.equal(map.rooms[map.roomAt(jump.x,jump.y)],club.balcony);
   assert.equal(map.roofAt(jump.x,jump.y),club.balcony);
   assert.deepEqual([jump.tx,jump.ty],[dumpster.x,dumpster.y]);
   for(const stair of [map.links[3],map.links[4]]){
@@ -741,4 +747,25 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
  assert.equal(names.size,7);
  assert.equal(plans.size,layouts);
  console.log('PASS: '+(7*layouts)+' balcony routes through the powered ballroom.');
+}
+// Room history is shared, persists between floors and resets with a new run.
+{
+ const g=new Game(),a=g.join('Scout','').p,b=g.join('Partner','').p;
+ g.lobbyAction(a,{type:'mission',courts:true});g.start();g.stage=2;
+ const w=g.world,club=w.neighborhood.club;
+ const explored=p=>g.frame(p).exploredRooms.map(i=>w.rooms[i].name);
+ assert.deepEqual(explored(a),[]);
+ g.enterFloor(a,w.links[0]);
+ assert.deepEqual(explored(b),['GRAND FOYER']);
+ g.enterFloor(b,w.links[0]);g.zombies=[];
+ const door=club.doors.find(d=>w.level(d.x)===1&&d.y===26);
+ Object.assign(b,{x:door.x+1.5,y:door.y+.6});g.step(TICK);
+ assert.deepEqual(explored(a),['GRAND FOYER']);
+ b.y=door.y+.4;g.step(TICK);
+ assert.deepEqual(explored(a),['GRAND FOYER','GYM']);
+ g.enterFloor(a,w.links[2]);g.enterFloor(a,w.links[4]);
+ assert.deepEqual(explored(b),['GRAND FOYER','GYM','WEST GALLERY','DRY STORAGE']);
+ assert.deepEqual(explored(a),explored(b));
+ g.start();
+ assert.deepEqual(explored(b),[]);
 }
