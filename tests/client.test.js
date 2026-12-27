@@ -459,7 +459,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    assert.equal(get('objective').textContent,'Find an exit');
    Object.assign(host,{x:missionClub.inspect.x,y:missionClub.inspect.y});
    room.step(TICK);receive(room.frame(host));
-   assert.equal(get('objective').textContent,'Restore power in B1 Electrical');
+   assert.equal(get('objective').textContent,'Find the main breaker in B1');
   }
   now+=600; // Advance beyond the previous simulated landing.
   Object.assign(host,{x:link.x,y:link.y,interact:0});
@@ -471,6 +471,14 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
+  if(link===missionClub.forward[2]){
+   assert.equal(get('range').textContent,'SEARCH THE BASEMENT');
+   assert.equal(vm.runInContext('route.length',c),0);
+   receive({...room.frame(host),breakerSeen:true});
+   assert.equal(get('objective').textContent,'Restore club power');
+   assert(vm.runInContext('route.length',c)>0);
+   listeners.keydown(key('KeyM','m'));listeners.keydown(key('KeyM','m'));
+  }
   if(link===missionClub.forward[0]){
    listeners.keydown(key('KeyM','m'));
    assert.equal(vm.runInContext('world.level(state.players.find(p=>p[0]===mapTarget)[2])',c),1);

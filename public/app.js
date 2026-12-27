@@ -206,7 +206,7 @@ function handle(m){
   $('comic').dataset.courts=String(m.courts);$('skyline').hidden=!m.courts;
  }
  const current=world.neighborhood?.run;
- if(world.courts&&m.run&&(current?.seed!==m.run.seed||current?.location!==m.run.location||current?.layout!==m.run.layout)){
+ if(world.courts&&m.run&&(current?.breaker!==m.run.breaker||current?.seed!==m.run.seed||current?.location!==m.run.location||current?.layout!==m.run.layout)){
   world=WORLD.createWorld(true,undefined,m.run);
   floors=[];stationaryKey='';route=[];lastMini=0;
  }
@@ -411,6 +411,7 @@ function drawAtlas(){
   if(selected)oval(c,x,y,19,19,paper);
   oval(c,x,y,16,16,ink);oval(c,x,y,13,13,color);text(n,x,y+1,18,ink,'center');
  }
+ const showBreaker=floor===3&&state.breakerSeen&&!state.clubPower;
  const pins=[];
  function mark(x,y,s,color){
   pins.push({x,y});
@@ -434,6 +435,10 @@ function drawAtlas(){
   if(state.battery)mark(X(state.battery.x),Y(state.battery.y),'B',brass);
   if(state.clubSeen)mark(X(world.links[0].x),Y(world.links[0].y),'C','#6af4b4');
  }else{
+  if(showBreaker){
+   const {x,y}=world.neighborhood.club.breaker;
+   mark(X(x),Y(y),'P',brass);
+  }
   for(const o of world.links)if(world.level(o.x)===floor&&o.stairs)
    mark(X(o.x),Y(o.y),floor===2?'↓':'↑',brass);
  }
@@ -465,6 +470,7 @@ function drawAtlas(){
  for(const m of markers)badge(m.x,m.y,m.i+1,m.color,m.selected);
  text('MAP KEY',747,570,17,brass);
  const key=floor?[[floor===2?'↓':'↑','Stairs',brass]]:[['G',state.stage<2?'Town gate · locked':'Town gate · open',state.stage<2?'#ff986c':'#9bb1b3']];
+ if(showBreaker)key.push(['P','Main breaker',brass]);
  if(!floor&&state.battery)key.push(['B','Car battery',brass]);
  if(!floor&&state.clubSeen)key.push(['C','Country Club','#6af4b4']);
  for(const [i,[symbol,title,color]] of key.entries()){
@@ -520,14 +526,16 @@ function updateHud(m){
  goal=m.battery||world.objective(p,m.stage);
  $('map-hint').hidden=!world.courts;
  const findingClub=world.courts&&!m.clubSeen&&goal===world.links[0];
- const key=(searching||findingClub?'search':m.stage)+'-'+goal.x+'-'+world.cell(p.x,p.y);
- if(key!==stationaryKey){stationaryKey=key;route=searching||findingClub?[]:world.route(p,goal,m.stage);}
+ const searchingB1=goal.breaker&&!m.breakerSeen;
+ const hideRoute=searching||findingClub||searchingB1;
+ const key=(hideRoute?'search':m.stage)+'-'+goal.x+'-'+world.cell(p.x,p.y);
+ if(key!==stationaryKey){stationaryKey=key;route=hideRoute?[]:world.route(p,goal,m.stage);}
  text('location2',zone);text('phase-name',world.levels[world.level(p.x)].name+(world.courts&&world.level(p.x)?m.clubPower?' / POWER ON':' / NO POWER':' / DAY 1'));
  text('timer',String(Math.floor(m.elapsed/60)).padStart(2,'0')+':'+String(m.elapsed%60).padStart(2,'0'));
  text('step','OBJECTIVE  0'+(m.stage+1)+' / 0'+world.goals.length);
  const team=m.players.filter(a=>a[8]&&a[5]!==2);
- text('objective',world.courts&&m.stage===3&&!goal.tx?'Board the van  '+team.filter(a=>a[18]).length+'/'+team.length:goal.title);
- text('range',findingClub?'SEARCH EAST OF THE GATE':searching?'SEARCH BUILDINGS & GARAGES':world.courts&&(goal.tx||goal.breaker||goal.inspect)?(goal.inspect?'2F WEST GALLERY':goal.breaker?'B1 ELECTRICAL':goal.jump?'2F ROOM 202':goal===world.neighborhood.club.forward[2]?'VIA MEETING ROOMS':'CLUB DETOUR')+'  /  '+route.length+' m':world.courts&&m.stage===3?'COUNTY AUTO':world.courts&&m.stage>0?'BATTERY SECURED  /  '+route.length+' m':m.stage===3&&!goal.tx?'SHUTTER  /  '+m.hold+' s':goal.location.toUpperCase()+'   /   '+route.length+' m');
+ text('objective',goal.breaker&&m.breakerSeen?'Restore club power':world.courts&&m.stage===3&&!goal.tx?'Board the van  '+team.filter(a=>a[18]).length+'/'+team.length:goal.title);
+ text('range',searchingB1?'SEARCH THE BASEMENT':findingClub?'SEARCH EAST OF THE GATE':searching?'SEARCH BUILDINGS & GARAGES':world.courts&&(goal.tx||goal.breaker||goal.inspect)?(goal.inspect?'2F WEST GALLERY':goal.breaker?world.roofAt(goal.x,goal.y).name:goal.jump?'2F ROOM 202':goal===world.neighborhood.club.forward[2]?'VIA MEETING ROOMS':'CLUB DETOUR')+'  /  '+route.length+' m':world.courts&&m.stage===3?'COUNTY AUTO':world.courts&&m.stage>0?'BATTERY SECURED  /  '+route.length+' m':m.stage===3&&!goal.tx?'SHUTTER  /  '+m.hold+' s':goal.location.toUpperCase()+'   /   '+route.length+' m');
  text('hp',me[5]===2?'KIA':me[5]===1?m.bleed+'s':me[4]);$('hpbar').style.width=me[4]+'%';
  $('hpbar').style.background=me[4]<35?'#ff6251':'#5adeb8';
  text('stamina',m.stamina);text('stamina-label',m.winded?'WINDED':m.sprinting?'SPRINT':'STAMINA');$('stamina-bar').style.width=m.stamina+'%';
@@ -3379,7 +3387,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
    oval(c,0,1.43,.21,.21,'#161c19');oval(c,0,1.41,.16,.16,led);c.restore();
   }
   const battery=world.courts&&stage===0;
-  const goalAlpha=world.courts&&g===world.links[0]&&!m.clubSeen?0:battery?(m.battery&&onScreen(g)?opacity(g,'battery'):0):nearby(g)?1:0;
+  const goalAlpha=g.breaker&&!m.breakerSeen?0:world.courts&&g===world.links[0]&&!m.clubSeen?0:battery?(m.battery&&onScreen(g)?opacity(g,'battery'):0):nearby(g)?1:0;
   if(goalAlpha&&!g.inspect){
    c.save();c.globalAlpha*=goalAlpha;c.translate(g.x,g.y);c.scale(1,1/Y);
    glow(c,0,0,1.78,'#ffb84282');
@@ -3392,7 +3400,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
    if(type)c.drawImage(pickupArt(type),-1.13,-.77,2.26,1.54);
    const lift=.06*Math.sin(now/275);
    c.strokeStyle='#ffcb75';c.lineWidth=.044;c.beginPath();c.ellipse(0,0,.97+lift,.79+lift,0,0,TAU);c.stroke();
-   const text=world.courts&&(g.tx||g.breaker)?(g.stairs?g.action:g.title).toUpperCase():world.courts?['12V BATTERY','OPEN GATE','INSTALL BATTERY','BOARD VAN'][stage]:g.tx?(g.lift?'LIFT TO BAY':g.location.toUpperCase()):['ACCESS CARD','START ENGINE','OPEN BAY',m.hold+' s','SEAL DOOR'][stage];
+   const text=world.courts&&(g.tx||g.breaker)?(g.stairs||g.breaker?g.action:g.title).toUpperCase():world.courts?['12V BATTERY','OPEN GATE','INSTALL BATTERY','BOARD VAN'][stage]:g.tx?(g.lift?'LIFT TO BAY':g.location.toUpperCase()):['ACCESS CARD','START ENGINE','OPEN BAY',m.hold+' s','SEAL DOOR'][stage];
    c.translate(0,g.jump?1.48:g.stairs?-3.35:stage===1?1.06:-1.09);c.scale(.022,.022);
    const w=text.length*8+22;
    box(c,-w/2,-13,w,26,'#18150ff0');box(c,-w/2,-13,w,2,'#e5b35d');
@@ -3546,7 +3554,7 @@ function drawPlan(c,b,h,view){
     box(c,outbound.x,dy+6,1,8,wall);box(c,outbound.x,dy+18,1,6,wall);
    }
   }
-  if(!concealed)for(const door of world.links)if(world.activeLink(door,state.stage))box(c,door.x-.6,door.y-.6,1.2,1.2,'#89fddf');
+  if(!concealed)for(const door of world.links)if(!door.breaker&&world.activeLink(door,state.stage))box(c,door.x-.6,door.y-.6,1.2,1.2,'#89fddf');
   for(const [x,y,w,h] of [...world.neighborhood.barriers,...world.neighborhood.closure,...world.neighborhood.fallen])box(c,x,y,w,h,'#ff873a');
   if(state.stage<2)box(c,45,27,2,4,'#db684a');
  }
@@ -3567,7 +3575,7 @@ function drawMini(viewer){
   }
  }
  for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
- if(!world.courts||((state.stage!==0||state.battery)&&(goal!==world.links[0]||state.clubSeen)))oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
+ if(!world.courts||((!goal.breaker||state.breakerSeen)&&(state.stage!==0||state.battery)&&(goal!==world.links[0]||state.clubSeen)))oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
  for(const z of state.z)if(z[7]!==-1&&!view.entityHidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
  for(const p of state.players)oval(c,p[2],p[3],1,1,p[0]===myId?'#f6ffff':'#60f0d1');
  c.restore();

@@ -157,7 +157,8 @@ assert(game.kills>10);
  assert(!room.frame(b).clubPower);
  assert(!map.passage(club.jump,2));
  assert(map.solid(club.glass.x,club.glass.y,2));
- assert.equal(map.rooms[map.roomAt(club.breaker.x,club.breaker.y)].name,'ELECTRICAL');
+ assert.equal(map.level(club.breaker.x),3);
+ assert(!room.frame(b).breakerSeen);
  assert.equal(map.roofAt(map.links[2].x,map.links[2].y).name,'GRAND ATRIUM');
  assert(map.neighborhood.lots.length>=36&&map.neighborhood.lamps.length>=24);
  assert(club.interiors.flat().length>=42);
@@ -448,6 +449,7 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
   assert.deepEqual(copy.goals.slice(1),w.goals.slice(1));
   assert.equal(frame.battery,null);
   if(previous){
+   assert.notEqual(frame.run.breaker,previous.neighborhood.run.breaker);
    assert.notEqual(frame.run.location,previous.neighborhood.run.location);
    for(const type of ['ammo','med','nailgun','shotgun','rifle'])
     assert(w.pickups.some(o=>o.type===type&&(o.x!==previous.pickups[o.id].x||o.y!==previous.pickups[o.id].y)));
@@ -612,7 +614,38 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
  assert.equal(g.frame(a).clubSeen,true);
  assert.equal(g.frame(b).clubSeen,true);
  assert.equal(g.frame(a).battery,null);
+ const {breaker,up}=g.world.neighborhood.club;
+ Object.assign(b,{x:up.x,y:up.y});g.step(TICK);
+ assert.equal(g.frame(a).breakerSeen,false);
+ Object.assign(b,{x:breaker.x,y:breaker.y});g.step(TICK);
+ assert(g.frame(a).breakerSeen&&g.frame(b).breakerSeen);
  g.start();
+ assert.equal(g.frame(a).breakerSeen,false);
  assert.equal(g.frame(b).clubSeen,false);
  assert.equal(g.frame(a).battery,null);
+}
+// Every B1 room other than the stair landing can host a working cabinet.
+{
+ const names=new Set();
+ const base=W.createWorld(true).neighborhood.club;
+ for(let breaker=0;breaker<base.breakerSites.length;breaker++){
+  const map=W.createWorld(true,undefined,{location:breaker%5,layout:0,seed:129+breaker,breaker});
+  const club=map.neighborhood.club,lever=club.breaker,stairs=club.up;
+  const {x,y}=lever,room=map.roofAt(x,y);
+  assert(room&&room!==map.roofAt(stairs.x,stairs.y));
+  assert(!names.has(room.name));names.add(room.name);
+  assert.equal(map.roofAt(x,y+2),room);
+  assert(map.solid(x,y+2,2));
+  assert(!map.blocked(x,y,.27,2)&&!map.blocked(x,y+1,.27,2));
+  assert.equal(map.passage(lever,2),lever);
+  assert(map.route(stairs,lever,2).length,room.name);
+  assert(!map.pickups.some(p=>map.passage(p,2)===lever));
+  for(const [i,j] of club.guards[2])assert(!map.blocked(i,j,.27,2));
+  for(const f of club.fixtures)assert(!(x>=f.x&&x<f.x+f.w&&y+2>=f.y&&y+2<f.y+f.h));
+  map.setClubPower(true);
+  assert(!map.passage(lever,2));
+  assert(map.route(lever,stairs,2).length);
+ }
+ assert.equal(names.size,base.interiors[2].length-1);
+ console.log('PASS: '+names.size+' basement breaker rooms and return routes.');
 }

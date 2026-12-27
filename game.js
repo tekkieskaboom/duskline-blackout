@@ -34,7 +34,7 @@ class Game{
  resetWorld(){
   this.world.setClubPower(false);this.alarmAt=null;this.ballroomReleased=false;
   if(this.world.courts)this.world.neighborhood.club.outageKnown=false;
-  this.departing=false;this.batterySeen=false;this.clubSeen=false;this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
+  this.departing=false;this.breakerSeen=false;this.batterySeen=false;this.clubSeen=false;this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
   this.tier=tiers[0];this.packReadyAt=0;this.axes=[];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
   this.zombies=[];this.loot=this.world.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
  }
@@ -277,9 +277,10 @@ class Game{
  }
  start(){
   if(this.world.courts){
-   const {layout,layouts,streets,storms,run}=this.world.neighborhood;
+   const {layout,layouts,streets,storms,run,club}=this.world.neighborhood;
    const choose=list=>list[crypto.randomInt(list.length)];
    const next={
+    breaker:choose(club.breakerSites.map((_,i)=>i).filter(i=>i!==run?.breaker)),
     location:choose(streets.map((_,i)=>i).filter(i=>i!==run?.location)),
     layout:choose(Array.from({length:layouts},(_,i)=>i).filter(i=>layout==null||i%storms.length!==layout%storms.length)),
     seed:crypto.randomInt(1,0x100000000)
@@ -689,7 +690,12 @@ class Game{
   if(club&&this.stage===2&&!club.powered&&!club.outageKnown){
    club.outageKnown=alive.some(p=>this.world.level(p.x)===2&&club.ballroomDoors.some(({sign})=>
     this.world.inPlayerSight(p,p.input.a,sign.x,sign.y,this.stage)));
-   if(club.outageKnown)this.event('notice',0,0,'Ballroom locked by power outage. Reach B1 Electrical through the meeting rooms.');
+   if(club.outageKnown)this.event('notice',0,0,'Ballroom locked by power outage. Find the main breaker in the basement.');
+  }
+  if(club&&this.stage===2&&!club.powered&&!this.breakerSeen){
+   const {x,y}=club.breaker;
+   this.breakerSeen=alive.some(p=>this.world.level(p.x)===3&&this.world.inPlayerSight(p,p.input.a,x,y,this.stage));
+   if(this.breakerSeen)this.event('notice',x,y,'Main breaker found in B1 '+this.world.roofAt(x,y).name+'.');
   }
   if(this.world.courts&&this.stage===0&&!this.batterySeen){
    const battery=this.world.goals[0];
@@ -760,6 +766,6 @@ class Game{
    if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
    if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
   }
-  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),clubSeen:this.clubSeen,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,breakerSeen:this.breakerSeen,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),clubSeen:this.clubSeen,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

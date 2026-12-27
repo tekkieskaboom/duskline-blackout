@@ -445,7 +445,7 @@
   hall(b+2,24,17,20,'DRY STORAGE',2);
   hall(b+2,2,17,21,'MAINTENANCE',2);
   hall(b+20,2,16,16,'SWITCHGEAR',2);
-  hall(b+20,19,16,25,'ELECTRICAL',2);
+  hall(b+20,19,16,25,'TRANSFORMER ROOM',2);
   hall(b+37,2,15,20,'NORTH STORE',2);
   hall(b+37,23,15,21,'SOUTH STORE',2);
   doors(b,[11,23,4,1],[19,7,1,4],[26,18,4,1],[36,19],[36,34,1,4]);
@@ -557,7 +557,7 @@
     if(j===-3||Math.abs(i)===2)obstacles[(y+j)*W+x+i]=LOW_COVER;
    }
   }
-  links[4].title='Restore power in B1 Electrical';
+  links[4].title='Find the main breaker in B1';
   // Keep the next stairway as the route target without revealing the outage.
   club.search={...links[2],title:club.inspect.title};
   club.restore={...links[2],title:links[4].title};
@@ -570,8 +570,13 @@
   room(deck.x,deck.y,deck.w,deck.h,deck.name,2);
   club.interiors[1].push(deck);
   club.up=links[5];
-  club.breaker={x:b+27.5,y:40.5,min:2,breaker:true,title:'Restore power in Electrical',action:'Restore club power'};
-  obstacles[(b+27)+42*W]=1; // Raised switch cabinet just behind the interaction point.
+  // B1 interaction points, one per room except the stair landing. The
+  // cabinet occupies the tile two rows south of its interaction point.
+  club.breakerSites=[[27,40],[5,17],[27,11],[44,15],[49,37]];
+  for(const y of [54,69,84])for(const x of [8,25,42])club.breakerSites.push([x,y]);
+  const [bx,by]=club.breakerSites[run?.breaker??0];
+  club.breaker={x:b+bx+.5,y:by+.5,min:2,breaker:true,title:'Find the main breaker in B1',action:'Restore club power'};
+  obstacles[b+bx+(by+2)*W]=1;
   // The filled center is a walkable landing. High sides and the back rim
   // keep the survivor on the pile until they step off the street-facing lip.
   site.dumpster={x:87.5+dx,y:7.5+dy};
