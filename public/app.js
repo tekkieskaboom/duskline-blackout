@@ -1295,6 +1295,51 @@ function courtsBackdrop(c,x,y,w,h){
  box(c,-7.35,-7,4.7,world.H+14,'#817f66');box(c,-7,-7,4,world.H+14,'#464d4b');
  for(let j=-2;j<world.H+3;j+=3)box(c,-5,j,.08,1.45,'#c3ac72');
 }
+// Radius is measured from the tip back along the street. The extra width
+// of the turning circle comes from the sidewalk, never from adjacent lots.
+function streetEnds(c,road,mini=false,concealed=false){
+ const {x,y,w,h,start}=road,horizontal=w>h,half=Math.min(w,h)/2;
+ // Keep Mural Lane a dead end on the map until the county spur is discovered.
+ const end=concealed&&x===51&&y===14?2.55:road.end;
+ const length=Math.max(w,h);
+ if(mini){
+  if(horizontal)box(c,x+start,y,w-start-end,h,'#72808b');
+  else box(c,x,y+start,w,h-start-end,'#72808b');
+ }
+ function turn(radius,reverse){
+  if(!radius)return;
+  const tip=reverse?length:0;
+  c.save();c.translate(x+(horizontal?tip:half),y+(horizontal?half:tip));
+  c.rotate((horizontal?0:Math.PI/2)+(reverse?Math.PI:0));
+  if(mini)oval(c,radius,0,radius,radius,'#72808b');
+  else{
+   const angle=Math.asin(half/radius),join=radius+Math.sqrt(radius*radius-half*half);
+   // Replace the square asphalt corners with paving and a continuous curved curb.
+   box(c,0,-half,join+.02,half*2,'#989384');
+   for(let i=-half+1;i<half;i++)line(c,0,i,join,i,'#69695e',.026);
+   for(let i=1;i<join;i++)line(c,i,-half,i,half,'#69695e',.026);
+   function arc(r,color,width){
+    c.beginPath();c.arc(radius,0,r,angle,TAU-angle);
+    if(width){c.strokeStyle=color;c.lineWidth=width;c.stroke();}
+    else{c.fillStyle=color;c.fill();}
+   }
+   arc(radius+.12,'#67665a',.24);
+   arc(radius+.1,'#c1b69e',.14);
+   arc(radius,'#3e4346');
+   arc(radius-.06,'#e6d5aa',.11);
+   for(let a=angle+.16;a<TAU-angle;a+=.32){
+    const dx=Math.cos(a),dy=Math.sin(a);
+    line(c,radius+dx*(radius+.04),dy*(radius+.04),radius+dx*(radius+.19),dy*(radius+.19),'#625f54',.024);
+   }
+   for(let i=1;i<=76;i++){
+    const a=i*2.4,d=Math.sqrt(i/77)*(radius-.2);
+    box(c,radius+Math.cos(a)*d,Math.sin(a)*d,.07,.028,i%2?'#ffffff18':'#12151e4a');
+   }
+  }
+  c.restore();
+ }
+ turn(start,false);turn(end,true);
+}
 function paintCourts(c,rnd){
  courtsBackdrop(c,0,0,floorWidth(world.levels[0]),world.H);
  const site=world.neighborhood;
@@ -1335,9 +1380,11 @@ function paintCourts(c,rnd){
    fill(x+(a>0?.9:0),y+(b>0?.9:0),a?.1:1,b?.1:1,'#e6d5aa');
   }
  }
- for(const {x,y,w,h} of site.roads){
-  const horiz=w>h;
+ for(const road of site.roads){
+  const {x,y,w,h,start,end}=road,horiz=w>h;
+  streetEnds(c,road);
   for(let i=0;i<(horiz?w:h);i+=2){
+   if(i<start*2||i+1>Math.max(w,h)-end*2)continue;
    const u=x+(horiz?i:w/2),v=y+(horiz?h/2:i);
    if(site.roads.some(r=>(r.w>r.h)!==horiz&&u>=r.x&&u<r.x+r.w&&v>=r.y&&v<r.y+r.h))continue;
    fill(u,v,horiz?1:.085,horiz?.085:1,'#efbf65c4');
@@ -3417,7 +3464,7 @@ function drawPlan(c,b,h,view){
  }
  if(world.courts){
   if(!b.x){
-   for(const r of world.neighborhood.roads)if(!concealed||r.x!==83)box(c,r.x,r.y,r.w,r.h,'#72808b');
+   for(const r of world.neighborhood.roads)if(!concealed||r.x!==83)streetEnds(c,r,true,concealed);
    for(const [x,y] of world.neighborhood.water)box(c,x,y,1.1,1.1,'#236886');
    for(const l of world.neighborhood.lots)box(c,l.x+1,l.y+1,l.w-2,l.h-2,'#91755c');
    for(const e of world.neighborhood.entries)box(c,e.x,e.y,e.w,e.h,'#91ffe1');

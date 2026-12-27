@@ -111,13 +111,15 @@
   const site={roads:[],lots:[],water:[],drives:[],entries:[],run,streets,countyX,dx,dy};
   levels[0].w+=dx;
   rect(1,1,84,44,4);
-  function road(x,y,w,h){
-   site.roads.push({x,y,w,h});
+  // Optional turning radii at the north/west and south/east ends.
+  function road(x,y,w,h,start=0,end=0){
+   site.roads.push({x,y,w,h,start,end});
    rect(x-1,y-1,w+2,h+2,2);
   }
-  road(15,2,5,42);road(2,13,42,4);road(2,25,34,4);
+  road(15,2,5,42,3.05);road(2,13,42,4,2.55,2);road(2,25,34,4,2.55);
   road(36,13,5,29);road(15,40,26,4);road(38,27,16,4);
-  road(50,3,5,40);road(51,14,32,4);road(64,3,4,21);road(50,40,13,4);
+  road(50,3,5,40,3.05);road(51,14,32,4,0,dy?2.55:0);
+  road(64,3,4,21,2.55,2.55);road(50,40,13,4,0,2.55);
   for(const a of site.roads)rect(a.x,a.y,a.w,a.h,3);
   rect(45,1,2,44,0);rect(45,27,2,4,3);
   function asset(kind,x,y,w=1,h=1){
@@ -189,9 +191,9 @@
   rooms.push({x:89+dx,y:6+dy,w:14,h:8,name:'COUNTY AUTO'},{x:countyX,y:6+dy,w:20,h:17,name:'COUNTY ROAD'});
   // South loop. Keep the town fence continuous through the new blocks.
   rect(1,45,84,20,4);rect(45,45,2,20,0);
-  for(const a of [[15,44,5,18],[36,44,5,18],[2,53,39,4],[16,60,24,3],
-   [50,43,5,19],[50,54,33,4],[78,46,5,15],[51,60,31,3]]){
-   road(...a);rect(...a,3);
+  for(const a of [[15,44,5,18],[36,44,5,18],[2,53,39,4,2.55],[16,60,24,3],
+   [50,43,5,19],[50,54,33,4],[78,46,5,15,3.05],[51,60,31,3]]){
+   road(...a);
   }
   for(const a of site.roads)rect(a.x,a.y,a.w,a.h,3);
   lot(3,45,10,7,'HARDWARE',7);
@@ -208,11 +210,11 @@
   for(const [x,y,w,h,name] of [[3,45,10,7,'CEDAR HARDWARE'],[3,58,10,6,'LUMBERYARD'],[22,46,13,6,'120 / SOUTH'],[57,46,9,7,'BOAT WORKS'],[68,46,8,7,'122 / SOUTH'],[1,45,84,20,'SOUTH LOOP']])rooms.push({x,y,w,h,name});
   // South of the loop, the gate fence continues to the edge of town.
   rect(1,65,84,H-66,4);rect(45,65,2,H-66,0);
-  for(const [x,y,w,h] of [[15,61,5,70],[36,61,5,70],[50,61,5,70],[78,61,5,70],
-   [2,76,39,4],[15,89,26,4],[2,103,39,4],[2,129,39,3],
+  for(const segment of [[15,61,5,70],[36,61,5,70],[50,61,5,70],[78,61,5,70],
+   [2,76,39,4,2.55],[15,89,26,4],[2,103,39,4],[2,129,39,3],
    [50,77,33,4],[50,99,33,4],[50,114,33,4],[50,129,33,3],
    [3,104,4,26],[64,80,4,20],[24,106,4,24]]){
-   road(x,y,w,h);
+   road(...segment);
   }
   for(const r of site.roads)rect(r.x,r.y,r.w,r.h,3);
   const blocks=[
