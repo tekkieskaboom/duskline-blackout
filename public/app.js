@@ -1340,6 +1340,64 @@ function streetEnds(c,road,mini=false,concealed=false){
  }
  turn(start,false);turn(end,true);
 }
+// Find the sidewalk quadrant where three asphalt tiles meet. Cache it for
+// both map scales so redrawing the radar never scans the street grid.
+const curbPlans=new WeakMap();
+function streetCorners(c,mini=false,concealed=false){
+ const site=world.neighborhood;
+ let corners=curbPlans.get(site);
+ if(!corners){
+  corners=[];
+  const tile=(x,y)=>world.tiles[y*world.W+x];
+  for(let y=1;y<world.H-1;y++)for(let x=1;x<85;x++){
+   if(tile(x,y)!==2)continue;
+   for(const sx of [-1,1])for(const sy of [-1,1]){
+    if(tile(x-sx,y)!==3||tile(x,y-sy)!==3||tile(x-sx,y-sy)!==3)continue;
+    // Leave a full sidewalk where adjacent junctions share a narrow strip.
+    const clear=tile(x+sx,y)===2&&tile(x,y+sy)===2&&tile(x+2*sx,y)!==3&&tile(x,y+2*sy)!==3;
+    const grass=tile(x+sx,y+sy)===4;
+    const r=x===2?.5:clear?1.6:.95;
+    corners.push({x:x+(sx<0?1:0),y:y+(sy<0?1:0),sx,sy,r,grass});
+   }
+  }
+  // Outside bends on the southern loops, excluding the capped dead ends.
+  for(const [x,y,sx,sy,r] of [[2,103,1,1,1],[2,107,1,-1,.5],[2,129,1,1,.5],
+   [2,132,1,-1,1],[41,132,-1,-1,2],[50,132,1,-1,2],[83,132,-1,-1,2]])
+   corners.push({x,y,sx,sy,r,outer:true});
+  curbPlans.set(site,corners);
+ }
+ for(const {x,y,sx,sy,r,grass,outer} of corners){
+  if(concealed&&x===83&&!outer)continue;
+  c.save();c.translate(x,y);c.scale(sx,sy);
+  const end=Math.PI*1.5;
+  function wedge(radius,color){
+   c.beginPath();c.moveTo(r-radius,r-radius);
+   c.arc(r,r,radius,Math.PI,end);c.closePath();c.fillStyle=color;c.fill();
+  }
+  function curve(radius,width,color){
+   c.beginPath();c.arc(r,r,radius,Math.PI,end);
+   c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  }
+  if(mini)wedge(r,outer?'#253e49':'#72808b');
+  else{
+   const side=outer?1:-1;
+   if(grass&&r>1){
+    wedge(r-1,'#989384');
+    curve(r-1,.04,'#655f51');
+   }
+   wedge(r+.11,outer?'#9c9684':'#404549');
+   curve(r+side*.05,.11,'#e6d5aa');
+   curve(r-side*.04,.07,'#655f51');
+   curve(r-side*.13,.12,'#c4baa3');
+   for(let i=1;i<5;i++){
+    const angle=Math.PI+i*Math.PI/10,dx=Math.cos(angle),dy=Math.sin(angle);
+    const reach=r-side*(i===2?Math.min(.94,r-.1):.2);
+    line(c,r+dx*r,r+dy*r,r+dx*reach,r+dy*reach,'#615c50',.025);
+   }
+  }
+  c.restore();
+ }
+}
 function paintCourts(c,rnd){
  courtsBackdrop(c,0,0,floorWidth(world.levels[0]),world.H);
  const site=world.neighborhood;
@@ -1390,6 +1448,7 @@ function paintCourts(c,rnd){
    fill(u,v,horiz?1:.085,horiz?.085:1,'#efbf65c4');
   }
  }
+ streetCorners(c);
  // Continue County Road into the distance without creating another exit.
  const {x:edge,y:lane,length:span}=site.outbound;
  c.save();c.translate(edge,lane);
@@ -1517,7 +1576,10 @@ function paintCourts(c,rnd){
    [14.4,57.5,0],[20.6,52.5,2],[35.5,57.5,0],[55.5,53.5,2],[77.5,58.5,0]]){
   c.save();c.translate(x,y);c.rotate(angle*Math.PI/2);
   fill(-.33,-2.35,.13,1.76,'#f6f1dad6');c.restore();
-  outdoorProp(c,{x,y,kind:'stop'});
+  // Place the post on the sidewalk while leaving the stop bar in its lane.
+  const corner=curbPlans.get(site).find(k=>!k.outer&&Math.abs(k.x-x)<1&&Math.abs(k.y-y)<1);
+  const post=corner?{x:corner.x+.82*corner.sx,y:corner.y+.82*corner.sy}:{x,y};
+  outdoorProp(c,{...post,kind:'stop'});
  }
  c.save();c.translate(site.dx,site.dy);
  // Hipped tile roof with a recessed portico and a raised central pediment.
@@ -3465,6 +3527,7 @@ function drawPlan(c,b,h,view){
  if(world.courts){
   if(!b.x){
    for(const r of world.neighborhood.roads)if(!concealed||r.x!==83)streetEnds(c,r,true,concealed);
+   streetCorners(c,true,concealed);
    for(const [x,y] of world.neighborhood.water)box(c,x,y,1.1,1.1,'#236886');
    for(const l of world.neighborhood.lots)box(c,l.x+1,l.y+1,l.w-2,l.h-2,'#91755c');
    for(const e of world.neighborhood.entries)box(c,e.x,e.y,e.w,e.h,'#91ffe1');
