@@ -206,7 +206,7 @@ function handle(m){
   $('comic').dataset.courts=String(m.courts);$('skyline').hidden=!m.courts;
  }
  const current=world.neighborhood?.run;
- if(world.courts&&m.run&&(current?.reception!==m.run.reception||current?.balcony!==m.run.balcony||current?.breaker!==m.run.breaker||current?.seed!==m.run.seed||current?.location!==m.run.location||current?.layout!==m.run.layout)){
+ if(world.courts&&m.run&&Object.keys(m.run).some(key=>current?.[key]!==m.run[key])){
   world=WORLD.createWorld(true,undefined,m.run);
   floors=[];stationaryKey='';route=[];lastMini=0;
  }

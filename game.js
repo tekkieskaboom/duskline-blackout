@@ -279,7 +279,9 @@ class Game{
   if(this.world.courts){
    const {layout,layouts,streets,storms,run,club}=this.world.neighborhood;
    const choose=list=>list[crypto.randomInt(list.length)];
+   const wingPlan=previous=>choose(Array.from({length:club.wingLayouts},(_,i)=>i).filter(i=>i!==previous));
    const next={
+    firstFloor:wingPlan(run?.firstFloor),basement:wingPlan(run?.basement),
     reception:choose(Array.from({length:club.receptionLayouts},(_,i)=>i).filter(i=>i!==run?.reception)),
     balcony:choose(club.guestRooms.map((_,i)=>i).filter(i=>i!==run?.balcony)),
     breaker:choose(club.breakerSites.map((_,i)=>i).filter(i=>i!==run?.breaker)),

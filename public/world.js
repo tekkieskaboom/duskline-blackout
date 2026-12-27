@@ -482,7 +482,6 @@
   hall(b+20,19,16,25,'TRANSFORMER ROOM',2);
   hall(b+37,2,15,20,'NORTH STORE',2);
   hall(b+37,23,15,21,'SOUTH STORE',2);
-  doors(b,[11,23,4,1],[19,7,1,4],[26,18,4,1],[36,19],[36,34,1,4]);
   for(const x of [6,12,41,46])fixture('crates',b+x,29,2,5);
   for(const x of [41,46])fixture('crates',b+x,9,2,5);
   for(const x of [6,13])fixture('boiler',b+x,12,3,4);
@@ -493,42 +492,73 @@
   fixture('workbench',b+21,43,5,1);
   fixture('locker',b+2,42,3,1);
 
-  // Public south wing and engineering wing share a structural grid.
-  // Doorways stay in the centre lanes, clear of furniture and provisions.
-  function wing(base,names,style){
-   for(let row=0;row<3;row++)for(let col=0;col<3;col++){
-    const x=2+17*col,y=45+15*row;
-    hall(base+x,y,16,14,names[row*3+col],style);
-    if(col)doors(base,[x-1,y+6,1,3]);
-    if(row)doors(base,[x+6,y-1,4,1]);
+  // Slots are numbered west to east in each row of the 3x3 south wing.
+  // Each plan assigns a slot to each furnished room and closes selected
+  // interior connections. The remaining doors form a connected floor.
+  const plans=[
+   {slots:[0,1,2,3,4,5,6,7,8],closed:['14','34','58']},
+   {slots:[2,0,5,7,3,8,1,6,4],closed:['12','36','45']},
+   {slots:[3,7,0,2,8,1,5,4,6],closed:['03','45','67']},
+   {slots:[4,2,6,8,1,0,7,5,3],closed:['14','34','78']},
+   {slots:[5,3,4,6,0,7,8,2,1],closed:['01','25','47']},
+   {slots:[7,8,3,1,5,6,4,0,2],closed:['12','34','47']}
+  ];
+  club.wingLayouts=plans.length;
+  const publicPlan=run?.firstFloor??0,servicePlan=run?.basement??0;
+  function wing(base,names,style,index){
+   const {slots,closed}=plans[index];
+   const connected=(a,b)=>!closed.includes(String(a)+b);
+   for(let i=0;i<9;i++){
+    const col=i%3,row=Math.floor(i/3),x=2+17*col,y=45+15*row;
+    hall(base+x,y,16,14,names[slots.indexOf(i)],style);
+    if(col&&connected(i-1,i))doors(base,[x-1,y+6,1,3]);
+    if(row&&connected(i-3,i))doors(base,[x+6,y-1,4,1]);
    }
+   // Translate the original furnishing coordinates with their room. This
+   // also moves that room's guard, stair landing or breaker interaction.
+   function point(x,y){
+    const col=Math.floor((x-2)/17),row=Math.floor((y-45)/15);
+    const slot=slots[row*3+col];
+    return [x+17*(slot%3-col),y+15*(Math.floor(slot/3)-row)];
+   }
+   function put(kind,x,y,...size){
+    const [i,j]=point(x,y);
+    fixture(kind,base+i,j,...size);
+   }
+   return {point,put};
   }
-  wing(g,['GRAND ATRIUM','PALM LOUNGE','TEA ROOM','READING ROOM','BILLIARDS','WINE BAR',
-   'PRO SHOP','MEMBERS HALL','SUN ROOM'],1);
-  doors(g,[9,44,4,1],[26,44,4,1]);
-  plants(g,[3,47],[16,47],[3,57],[24,48],[30,48],[20,56],[34,56],[42,77],[47,76]);
-  fixture('couch',g+3,51,2,4);fixture('desk',g+13,51,3,2);
+  const lobby=wing(g,['GRAND ATRIUM','PALM LOUNGE','TEA ROOM','READING ROOM','BILLIARDS','WINE BAR',
+   'PRO SHOP','MEMBERS HALL','SUN ROOM'],1,publicPlan);
+  // The kitchen is never the only way into the guest areas.
+  if(publicPlan!==3&&publicPlan!==5)doors(g,[9,44,4,1]);
+  if(publicPlan!==1&&publicPlan!==4)doors(g,[26,44,4,1]);
+  if(publicPlan===3||publicPlan===4)doors(g,[21,40,1,3]);
+  if(publicPlan===2||publicPlan===5)doors(g,[21,22,1,3]);
+  for(const [x,y] of [[3,47],[16,47],[3,57],[24,48],[30,48],[20,56],[34,56],[42,77],[47,76]])
+   lobby.put('planter',x,y,1,1);
+  lobby.put('couch',4,51,2,4);lobby.put('desk',13,51,3,2);
   for(const x of [21,29]){
-   fixture('couch',g+x,49,4,1);fixture('couch',g+x,54,4,1);
-   fixture('roundTable',g+x+1,51,2,2);
+   lobby.put('couch',x,49,4,1);lobby.put('couch',x,54,4,1);
+   lobby.put('roundTable',x+1,51,2,2);
   }
   for(const x of [39,46])for(const y of [48,54]){
-   fixture('roundTable',g+x,y,2,2);
-   for(const d of [-1,2])fixture('chair',g+x+d,y+1,1,1,d<0?-1:1);
+   lobby.put('roundTable',x,y,2,2);
+   for(const d of [-1,2])lobby.put('chair',x+d,y+1,1,1,d<0?-1:1);
   }
   for(const x of [3,14]){
-   fixture('bookcase',g+x,63,2,5);fixture('desk',g+x,70,3,1);
-   fixture('chair',g+x+1,71,1,1);
+   lobby.put('bookcase',x===3?4:x,63,2,5);lobby.put('desk',x,70,3,1);
+   lobby.put('chair',x+1,71,1,1);
   }
-  for(const x of [21,29])for(const y of [63,69])fixture('billiards',g+x,y,4,2);
-  fixture('buffet',g+47,63,2,8);fixture('cabinet',g+51,63,1,8);
-  for(const y of [64,66,68,70])fixture('chair',g+46,y,1,1,1);
-  fixture('piano',g+38,62,4,2);fixture('couch',g+38,70,4,1);
-  for(const x of [4,13])fixture('rack',g+x,78,2,6);
-  fixture('desk',g+8,86,4,1);
-  for(const x of [22,30])for(const y of [78,84])fixture('bench',g+x,y,3,1);
-  fixture('piano',g+25,77,4,2);
-  for(const x of [38,43,48])for(const y of [79,85])fixture('lounger',g+x,y,3,1);
+  for(const x of [21,29])for(const y of [63,69])lobby.put('billiards',x,y,4,2);
+  lobby.put('buffet',47,63,2,8);
+  for(const y of [63,69])lobby.put('cabinet',51,y,1,3);
+  for(const y of [64,66,68,70])lobby.put('chair',46,y,1,1,1);
+  lobby.put('piano',38,62,4,2);lobby.put('couch',38,70,4,1);
+  for(const x of [4,13])lobby.put('rack',x,78,2,6);
+  lobby.put('desk',8,86,4,1);
+  for(const x of [22,30])for(const y of [78,84])lobby.put('bench',x,y,3,1);
+  lobby.put('piano',25,77,4,2);
+  for(const x of [38,43,48])for(const y of [79,85])lobby.put('lounger',x,y,3,1);
 
   // Each bedroom is a destination off a corridor. Only the selected room opens outside.
   hall(u+22,45,10,15,'GUEST GALLERY',2);
@@ -561,19 +591,25 @@
    }
   }
 
-  wing(b,['PARTS STORE','GENERATOR HALL','LAUNDRY','WORKSHOP','PIPE GALLERY','COLD STORE',
-   'ARCHIVES','PUMP ROOM','SERVICE BAY'],2);
-  doors(b,[9,44,4,1],[29,44,4,1],[43,44,4,1]);
+  const service=wing(b,['PARTS STORE','GENERATOR HALL','LAUNDRY','WORKSHOP','PIPE GALLERY','COLD STORE',
+   'ARCHIVES','PUMP ROOM','SERVICE BAY'],2,servicePlan);
+  // Vary access from the landing, the storage rooms and the utility corridor.
+  doors(b,[19,7,1,4],[26,18,4,1],[36,34,1,4]);
+  doors(b,servicePlan%2?[19,27,1,3]:[11,23,4,1]);
+  doors(b,[[36,19,1,3],[36,14,1,3],[48,22,3,1]][servicePlan%3]);
+  const entrances=[[9,29,43],[9,43],[29,43],[9,29],[43],[9]];
+  for(const x of entrances[servicePlan])doors(b,[x,44,4,1]);
   for(const x of [4,13,38,47])for(const y of [48,54,63,69,78,84]){
-   fixture(x<19?(y<60?'crates':y<75?'workbench':'rack'):(y<60?'locker':y<75?'rack':'crates'),b+x,y,3,2);
+   service.put(x<19?(y<60?'crates':y<75?'workbench':'rack'):(y<60?'locker':y<75?'rack':'crates'),x,y,3,2);
   }
   for(const x of [21,30])for(const y of [48,54,63,69,78,84]){
-   fixture(y<60?'panel':'boiler',b+x,y,3,3);
+   service.put(y<60?'panel':'boiler',x,y,3,3);
   }
   for(const [base,x,y,uniform] of [[g,26,52,'waiter'],[g,10,66,'golfer'],[g,43,82,'guest'],
    [u,11,52,'guest'],[u,41,67,'businesswoman'],[u,41,83,'guest'],
    [b,10,51,'maintenance'],[b,26,67,'maintenance'],[b,44,81,'maintenance']]){
-   club.guards[level(base)-1].push([base+x+.5,y+.5,uniform]);
+   const [i,j]=base===g?lobby.point(x,y):base===b?service.point(x,y):[x,y];
+   club.guards[level(base)-1].push([base+i+.5,j+.5,uniform]);
   }
 
 
@@ -582,7 +618,8 @@
     links.push({x:i+.5,y:j+.5,tx:a+.5,ty:d+.5,min:2,stairs,action,title:action,location:action});
   }
   passagePair(79+dx,10+dy,g+11,41,'Enter Country Club','Return to Cedar Courts');
-  passagePair(g+10,54,u+6,40,'Up to the west gallery','Down to the Grand Atrium',true);
+  const [ax,ay]=lobby.point(10,54);
+  passagePair(g+ax,ay,u+6,40,'Up to the west gallery','Down to the Grand Atrium',true);
   passagePair(u+47,37,b+8,40,'Take service stairs to B1','Return to 2F landing',true);
   // Guard the back and both sides. Leave a three-tile opening facing south.
   for(const stair of links.filter(o=>o.stairs)){
@@ -616,7 +653,7 @@
   // B1 interaction points, one per room except the stair landing. The
   // cabinet occupies the tile two rows south of its interaction point.
   club.breakerSites=[[27,40],[5,17],[27,11],[44,15],[49,37]];
-  for(const y of [54,69,84])for(const x of [8,25,42])club.breakerSites.push([x,y]);
+  for(const y of [54,69,84])for(const x of [8,25,42])club.breakerSites.push(service.point(x,y));
   const [bx,by]=club.breakerSites[run?.breaker??0];
   club.breaker={x:b+bx+.5,y:by+.5,min:2,breaker:true,title:'Find the main breaker in B1',action:'Restore club power'};
   obstacles[b+bx+(by+2)*W]=1;
