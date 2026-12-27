@@ -3529,22 +3529,69 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  }
 }
 let streetSpans,streetMask;
+function streetCoverage(){
+ const spans=state.streetRuns,width=world.levels[0].w;
+ if(!streetMask||streetSpans!==spans){
+  streetSpans=spans;streetMask=new Uint8Array(width*world.H);
+  for(let i=0;i<(spans?.length||0);i+=3){
+   const start=spans[i+1]*width+spans[i];
+   streetMask.fill(1,start,start+spans[i+2]);
+  }
+ }
+ return streetMask;
+}
 function mappedRoom(x,y){
  if(!world.courts)return true;
- if(!world.level(x)){
-  const spans=state.streetRuns,width=world.levels[0].w;
-  if(!spans)return false;
-  if(streetSpans!==spans){
-   streetSpans=spans;streetMask=new Uint8Array(width*world.H);
-   for(let i=0;i<spans.length;i+=3){
-    const start=spans[i+1]*width+spans[i];
-    streetMask.fill(1,start,start+spans[i+2]);
-   }
-  }
-  return !!streetMask[Math.floor(y)*width+Math.floor(x)];
- }
+ if(!world.level(x))return !!streetCoverage()[Math.floor(y)*world.levels[0].w+Math.floor(x)];
  const room=world.roofAt(x,y);
  return !!room&&state.exploredRooms?.includes(world.rooms.indexOf(room));
+}
+// Share the same feathered edge between radar and atlas. The hard discovery
+// clip stays in place underneath, so the fade cannot expose unseen terrain.
+const mapFog=new WeakMap();
+function explorationFog(b,h){
+ const inside=!!b.x,w=b.w;
+ const key=inside?state.exploredRooms?.join(','):state.streetRuns;
+ const cached=mapFog.get(b);
+ if(cached&&cached.key===key)return cached.canvas;
+ const canvas=cached?.canvas||document.createElement('canvas');
+ if(!cached){canvas.width=w;canvas.height=h;}
+ const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h);
+ const known=inside?new Uint8Array(w*h):streetCoverage();
+ if(inside){
+  // Extend to the walls so adjacent explored rooms have no dark seam.
+  for(const id of state.exploredRooms||[]){
+   const r=world.rooms[id];
+   if(r.x<b.x||r.x>=b.x+w)continue;
+   for(let y=r.y-1;y<=r.y+r.h;y++)known.fill(1,y*w+r.x-b.x-1,y*w+r.x-b.x+r.w+1);
+  }
+ }
+ // A separable binomial blur rounds stair-step corners. Map the inner half
+ // of the transition to a smooth fade, then interpolate at display scale.
+ const weights=inside?[1,4,6,4,1]:[1,6,15,20,15,6,1];
+ const radius=weights.length>>1,sum=weights.reduce((a,b)=>a+b);
+ const rows=new Uint8Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let value=0;
+  for(let i=-radius;i<=radius;i++)if(x+i>=0&&x+i<w)value+=weights[i+radius]*known[y*w+x+i];
+  rows[y*w+x]=value;
+ }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let value=0;
+  for(let j=-radius;j<=radius;j++)if(y+j>=0&&y+j<h)value+=weights[j+radius]*rows[(y+j)*w+x];
+  const t=Math.min(1,(1-value/(sum*sum))*(inside?4:2.1));
+  const i=(y*w+x)*4;
+  image.data[i]=7;image.data[i+1]=18;image.data[i+2]=26;
+  image.data[i+3]=Math.round(255*t*t*(3-2*t));
+ }
+ ctx.putImageData(image,0,0);
+ mapFog.set(b,{key,canvas});
+ return canvas;
+}
+function softenMap(c,b,h){
+ c.save();c.imageSmoothingEnabled=true;
+ c.drawImage(explorationFog(b,h),b.x,0,b.w,h);
+ c.restore();
 }
 function drawClubPlan(c,b,view){
  const floor=world.level(b.x),club=world.neighborhood.club;
@@ -3557,6 +3604,7 @@ function drawClubPlan(c,b,view){
    if(world.solid(x,y,state.stage)&&!view.hidden(x+.5,y+.5))box(c,x,y,1,1,'#07121a');
   }
  }
+ softenMap(c,b,b.h);
  for(const d of club.doors){
   if(world.level(d.x)!==floor)continue;
   const x=d.x+d.w/2,y=d.y+d.h/2,dx=d.w===1?1:0,dy=1-dx;
@@ -3577,6 +3625,7 @@ function drawPlan(c,b,h,view){
   // Both maps clip all outdoor art to the same squad history. Markers
   // for teammates and confirmed discoveries are drawn outside this clip.
   box(c,0,0,116,h,'#07121a');
+  c.save();
   const spans=state.streetRuns||[];
   c.beginPath();
   for(let i=0;i<spans.length;i+=3)c.rect(spans[i],spans[i+1],spans[i+2],1);
@@ -3627,6 +3676,8 @@ function drawPlan(c,b,h,view){
   if(!concealed&&world.activeLink(entry,state.stage))box(c,entry.x-.6,entry.y-.6,1.2,1.2,'#89fddf');
   for(const [x,y,w,h] of [...world.neighborhood.barriers,...world.neighborhood.closure,...world.neighborhood.fallen])box(c,x,y,w,h,'#ff873a');
   if(state.stage<2)box(c,45,27,2,4,'#db684a');
+  c.restore();
+  softenMap(c,b,h);
  }
 }
 function drawMini(viewer){

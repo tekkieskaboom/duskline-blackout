@@ -500,8 +500,9 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    const floor=room.world.levels[1],foyer=room.world.roofAt(host.x,host.y);
    for(const view of [null,{hidden:()=>false}]){
     const rooms=[],markers=[];
-    plan({fillRect(x,y,w,h){
-     if(w===1.2&&h===1.2)markers.push([x,y]);
+    let faded=false;
+    plan({save(){},restore(){},drawImage(){faded=true;},fillRect(x,y,w,h){
+     if(w===1.2&&h===1.2){assert(faded);markers.push([x,y]);}
      else if(w>1&&h>1)rooms.push([x,y,w,h]);
     }},floor,view);
     assert.deepEqual(rooms,[[foyer.x,foyer.y,foyer.w,foyer.h]]);
