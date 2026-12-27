@@ -675,7 +675,12 @@ class Game{
    const crossing=o=>o.x>d.x-.28&&o.x<d.x+d.w+.28&&o.y>d.y-.28&&o.y<d.y+d.h+.28;
    if(!near&&(this.zombies.some(z=>z.hp>0&&crossing(z))||
       [...this.players.values()].some(p=>p.connected&&!p.dead&&crossing(p))))return;
-   w.setDoorSlide(i,clamp(slide+dt*(near?2:-2),0,1));
+   const next=clamp(slide+dt*(near?2:-2),0,1);
+   if(next===slide) return;
+   const motion=near?'doorOpen':'doorClose';
+   if(d.motion!==motion)this.event(motion,d.x+d.w/2,d.y+d.h/2);
+   d.motion=motion;
+   w.setDoorSlide(i,next);
   });
  }
  zombieStep(z,dt,alive){

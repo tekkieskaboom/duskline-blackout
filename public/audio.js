@@ -363,6 +363,10 @@ window.DuskAudio=(()=>{
   const thud=(f=144,vol=.4,len=.24)=>note(out,t,f,len,vol,'sine',36);
   const click=(delay,f,amp)=>{dust(out,t+delay,.085,amp,3400,900);note(out,t+delay,f,.115,amp*.25,'triangle',f*.89);};
   switch(type){
+   case 'doorOpen':
+   case 'doorClose':
+    if(bank[type])sample(bank[type],out,t,.85);
+    break;
    case 'shortCircuit':
     click(0,1420,.2);dust(out,t,.26,.21,6500,220);click(.18,840,.18);break;
    case 'breach':
@@ -436,6 +440,17 @@ window.DuskAudio=(()=>{
    snarl(pan(sfxBus,(who.x-cam.x)/6,.95/(1+.04*near*near)),t,[100,151,68][who.data[3]]*rand(.91,1.12),rand(.84,1.75));
   }
  }
+ async function loadDoor(type){
+  if(type in bank||typeof fetch!=='function'||!ctx)return;
+  bank[type]=false;
+  try{
+   const response=await fetch('/'+type+'.wav');
+   if(!response.ok)throw Error(response.status);
+   bank[type]=await ctx.decodeAudioData(await response.arrayBuffer());
+  }catch{
+   delete bank[type]; // Retry on the next club entry.
+  }
+ }
  function setPeriod(period,location=null){
   const stage=typeof period==='number'?period:-1;
   // Let notes decay over a cue change. Stairs and mission stages keep the beat.
@@ -443,6 +458,7 @@ window.DuskAudio=(()=>{
    const changed=area!==location;
    area=location;mission=stage;night=stage>=3;
    if(!changed)return;
+   if(location==='club'||location==='swarm'){loadDoor('doorOpen');loadDoor('doorClose');}
    step=0;danger=0;next=ctx?ctx.currentTime+.05:0;
    return;
   }

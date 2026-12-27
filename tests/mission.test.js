@@ -523,6 +523,7 @@ for(let i=0;i<3;i++){
  const slides=()=>room.frame(p).doorSlides;
  for(const side of [-1,1]){
   moveTo(side*5);
+  const start=room.eventId;
   assert(!sight()&&hit()&&w.blocked(cx,cy,.27,2));
   assert.deepEqual(slides(),[0,0,0,0]);
   p.x=cx+dx*3*side;p.y=cy+dy*3*side;
@@ -532,7 +533,10 @@ for(let i=0;i<3;i++){
   moveTo(3*side);
   assert.deepEqual(slides(),doors.map((_,j)=>Number(i===j)));
   assert(!w.solid(door.x,door.y,2));
+  moveTo(side*5);
+  assert.deepEqual(room.events.filter(e=>e.id>start).map(e=>e.type),['doorOpen','doorClose']);
  }
+ moveTo(3);
  const guest=room.zombies.find(z=>z.ballroom);
  guest.x=cx;guest.y=cy;
  moveTo(5);assert.equal(slides()[i],1);
@@ -790,6 +794,7 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
    assert.deepEqual(club.doorSlides,[0,0,0,1]);
    assert(!sensor.ballroomReleased);
   }
+  assert.deepEqual(sensor.events.map(e=>e.type),['doorOpen','doorClose','doorOpen']);
   for(let lane=0;lane<3;lane++)for(let step=-2;step<=2;step++){
    const x=glass.x+.5+(glass.w===1?step:lane),y=glass.y+.5+(glass.h===1?step:lane);
    assert(!map.blocked(x,y,.27,2),exitRoom.name+' balcony door blocked');
