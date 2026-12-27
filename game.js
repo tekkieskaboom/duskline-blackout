@@ -34,6 +34,9 @@ class Game{
  resetWorld(){
   this.world.setClubPower(false);this.alarmAt=null;this.ballroomReleased=false;
   if(this.world.courts)this.world.neighborhood.club.outageKnown=false;
+  this.lastStreetCell=new Map();
+  this.streetTiles=this.world.courts?new Uint8Array(this.world.levels[0].w*this.world.H):null;
+  this.streetRuns=null;
   this.departing=false;this.balconySeen=false;this.breakerSeen=false;this.batterySeen=false;this.clubSeen=false;this.visitedFloors=new Set();this.exploredRooms=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
   this.tier=tiers[0];this.packReadyAt=0;this.axes=[];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
   this.zombies=[];this.loot=this.world.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
@@ -298,6 +301,7 @@ class Game{
    this.loot=this.loot.filter(item=>!this.world.level(item.x));
    for(const options of club.supplies)this.loot.push(this.world.pickups[options[crypto.randomInt(options.length)]]);
    this.scatterSurvivors();
+   for(const p of this.fighters())this.exploreStreet(p);
   }
   this.scaleTo(this.fighters().length);
   const locations=[[15,8],[18,5],[17,34],[23,19],[29,9],[40,38],[44,17],[51,24],[55,28],[66,17],[72,10],[17,13],[16,18],[7,20],[11,18],[18,27],[15,35],[9,32],[7,29],[23,22],[27,17],[31,20],[27,34],[32,36],[24,10],[32,6],[36,9],[39,17],[42,23],[38,27],[41,35],[50,27],[53,32],[58,22],[61,17],[65,12],[70,8],[73,14],[65,31],[57,12],[60,30]];
@@ -430,8 +434,51 @@ class Game{
    if(z)z.ballroom=i+1;
   }
  }
+ exploreStreet(p){
+  const w=this.world,cell=w.cell(p.x,p.y);
+  // Moving to a new tile or opening the gate can expose new sight lines.
+  const key=cell*2+Number(this.stage>=2);
+  if(this.lastStreetCell.get(p)===key)return;
+  this.lastStreetCell.set(p,key);
+  const radius=9,cx=Math.floor(p.x),cy=Math.floor(p.y),lot=w.roofAt(p.x,p.y);
+  const width=w.levels[0].w;
+  const reveal=(x,y)=>{
+   const id=y*width+x;
+   if(!this.streetTiles[id]){
+    this.streetTiles[id]=1;
+    this.streetRuns=null;
+   }
+  };
+  if(lot)for(let y=lot.y;y<lot.y+lot.h;y++)for(let x=lot.x;x<lot.x+lot.w;x++)reveal(x,y);
+  for(let y=Math.max(0,cy-radius);y<=Math.min(w.H-1,cy+radius);y++){
+   for(let x=Math.max(0,cx-radius);x<=Math.min(width-1,cx+radius);x++){
+    if(this.streetTiles[y*width+x])continue;
+    const dx=x+.5-p.x,dy=y+.5-p.y,d=Math.hypot(dx,dy);
+    if(d>radius)continue;
+    // Include the near face of a wall or vehicle, never tiles behind it.
+    const reach=w.sightRay(p.x,p.y,Math.atan2(dy,dx),d,this.stage);
+    if(reach>=d||w.cell(p.x+dx*(reach+.001)/d,p.y+dy*(reach+.001)/d)===w.cell(x,y))reveal(x,y);
+   }
+  }
+ }
+ streetSnapshot(){
+  if(!this.world.courts)return;
+  if(this.streetRuns)return this.streetRuns;
+  // Compact horizontal spans, shared by every peer until exploration changes.
+  const spans=[],width=this.world.levels[0].w;
+  for(let y=0;y<this.world.H;y++){
+   for(let x=0;x<width;){
+    if(!this.streetTiles[y*width+x]){x++;continue;}
+    const start=x;
+    while(x<width&&this.streetTiles[y*width+x])x++;
+    spans.push(start,y,x-start);
+   }
+  }
+  return this.streetRuns=spans;
+ }
  exploreRoom(p){
-  if(!this.world.courts||!this.world.level(p.x))return;
+  if(!this.world.courts)return;
+  if(!this.world.level(p.x))return this.exploreStreet(p);
   const room=this.world.roofAt(p.x,p.y);
   if(room)this.exploredRooms.add(this.world.rooms.indexOf(room));
  }
@@ -784,6 +831,6 @@ class Game{
    if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
    if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
   }
-  return {exploredRooms:this.world.courts?[...this.exploredRooms]:undefined,packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,balconySeen:this.balconySeen,breakerSeen:this.breakerSeen,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),clubSeen:this.clubSeen,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  return {streetRuns:this.streetSnapshot(),exploredRooms:this.world.courts?[...this.exploredRooms]:undefined,packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,balconySeen:this.balconySeen,breakerSeen:this.breakerSeen,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),clubSeen:this.clubSeen,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

@@ -205,6 +205,7 @@ function handle(m){
   $('hospital-brief').hidden=m.courts;$('courts-brief').hidden=!m.courts;
   $('comic').dataset.courts=String(m.courts);$('skyline').hidden=!m.courts;
  }
+ if(m.courts&&(m.type==='state'||m.type==='ended')&&!m.streetRuns)m.streetRuns=state?.streetRuns;
  const current=world.neighborhood?.run;
  if(world.courts&&m.run&&Object.keys(m.run).some(key=>current?.[key]!==m.run[key])){
   world=WORLD.createWorld(true,undefined,m.run);
@@ -432,7 +433,7 @@ function drawAtlas(){
  c.restore();
  if(!floor){
   const gate=world.goals[1];
-  mark(X(gate.x),Y(gate.y),'G',state.stage<2?'#ff986c':'#9bb1b3');
+  if(mappedRoom(gate.x,gate.y))mark(X(gate.x),Y(gate.y),'G',state.stage<2?'#ff986c':'#9bb1b3');
   if(state.battery)mark(X(state.battery.x),Y(state.battery.y),'B',brass);
   if(state.clubSeen)mark(X(world.links[0].x),Y(world.links[0].y),'C','#6af4b4');
  }else{
@@ -474,7 +475,8 @@ function drawAtlas(){
  }
  for(const m of markers)badge(m.x,m.y,m.i+1,m.color,m.selected);
  text('MAP KEY',747,570,17,brass);
- const key=floor?[[floor===2?'↓':'↑','Stairs',brass]]:[['G',state.stage<2?'Town gate · locked':'Town gate · open',state.stage<2?'#ff986c':'#9bb1b3']];
+ const key=floor?[[floor===2?'↓':'↑','Stairs',brass]]:!mappedRoom(world.goals[1].x,world.goals[1].y)?[]:[['G',state.stage<2?'Town gate · locked':'Town gate · open',state.stage<2?'#ff986c':'#9bb1b3']];
+ if(!floor&&!key.length&&!state.battery&&!state.clubSeen)text('Explore to reveal landmarks',748,607,18,muted);
  if(showBalcony)key.push(['X','Room '+world.neighborhood.club.exitNumber+' balcony','#6af4b4']);
  if(showBreaker)key.push(['P','Main breaker',brass]);
  if(!floor&&state.battery)key.push(['B','Car battery',brass]);
@@ -3526,8 +3528,21 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
   }
  }
 }
+let streetSpans,streetMask;
 function mappedRoom(x,y){
- if(!world.courts||!world.level(x))return true;
+ if(!world.courts)return true;
+ if(!world.level(x)){
+  const spans=state.streetRuns,width=world.levels[0].w;
+  if(!spans)return false;
+  if(streetSpans!==spans){
+   streetSpans=spans;streetMask=new Uint8Array(width*world.H);
+   for(let i=0;i<spans.length;i+=3){
+    const start=spans[i+1]*width+spans[i];
+    streetMask.fill(1,start,start+spans[i+2]);
+   }
+  }
+  return !!streetMask[Math.floor(y)*width+Math.floor(x)];
+ }
  const room=world.roofAt(x,y);
  return !!room&&state.exploredRooms?.includes(world.rooms.indexOf(room));
 }
@@ -3559,6 +3574,13 @@ function drawPlan(c,b,h,view){
  const concealed=world.courts&&!b.x&&!state.clubSeen;
  const outside=world.courts&&!b.x;
  if(outside){
+  // Both maps clip all outdoor art to the same squad history. Markers
+  // for teammates and confirmed discoveries are drawn outside this clip.
+  box(c,0,0,116,h,'#07121a');
+  const spans=state.streetRuns||[];
+  c.beginPath();
+  for(let i=0;i<spans.length;i+=3)c.rect(spans[i],spans[i+1],spans[i+2],1);
+  c.clip();
   box(c,0,0,116,h,'#2c453a');
   for(let y=0;y<h;y+=8)box(c,0,y,116,4,'#adbc7110');
  }
@@ -3624,7 +3646,8 @@ function drawMini(viewer){
  }
  if(!world.courts)for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
  // Explicit squad discoveries keep their pins even when spotted through a door.
- const knownGoal=goal.jump?state.balconySeen:goal.breaker?state.breakerSeen:mappedRoom(goal.x,goal.y);
+ const knownGoal=goal.jump?state.balconySeen:goal.breaker?state.breakerSeen:
+  goal===world.links[0]?state.clubSeen:!!state.battery||mappedRoom(goal.x,goal.y);
  if(!world.courts||(knownGoal&&(state.stage!==0||state.battery)&&(goal!==world.links[0]||state.clubSeen)))oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
  for(const z of state.z)if(z[7]!==-1&&mappedRoom(z[1],z[2])&&!view.entityHidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
  for(const p of state.players)oval(c,p[2],p[3],1,1,p[0]===myId?'#f6ffff':'#60f0d1');

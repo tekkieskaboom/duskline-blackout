@@ -30,7 +30,11 @@ function createRoomServer(options={}){
   function broadcasts(){
     for(const [token,p] of game.players){
       const peer=byToken.get(token);if(!peer||peer.closed)continue;
-      peer.send(game.phase==='lobby'?game.lobbyView(p):game.frame(p));
+      const frame=game.phase==='lobby'?game.lobbyView(p):game.frame(p);
+      // WebSocket frames are ordered. New peers always get the full map.
+      if(frame.streetRuns===peer.streetRuns)delete frame.streetRuns;
+      else peer.streetRuns=frame.streetRuns;
+      peer.send(frame);
     }
   }
   function onClose(peer){

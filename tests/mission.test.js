@@ -769,3 +769,32 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
  g.start();
  assert.deepEqual(explored(b),[]);
 }
+// Outdoor tiles are shared from spawn, stop at a closed gate and survive floor changes.
+{
+ const g=new Game(),a=g.join('Scout','').p,b=g.join('Partner','').p;
+ g.lobbyAction(a,{type:'mission',courts:true});g.start();g.zombies=[];
+ function mapped(p,x,y){
+  const spans=g.frame(p).streetRuns;
+  for(let i=0;i<spans.length;i+=3){
+   if(Math.floor(y)===spans[i+1]&&x>=spans[i]&&x<spans[i]+spans[i+2])return true;
+  }
+  return false;
+ }
+ assert(mapped(a,b.x,b.y)&&mapped(b,a.x,a.y));
+ const lot=g.world.roofAt(a.x,a.y);
+ assert(mapped(b,lot.x+1,lot.y+1)&&mapped(b,lot.x+lot.w-2,lot.y+lot.h-2));
+ const start=g.frame(a).streetRuns;
+ assert.equal(start,g.frame(b).streetRuns);
+ Object.assign(a,{x:43.5,y:28.5});g.step(TICK);
+ assert(mapped(b,43,28)&&mapped(b,45,28));
+ assert(!mapped(b,48,28));
+ g.stage=2;g.step(TICK);
+ assert(mapped(b,48,28)&&!mapped(b,56,28));
+ const shared=g.frame(a).streetRuns;
+ g.enterFloor(a,g.world.links[0]);
+ assert.equal(g.frame(b).streetRuns,shared);
+ g.enterFloor(a,g.world.neighborhood.club.jump);
+ assert(mapped(b,a.x,a.y)&&mapped(b,48,28));
+ g.start();
+ assert(!mapped(a,48,28));
+}

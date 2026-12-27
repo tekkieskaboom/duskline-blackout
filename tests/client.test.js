@@ -276,6 +276,13 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  vm.runInContext('draw(performance.now())',c);
 
  assert.equal(get('objective').textContent,'Find a working car battery');
+ // Unchanged snapshots omit the street spans. Retain both players' explored areas.
+ const nextFrame=room.frame(host);
+ delete nextFrame.streetRuns;
+ receive(nextFrame);
+ const mapped=vm.runInContext('mappedRoom',c);
+ for(const p of team)assert(mapped(p.x,p.y));
+ assert(!mapped(48.5,28.5));
  listeners.keydown(key('KeyM','m'));
  assert.equal(get('squad-atlas').hidden,false);
  listeners.keydown(key('Digit2','2'));
