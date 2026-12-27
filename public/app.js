@@ -219,12 +219,11 @@ function handle(m){
  if(world.courts&&typeof m.clubPower==='boolean'&&m.clubPower!==world.neighborhood.club.powered){
   world.setClubPower(m.clubPower);
   floors[2]=null;stationaryKey='';lastMini=0;
-  glassOpened=m.clubPower&&m.alarmAge!=null?performance.now()-m.alarmAge*1000:-Infinity;
  }
  if(world.courts&&m.doorSlides){
   const club=world.neighborhood.club,now=performance.now();
   m.doorSlides.forEach((slide,i)=>{
-   const door=club.ballroomDoors[i];
+   const door=club.powerDoors[i];
    if(slide!==club.doorSlides[i]){
     door.from=panelSlide(door,now,club.doorSlides[i]);
     door.changedAt=now;
@@ -535,7 +534,6 @@ window.addEventListener('keyup',e=>{if(pressed.delete(codeFor(e)))sendInput();})
 window.addEventListener('blur',clearInput);
 view.addEventListener('mousemove',e=>{if(mapOpen)return;const r=view.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top;});view.addEventListener('mousedown',e=>{if(mapOpen)return;audio.init();view.focus();if(e.button===0){mouse.fire=true;sendInput();}else if(e.button===2)send('melee');});window.addEventListener('mouseup',e=>{if(e.button===0&&mouse.fire){mouse.fire=false;sendInput();}});view.addEventListener('contextmenu',e=>e.preventDefault());
 setInterval(sendInput,50);
-let glassOpened=-Infinity;
 let roster='',floors=[],route=[],goal,stationaryKey='',tips='',fpsStart=0,frames=0;
 function updateHud(m){
  const me=m.players.find(p=>p[0]===myId);if(!me)return;
@@ -2481,9 +2479,8 @@ function clubMechanisms(c,n,now){
   c.restore();
  }
  if(n!==2)return;
- const balconySlide=powered?Math.min(1,Math.max(0,(now-glassOpened)/550)):0;
  for(const [i,door] of powerDoors.entries()){
-  const progress=door===glass?balconySlide:panelSlide(door,now,doorSlides[i]);
+  const progress=panelSlide(door,now,doorSlides[i]);
   const slide=progress*progress*(3-2*progress);
   const vertical=door.w===1,half=Math.max(door.w,door.h)/2;
   const x=door.x+door.w/2,y=door.y+door.h/2;
@@ -2503,7 +2500,7 @@ function clubMechanisms(c,n,now){
   c.restore();
   if(door===glass){
    const {exitNumber,balcony}=world.neighborhood.club;
-   clubSign(c,exitNumber+' BALCONY'+(powered?'  /  OPEN':'  /  LOCKED'),x-2.8*balcony.side,y-1.28,12,lamp);
+   clubSign(c,exitNumber+' BALCONY'+(!powered?'  /  LOCKED':slide>.95?'  /  OPEN':'  /  AUTO'),x-2.8*balcony.side,y-1.28,12,lamp);
   }else{
    const sign=door.sign;
    clubSign(c,'GRAND BALLROOM',sign.x,sign.y-.24,14,powered?lamp:'#fff1c8');
@@ -3671,7 +3668,7 @@ function drawClubPlan(c,b,view,now=performance.now()){
   const before=world.roofAt(x-dx,y-dy),after=world.roofAt(x+dx,y+dy);
   if(!known.has(before)&&!known.has(after))continue;
   // A powered automatic door can still be shut.
-  if(club.ballroomDoors.includes(d)&&world.solid(x,y,state.stage))continue;
+  if(club.powerDoors.includes(d)&&world.solid(x,y,state.stage))continue;
   // A new doorway appears with its room. Existing thresholds stay visible.
   const first=Math.min(roomDiscoveredAt.get(before)??Infinity,roomDiscoveredAt.get(after)??Infinity);
   c.globalAlpha=revealProgress(now-first);

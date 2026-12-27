@@ -505,7 +505,7 @@ class Game{
   if(link.breaker){
    this.world.setClubPower(true);
    this.alarmAt=this.elapsed;
-   this.checkBallroom(this.fighters());
+   this.updateClubDoors(this.fighters());
    this.event('repair',p.x,p.y);
    this.event('notice',p.x,p.y,'Power restored. Approach the automatic ballroom doors. Search the 2F guest rooms for a balcony.');
    return;
@@ -653,11 +653,11 @@ class Game{
    this.event('notice',p.x,p.y,p.name+' is down!');
   }
  }
- // The glass opens with power, but guests wait for someone at a threshold.
- checkBallroom(alive,dt=TICK){
+ // Only the ballroom sensors release the waiting guests.
+ updateClubDoors(alive,dt=TICK){
   const w=this.world,club=w.neighborhood.club;
   if(!club.powered)return;
-  club.ballroomDoors.forEach((d,i)=>{
+  club.powerDoors.forEach((d,i)=>{
    const near=alive.some(p=>{
     if(w.level(p.x)!==2)return false;
     const x=clamp(p.x,d.x+.5,d.x+d.w-.5),y=clamp(p.y,d.y+.5,d.y+d.h-.5);
@@ -666,7 +666,7 @@ class Game{
     const sx=d.w===1?Math.sign(p.x-x):0,sy=d.h===1?Math.sign(p.y-y):0;
     return w.canSee(p.x,p.y,x+sx*.51,y+sy*.51,this.stage);
    });
-   if(near&&!this.ballroomReleased){
+   if(near&&d!==club.glass&&!this.ballroomReleased){
     this.ballroomReleased=true;
     for(const z of this.zombies)if(z.ballroom)z.alert=true;
    }
@@ -781,9 +781,9 @@ class Game{
    if(club.outageKnown)this.event('notice',0,0,'Ballroom locked by power outage. Find the main breaker in the basement.');
   }
   if(club&&club.powered&&!this.balconySeen){
-   const {x,y,w,h}=club.glass;
+   const {x,y,w,h}=club.glass,{side}=club.balcony;
    this.balconySeen=alive.some(p=>this.world.level(p.x)===2&&
-    (this.world.roofAt(p.x,p.y)===club.balcony||this.world.inPlayerSight(p,p.input.a,x+w/2,y+h/2,this.stage)));
+    (this.world.roofAt(p.x,p.y)===club.balcony||this.world.inPlayerSight(p,p.input.a,x+w/2-side*.51,y+h/2-(side?0:.51),this.stage)));
    if(this.balconySeen)this.event('notice',x,y,'Balcony exit found in Room '+club.exitNumber+'.');
   }
   if(club&&this.stage===2&&!club.powered&&!this.breakerSeen){
@@ -847,7 +847,7 @@ class Game{
   for(let i=this.pending.length-1;i>=0;i--){
    if(this.pending[i].at<=this.elapsed+1e-8)this.resolveSpecial(this.pending.splice(i,1)[0]);
   }
-  if(club)this.checkBallroom(alive,dt);
+  if(club)this.updateClubDoors(alive,dt);
   this.stepAxes(dt);
   for(const z of this.zombies)if(z.hp>0)this.zombieStep(z,dt,alive);
   this.zombies=this.zombies.filter(z=>z.hp>0);

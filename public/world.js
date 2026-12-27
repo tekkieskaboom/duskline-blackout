@@ -462,9 +462,6 @@
   // The northern meeting suite bypasses the sealed ballroom during the outage.
   doors(u,[6,14,4,1],[17,10,1,3],[34,10,1,3],[45,14,4,1]);
   club.ballroomDoors=[[11,20,1,4],[24,14,4,1],[42,22,1,4]].map(([x,y,w,h])=>({x:u+x,y,w,h}));
-  club.doorSlides=[0,0,0];
-  club.doorCells=new Set();
-  for(const d of club.ballroomDoors)for(let y=d.y;y<d.y+d.h;y++)for(let x=d.x;x<d.x+d.w;x++)club.doorCells.add(y*W+x);
   // Sign centers are shared by the painted plaques and the sight check.
   for(const door of club.ballroomDoors){
    const vertical=door.w===1;
@@ -646,6 +643,9 @@
   const doorY=side?suite.y+8:suite.y+suite.h;
   club.glass={x:doorX,y:doorY,w:side?1:3,h:side?3:1};
   club.powerDoors=[...club.ballroomDoors,club.glass];
+  club.doorSlides=club.powerDoors.map(()=>0);
+  club.doorCells=new Set();
+  for(const d of club.powerDoors)for(let y=d.y;y<d.y+d.h;y++)for(let x=d.x;x<d.x+d.w;x++)club.doorCells.add(y*W+x);
   club.exitNumber=suite.name.slice(-3);
   club.balcony={x:side?doorX+(side<0?-6:1):doorX-3,y:side?doorY-3:doorY+1,
    w:side?6:9,h:side?9:6,side,name:'ROOM '+club.exitNumber+' BALCONY'};
@@ -720,18 +720,18 @@
   }
   if(cache.size>48)cache.clear();cache.set(key,d);return d;
  }
- // Four tile-wide thresholds open from the center out. The cached floor
+ // Glass thresholds open from the center out. The cached floor
  // stays intact while the collision and sight grid follow the moving leaves.
  function setDoorSlide(index,slide,force=false){
-  const club=neighborhood.club,d=club.ballroomDoors[index];
-  const opening=v=>v>=.95?4:v>=.45?2:0;
+  const club=neighborhood.club,d=club.powerDoors[index],width=Math.max(d.w,d.h);
+  const opening=v=>v>=.95?width:v>=.45?width-2:0;
   const previous=opening(club.doorSlides[index]);
   club.doorSlides[index]=slide;
   const lanes=opening(slide);
   if(!force&&lanes===previous)return;
-  for(let i=0;i<4;i++){
+  for(let i=0;i<width;i++){
    const x=d.x+(d.w===1?0:i),y=d.y+(d.h===1?0:i);
-   obstacles[cell(x,y)]=club.powered&&Math.abs(i-1.5)>=lanes/2?1:0;
+   obstacles[cell(x,y)]=club.powered&&Math.abs(i-(width-1)/2)>=lanes/2?1:0;
   }
   cache.clear();
  }
@@ -739,7 +739,7 @@
   const club=neighborhood?.club;
   if(!club||club.powered===on)return;
   club.powered=on;
-  club.ballroomDoors.forEach((_,i)=>setDoorSlide(i,0,true));
+  club.powerDoors.forEach((_,i)=>setDoorSlide(i,0,true));
   for(const door of club.powerDoors){
    if(on)club.doors.push(door);
    else club.doors.splice(club.doors.indexOf(door),1);

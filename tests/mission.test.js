@@ -212,8 +212,8 @@ assert(game.kills>10);
    room.step(TICK);
    assert(room.ballroomReleased&&swarm.every(z=>z.alert));
    assert(club.doorSlides[2]>0&&club.doorSlides[2]<1);
-   for(let i=0;i<16;i++)room.checkBallroom([b]);
-   assert.deepEqual(club.doorSlides,[0,0,1]);
+   for(let i=0;i<16;i++)room.updateClubDoors([b]);
+   assert.deepEqual(club.doorSlides,[0,0,1,0]);
    const lead=swarm[0],distance=Math.hypot(b.x-lead.x,b.y-lead.y);
    room.zombieStep(lead,TICK,[a,b]);
    assert(Math.hypot(b.x-lead.x,b.y-lead.y)<distance);
@@ -231,7 +231,7 @@ assert(game.kills>10);
  // Stairs and the entrance remain bidirectional; the balcony is one-way.
  for(const i of [4,5,3,1])travel(b,map.links[i]);
  assert(room.frame(b).clubPower);
- assert(!map.solid(club.glass.x,club.glass.y,2));
+ assert(map.solid(club.glass.x,club.glass.y,2));
  const bedrooms=club.interiors[1].filter(r=>r.name.startsWith('GUEST BEDROOM'));
  assert.equal(bedrooms.length,7);
  for(const r of bedrooms){
@@ -498,7 +498,7 @@ for(let i=0;i<3;i++){
  const approach=distance=>{
   p.x=d.x+d.w/2+(d.w===1?(d.x<club.ballroom.x?-distance:distance):0);
   p.y=d.y+d.h/2-(d.h===1?distance:0);
-  room.checkBallroom([p]);
+  room.updateClubDoors([p]);
  };
  approach(3);
  assert(!room.ballroomReleased);
@@ -512,21 +512,21 @@ for(let i=0;i<3;i++){
  approach(4);assert(room.ballroomReleased);
  assert(room.zombies.filter(z=>z.ballroom).every(z=>z.alert));
  // Test the actual sensor from both sides, not the route planner.
- const w=room.world,doors=w.neighborhood.club.ballroomDoors,door=doors[i];
+ const w=room.world,doors=w.neighborhood.club.powerDoors,door=doors[i];
  const cx=door.x+door.w/2,cy=door.y+door.h/2,dx=door.w===1?1:0,dy=1-dx;
  const sight=()=>w.canSee(cx-2*dx,cy-2*dy,cx+2*dx,cy+2*dy,2);
  const hit=()=>w.crossesWall(cx-2*dx,cy-2*dy,cx+2*dx,cy+2*dy,2);
  const moveTo=distance=>{
   p.x=cx+dx*distance;p.y=cy+dy*distance;
-  for(let tick=0;tick<16;tick++)room.checkBallroom([p]);
+  for(let tick=0;tick<16;tick++)room.updateClubDoors([p]);
  };
  const slides=()=>room.frame(p).doorSlides;
  for(const side of [-1,1]){
   moveTo(side*5);
   assert(!sight()&&hit()&&w.blocked(cx,cy,.27,2));
-  assert.deepEqual(slides(),[0,0,0]);
+  assert.deepEqual(slides(),[0,0,0,0]);
   p.x=cx+dx*3*side;p.y=cy+dy*3*side;
-  for(let tick=0;tick<8;tick++)room.checkBallroom([p]);
+  for(let tick=0;tick<8;tick++)room.updateClubDoors([p]);
   assert(slides()[i]>0&&slides()[i]<1&&sight()&&!hit());
   assert(w.solid(door.x,door.y,2));
   moveTo(3*side);
@@ -773,6 +773,22 @@ console.log('PASS: ballroom scaling and concealed minute arrivals for squads of 
    for(const r of club.guestRooms)assert(field[map.cell(r.x,r.y)]>=0);
    assert.deepEqual(club.guestRooms.filter(r=>visited.has(r)),[exitRoom]);
    assert.equal(map.passage(path.at(-1),2),jump);
+  }
+  const sensor=new Game();sensor.world=map;sensor.stage=2;
+  const cx=glass.x+glass.w/2,cy=glass.y+glass.h/2,dx=club.balcony.side,dy=dx?0:1;
+  const approach=(offset,ticks=16)=>{
+   const p={x:cx+offset*dx,y:cy+offset*dy};
+   for(let i=0;i<ticks;i++)sensor.updateClubDoors([p]);
+  };
+  const ray=[cx-2*dx,cy-2*dy,cx+2*dx,cy+2*dy,2];
+  for(const side of [-1,1]){
+   approach(side*5);
+   assert(!map.canSee(...ray)&&map.crossesWall(...ray)&&map.blocked(cx,cy,.27,2));
+   approach(side*3,8);
+   assert(map.canSee(...ray)&&!map.crossesWall(...ray)&&map.solid(glass.x,glass.y,2));
+   approach(side*3);
+   assert.deepEqual(club.doorSlides,[0,0,0,1]);
+   assert(!sensor.ballroomReleased);
   }
   for(let lane=0;lane<3;lane++)for(let step=-2;step<=2;step++){
    const x=glass.x+.5+(glass.w===1?step:lane),y=glass.y+.5+(glass.h===1?step:lane);
