@@ -3426,7 +3426,7 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
    box(c,-w/2,-13,w,26,'#18150ff0');box(c,-w/2,-13,w,2,'#e5b35d');
    label(c,text,0,5,14,'#ffda92');c.restore();
   }
-  for(let j=1;j<Math.min(route.length,10);j++){
+  if(!world.courts)for(let j=1;j<Math.min(route.length,10);j++){
    const q=route[j];if(hidden(q))continue;oval(c,q.x,q.y,.075,.075,j===Math.floor(now/100)%10?'#fff9d8':'#ffc15fa8');
   }
  }

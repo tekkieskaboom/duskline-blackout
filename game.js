@@ -713,7 +713,7 @@ class Game{
    this.batterySeen=alive.some(p=>dist(p,battery)<5&&(this.world.covered(p,battery)
     ?this.world.inPlayerSight(p,p.aim,battery.x,battery.y,this.stage)
     :this.world.canSee(p.x,p.y,battery.x,battery.y,this.stage)));
-   if(this.batterySeen)this.event('notice',battery.x,battery.y,'Working battery spotted. Follow the amber route.');
+   if(this.batterySeen)this.event('notice',battery.x,battery.y,'Working battery spotted. Check the minimap.');
   }
   this.scaleTo(alive.length);
   if(!alive.length&&!all.some(p=>p.connected&&p.boarded)){
