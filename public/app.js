@@ -3599,7 +3599,7 @@ function drawMini(viewer){
    if(tool||item.type==='ammo')box(c,item.x-.52,item.y-.52,1.04,1.04,tool?'#f99afa':'#a8d7ff');
   }
  }
- for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
+ if(!world.courts)for(const q of route)box(c,q.x-.32,q.y-.32,.65,.65,'#ffc061');
  if(!world.courts||((!goal.jump||state.balconySeen)&&(!goal.breaker||state.breakerSeen)&&(state.stage!==0||state.battery)&&(goal!==world.links[0]||state.clubSeen)))oval(c,goal.x,goal.y,1.35,1.35,'#ffb24f');
  for(const z of state.z)if(z[7]!==-1&&!view.entityHidden(z[1],z[2])&&Math.hypot(z[1]-camera.x,z[2]-camera.y)<7)oval(c,z[1],z[2],.56,.56,'#ff5240');
  for(const p of state.players)oval(c,p[2],p[3],1,1,p[0]===myId?'#f6ffff':'#60f0d1');
