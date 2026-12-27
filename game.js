@@ -276,19 +276,24 @@ class Game{
   }
  }
  start(){
-  this.resetWorld();this.phase='playing';
   if(this.world.courts){
-   const {layout,layouts,batteries:sites}=this.world.neighborhood;
-   // A restart must change the crossing, even if other districts repeat.
-   const patterns=this.world.neighborhood.storms.length;
-   const choices=Array.from({length:layouts},(_,i)=>i).filter(i=>layout==null||i%patterns!==layout%patterns);
-   this.world.setRoadblocks(choices[crypto.randomInt(choices.length)]);
+   const {layout,layouts,streets,storms,run}=this.world.neighborhood;
+   const choose=list=>list[crypto.randomInt(list.length)];
+   const next={
+    location:choose(streets.map((_,i)=>i).filter(i=>i!==run?.location)),
+    layout:choose(Array.from({length:layouts},(_,i)=>i).filter(i=>layout==null||i%storms.length!==layout%storms.length)),
+    seed:crypto.randomInt(1,0x100000000)
+   };
+   this.world=W.createWorld(true,undefined,next);
+  }
+  this.resetWorld();this.phase='playing';
+  for(const p of this.players.values()){this.resetPlayer(p);p.shove=0;}
+  if(this.world.courts){
    const {club}=this.world.neighborhood;
    this.loot=this.loot.filter(item=>!this.world.level(item.x));
    for(const options of club.supplies)this.loot.push(this.world.pickups[options[crypto.randomInt(options.length)]]);
-   Object.assign(this.world.goals[0],sites[crypto.randomInt(sites.length)]);
+   this.scatterSurvivors();
   }
-  for(const p of this.players.values()){this.resetPlayer(p);p.shove=0;}
   this.scaleTo(this.fighters().length);
   const locations=[[15,8],[18,5],[17,34],[23,19],[29,9],[40,38],[44,17],[51,24],[55,28],[66,17],[72,10],[17,13],[16,18],[7,20],[11,18],[18,27],[15,35],[9,32],[7,29],[23,22],[27,17],[31,20],[27,34],[32,36],[24,10],[32,6],[36,9],[39,17],[42,23],[38,27],[41,35],[50,27],[53,32],[58,22],[61,17],[65,12],[70,8],[73,14],[65,31],[57,12],[60,30]];
   if(this.world.courts)locations.push([6,49],[11,50],[17,46],[17,59],[5,61],[10,54],[23,50],[31,50],[33,55],[38,48],[40,59],[52,48],[54,56],[60,50],[65,55],[70,48],[79,54],[74,61]);
@@ -301,8 +306,36 @@ class Game{
     [53,70],[69,79],[57,87],[71,97],[78,113],[66,121],[72,125],[55,130]]){
     this.spawn(x+.5,y+.5,y%5===0?2:x%3===0?1:0,false,undefined,undefined,90);
    }
+   const team=[...this.players.values()];
+   this.zombies=this.zombies.filter(z=>team.every(p=>dist(z,p)>6&&this.world.roofAt(z.x,z.y)!==this.world.roofAt(p.x,p.y)));
   }
   this.event('notice',7,8,this.world.courts?'Search buildings and garages for a working car battery.':'Find the security card. Follow the amber route.');
+ }
+ scatterSurvivors(){
+  const w=this.world,site=w.neighborhood,access=w.field(6,8,0);
+  const choose=list=>list[crypto.randomInt(list.length)];
+  const pickable=({x,y})=>access[w.cell(x,y)]>=0;
+  const starts=[];
+  // Spread the team between buildings on the town side of the locked gate.
+  for(const lot of site.lots){
+   if(lot.x>=45||lot.garage)continue;
+   const tiles=[];
+   for(let x=lot.x+1.5;x<lot.x+lot.w-1;x++)for(let y=lot.y+1.5;y<lot.y+lot.h-1;y++){
+    const point={x,y};
+    if(pickable(point)&&Math.abs(y-lot.dy)>1.5&&this.loot.every(o=>dist(o,point)>1.8))tiles.push(point);
+   }
+   if(tiles.length)starts.push({lot,point:choose(tiles)});
+  }
+  const battery=choose(site.batteries.filter(pickable));
+  Object.assign(w.goals[0],battery);
+  const eligible=starts.filter(s=>s.lot!==w.roofAt(battery.x,battery.y)&&dist(battery,s.point)>=12);
+  const assigned=[];
+  for(const p of this.players.values()){
+   const options=eligible.filter(s=>assigned.every(t=>dist(s.point,t.point)>=14));
+   const spawn=choose(options.length?options:eligible.filter(s=>!assigned.includes(s)));
+   Object.assign(p,spawn.point);
+   assigned.push(spawn);
+  }
  }
  fighters(){
   return [...this.players.values()].filter(p=>p.connected&&!p.down&&!p.dead);
@@ -448,7 +481,7 @@ class Game{
   if(this.stage===2){
    for(let i=0;i<this.tier.yard;i++)this.spawn(48.5+i%2,25.5+Math.floor(i/2),1,true);
   }
-  this.event('notice',p.x,p.y,['','Battery secured. Release the town gate.','Road blocked. Cut through the Country Club on Mural Lane.','Engine running. Everyone must board the van.'][this.stage]);
+  this.event('notice',p.x,p.y,['','Battery secured. Release the town gate.','Road blocked. Find the Country Club near '+this.world.neighborhood.streets[this.world.neighborhood.run.location]+'.','Engine running. Everyone must board the van.'][this.stage]);
  }
  nearbyPack(p){
   if(!this.world.courts||p.role===4||!p.connected||p.down||p.dead||p.boarded)return false;
@@ -720,6 +753,6 @@ class Game{
    if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
    if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
   }
-  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,clubPower:this.world.neighborhood?.club.powered,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise)]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};

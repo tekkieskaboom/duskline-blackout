@@ -285,6 +285,8 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  const view=vm.runInContext('roofView',c);
  // Check default daylight and the saved night profile independently.
  const day=vm.runInContext('world',c);
+ assert.deepEqual(day.pickups,room.world.pickups);
+ assert.deepEqual(day.links,room.world.links);
  const fade=vm.runInContext('entitySight',c);
  assert(!day.sightAt(135).daylight&&day.sightAt(19).daylight);
  day.setClubPower(true);

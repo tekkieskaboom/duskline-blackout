@@ -1,6 +1,6 @@
 (function(root,factory){
  const w=factory(false);if(typeof module==='object')module.exports=w;else root.WORLD=w;
-})(globalThis,function createWorld(courts,lighting){
+})(globalThis,function createWorld(courts,lighting,run){
  'use strict';
  const clubWidth=54,clubStart=124;
  const W=courts?clubStart+3*clubWidth:174,H=courts?134:46,tiles=new Uint8Array(W*H),rooms=[],props=[],lights=[];
@@ -72,7 +72,7 @@
   const n=level(p.x);
   if(courts){
    const club=neighborhood.club;
-   if(stage>=2&&(n||p.x<85)){
+   if(stage>=2&&(n||p.x<neighborhood.countyX)){
     if(n===1&&!club.powered)return club.outageKnown?club.restore:club.search;
     if(n===3)return club.powered?club.up:club.breaker;
     if(n===2){
@@ -104,7 +104,12 @@
   rooms.length=props.length=lights.length=links.length=machinery.length=0;
   levels.splice(0,3,{x:0,w:106,name:'CEDAR'});
   // One plan drives pavement, collision, sight lines and the minimap.
-  const site={roads:[],lots:[],water:[],drives:[],entries:[]};
+  // A run describes the shared scenery and loot, never the undiscovered battery.
+  const streets=['Mural Lane','South Loop','Birch North','Birch Market','Birch South'];
+  const location=run?.location??0,dy=[0,40,63,85,100][location],dx=dy?10:0;
+  const countyX=85+dx;
+  const site={roads:[],lots:[],water:[],drives:[],entries:[],run,streets,countyX,dx,dy};
+  levels[0].w+=dx;
   rect(1,1,84,44,4);
   function road(x,y,w,h){
    site.roads.push({x,y,w,h});
@@ -142,9 +147,15 @@
   lot(21,31,11,8,'PIZZA',26,-1);
   lot(56,3,7,8,'112',59);lot(69,2,5,7,'114A',70,1,true);
   // Solid facade and walkable portico. Only the main doors lead inside.
-  site.clubFootprint=[[75,1,10,9],[85,1,4,5]];
+  if(dx){
+   // A small public green occupies the former frontage on Mural Lane.
+   rect(75,2,9,8,5);
+   asset('swings',76,3,4,1);asset('slide',81,4,2,3);
+   asset('bench',77,8,2,1);asset('tree',83,2);
+  }
+  site.clubFootprint=[[75+dx,1+dy,10,9],[85+dx,1+dy,4,5]];
   for(const section of site.clubFootprint)rect(...section,0);
-  rect(75,10,10,3,2);
+  rect(75+dx,10+dy,10,3,2);
   lot(56,19,8,7,'116',59,-1);lot(70,19,11,6,'118',74,-1);
   // Side entrances and attached garages have interior connecting doors.
   for(const a of [[9,6,2,2],[29,6,2,2],[5,23,2,1],[12,34,1,2],[31,34,1,2],[63,22,1,2]])entry(...a,a[3]>1);
@@ -157,24 +168,25 @@
   rect(55,32,9,3,2);rect(64,32,5,2,6);rect(57,29,7,7,6);rect(60,35,2,5,2);
   site.water=site.water.filter(([x,y])=>!tiles[x+y*W]);
   for(const x of [57,63])for(const y of [29,35])asset('post',x,y);
-  for(const [x,y] of [[4,5],[4,19],[10,36],[23,4],[29,35],[57,5],[57,22],[77,21],[83,10]])asset('sofa',x,y,1,2);
+  for(const [x,y] of [[4,5],[4,19],[10,36],[23,4],[29,35],[57,5],[57,22],[77,21],[83+dx,10+dy]])asset('sofa',x,y,1,2);
   for(const [x,y] of [[11,4],[31,4],[70,4]])asset('bench',x,y,2,1);
   for(const [x,y] of [[4,11],[9,30],[23,11],[29,30],[57,12],[73,12],[61,18],[72,18],[81,13]])asset('mail',x,y);
   for(const [x,y] of [[2,12],[13,22],[3,42],[13,38],[21,20],[33,23],[33,37],[41,7],[43,16],[48,6],[48,35],[56,27],[58,38],[66,27],[70,26],[82,27],[63,41],[81,43],[83,20]])asset('tree',x,y);
   for(const [x,y,w,h] of [[15,6,2,4],[9,13,4,2],[16,21,2,4],[4,26,4,2],[22,15,4,2],[36,20,2,4],[41,33,2,4],[23,41,4,2],[52,8,2,4],[50,20,2,4],[56,15,4,2],[65,6,2,4],[72,14,4,2],[51,34,2,4]])asset('sedan',x,y,w,h);
   asset('swings',23,19,4,1);asset('slide',30,20,2,3);
   asset('table',58,31,2,1);asset('table',7,5,2,1);asset('table',24,34,2,1);
-  for(const [x,y] of [[6,8],[17,12],[17,27],[7,34],[7,20],[25,20],[35,8],[40,28],[42,35],[50,28],[53,16],[61,33],[67,13],[80,10]])lights.push({x,y});
-  const zones=[[2,3,12,8,'104 / CEDAR'],[15,2,5,42,'CEDAR AVE'],[2,18,11,6,'LAUNDRY'],[3,31,10,9,'GUARD OFFICE'],[34,2,10,10,'POWER COURT'],[22,18,12,6,'PLAYGROUND'],[21,31,11,8,'PIZZA SHOP'],[36,20,9,19,'CAR PARK'],[47,1,9,44,'MARKET ST'],[56,14,28,4,'MURAL LANE'],[75,1,10,12,'COUNTRY CLUB'],[57,29,7,7,'LAKE GAZEBO'],[21,2,13,8,'108 / CEDAR'],[56,3,7,8,'112 / MARKET'],[69,3,5,8,'114 / GARAGE'],[56,19,8,7,'116 / MURAL'],[70,19,11,6,'118 / MURAL']];
+  for(const [x,y] of [[6,8],[17,12],[17,27],[7,34],[7,20],[25,20],[35,8],[40,28],[42,35],[50,28],[53,16],[61,33],[67,13],[80+dx,10+dy]])lights.push({x,y});
+  const zones=[[2,3,12,8,'104 / CEDAR'],[15,2,5,42,'CEDAR AVE'],[2,18,11,6,'LAUNDRY'],[3,31,10,9,'GUARD OFFICE'],[34,2,10,10,'POWER COURT'],[22,18,12,6,'PLAYGROUND'],[21,31,11,8,'PIZZA SHOP'],[36,20,9,19,'CAR PARK'],[47,1,9,44,'MARKET ST'],[56,14,28,4,'MURAL LANE'],[75+dx,1+dy,10,12,'COUNTRY CLUB'],[57,29,7,7,'LAKE GAZEBO'],[21,2,13,8,'108 / CEDAR'],[56,3,7,8,'112 / MARKET'],[69,3,5,8,'114 / GARAGE'],[56,19,8,7,'116 / MURAL'],[70,19,11,6,'118 / MURAL']];
   for(const [x,y,w,h,name] of zones)rooms.push({x,y,w,h,name});
-  // Mural Lane continues past the town boundary to a roadside repair shop.
-  rect(85,6,20,17,4);road(83,14,22,4);rect(105,13,1,6,0);
-  // The scenic stretch beyond the county line stays outside collision and navigation.
-  site.outbound={x:105,y:14,length:16};
-  lot(89,6,14,8,'AUTO SHOP',90,1,true);
-  asset('van',95,8,2,4);asset('bench',90,7,2,1);asset('bench',100,7,2,1);
-  lights.push({x:96,y:10},{x:87,y:16});
-  rooms.push({x:89,y:6,w:14,h:8,name:'COUNTY AUTO'},{x:85,y:6,w:20,h:17,name:'COUNTY ROAD'});
+  // Keep the balcony, dumpster and County Auto on one continuous road.
+  if(dx)rect(85,dy+10,10,13,4);
+  rect(countyX,dy+6,20,17,4);
+  road(83,dy+14,22+dx,4);rect(105+dx,dy+13,1,6,0);
+  site.outbound={x:105+dx,y:14+dy,length:16};
+  lot(89+dx,6+dy,14,8,'AUTO SHOP',90+dx,1,true);
+  asset('van',95+dx,8+dy,2,4);asset('bench',90+dx,7+dy,2,1);asset('bench',100+dx,7+dy,2,1);
+  lights.push({x:96+dx,y:10+dy},{x:87+dx,y:16+dy});
+  rooms.push({x:89+dx,y:6+dy,w:14,h:8,name:'COUNTY AUTO'},{x:countyX,y:6+dy,w:20,h:17,name:'COUNTY ROAD'});
   // South loop. Keep the town fence continuous through the new blocks.
   rect(1,45,84,20,4);rect(45,45,2,20,0);
   for(const a of [[15,44,5,18],[36,44,5,18],[2,53,39,4],[16,60,24,3],
@@ -284,8 +296,8 @@
    ['nailgun',[[32,71],[32,122],[67,109]]],['shotgun',[[24,98],[72,73]]],['rifle',[[16,111],[73,109]]]
   ])for(const [x,y] of sites)pickups.push({id:pickups.length,x:x+.5,y:y+.5,type});
   // The county line has no walkable shoulder. Keep sight open over the barricades.
-  site.closure=[[85,6,1,6],[85,12,1,6],[85,18,1,5]];
-  for(let y=6;y<23;y++)obstacles[y*W+85]=LOW_COVER;
+  site.closure=[[countyX,6+dy,1,6],[countyX,12+dy,1,6],[countyX,18+dy,1,5]];
+  for(let y=6+dy;y<23+dy;y++)obstacles[y*W+countyX]=LOW_COVER;
   site.club={interiors:[],doors:[],fixtures:[],supplies:[],guards:[],exits:[]};
   const club=site.club;
   function floor(name,guards){
@@ -524,7 +536,7 @@
    for(const [i,j,a,d,action] of [[x,y,tx,ty,title],[tx,ty,x,y,back]])
     links.push({x:i+.5,y:j+.5,tx:a+.5,ty:d+.5,min:2,stairs,action,title:action,location:action});
   }
-  passagePair(79,10,g+11,41,'Enter Country Club','Return to Cedar Courts');
+  passagePair(79+dx,10+dy,g+11,41,'Enter Country Club','Return to Cedar Courts');
   passagePair(g+10,54,u+6,40,'Up to the west gallery','Down to the Grand Atrium',true);
   passagePair(u+47,37,b+8,40,'Take service stairs to B1','Return to 2F landing',true);
   // Guard the back and both sides. Leave a three-tile opening facing south.
@@ -551,7 +563,7 @@
   obstacles[(b+27)+42*W]=1; // Raised switch cabinet just behind the interaction point.
   // The filled center is a walkable landing. High sides and the back rim
   // keep the survivor on the pile until they step off the street-facing lip.
-  site.dumpster={x:87.5,y:7.5};
+  site.dumpster={x:87.5+dx,y:7.5+dy};
   for(const [dx,dy] of [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0]]){
    const {x,y}=site.dumpster;
    obstacles[Math.floor(y+dy)*W+Math.floor(x+dx)]=LOW_COVER;
@@ -562,8 +574,8 @@
   goals.splice(0,5,
    {...site.batteries[0],title:'Find a working car battery',location:'Search buildings and garages',action:'Take car battery'},
    {x:43.5,y:28.5,title:'Open the town gate',location:'Car park',action:'Release gate'},
-   {x:95.5,y:7.5,title:'Install the battery',location:'County Auto · beyond town',action:'Install battery'},
-   {x:94.5,y:10.5,title:'Board the van',location:'County Auto',action:'Enter van'});
+   {x:95.5+dx,y:7.5+dy,title:'Install the battery',location:'County Auto · beyond town',action:'Install battery'},
+   {x:94.5+dx,y:10.5+dy,title:'Board the van',location:'County Auto',action:'Enter van'});
  }
  function solid(x,y,stage=0){return terrain(x,y,stage)||!!obstacles[cell(x,y)];}
  function terrain(x,y,stage=0){
@@ -628,7 +640,15 @@
   n.barriers=n.zones.map((zone,i)=>zone[Math.floor(id/3**i)%3]);
   const storm=n.storms[id%n.storms.length];
   n.barriers.push(storm.barrier);
-  n.fallen=storm.trees;
+  // Additional detours span the long north-south avenues, leaving alternate streets open.
+  const south=[
+   [[14,73,7,1],[35,85,7,1],[14,98,7,1]],
+   [[35,119,7,1],[23,103,1,4],[24,116,4,1]],
+   [[49,68,7,1],[49,94,7,1],[49,109,7,1]],
+   [[77,74,7,1],[77,94,7,1],[77,112,7,1]]
+  ].map((choices,i)=>choices[Math.floor(id/3**i)%3]);
+  n.barriers.push(south[0],south[3]);
+  n.fallen=[...storm.trees,south[1],south[2]];
   for(const b of [...n.barriers,...n.fallen])mark(b,LOW_COVER);
   cache.clear();
  }
@@ -765,6 +785,59 @@
    if(d<range&&!covered(p,item)&&!crossesWall(p.x,p.y,item.x,item.y,stage)){best=item;range=d;}
   }
   return best;
+ }
+ // Use identical tile choices on the host and on each client, including reconnects.
+ if(courts&&run){
+  setRoadblocks(run.layout);
+  let seed=run.seed;
+  function pick(length){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   return Math.floor(seed/4294967296*length);
+  }
+  const reserved=[...links,...goals,...neighborhood.batteries];
+  const outdoor=pickups.filter(o=>!level(o.x));
+  function choose(item,spots){
+   const i=pick(spots.length),spot=spots[i];
+   if(!spot)throw Error('No free pickup location for '+item.id);
+   Object.assign(item,spot);
+   reserved.push(spot);
+  }
+  function clear(x,y){
+   return !blocked(x,y,.3,2)&&reserved.every(o=>Math.abs(o.x-x)>=2||Math.abs(o.y-y)>=2);
+  }
+  // Keep a mix of supplies in each district, with a bias toward searching interiors.
+  const pools=new Map();
+  for(const item of outdoor){
+   const shop=item.x>=85,left=item.x<45;
+   const key=shop?'shop':(left?'west':'east')+Math.floor(item.y/33);
+   if(!pools.has(key)){
+    const homes=[],outside=[],start=shop?neighborhood.dy+7:Math.floor(item.y/33)*33;
+    for(let j=start;j<start+(shop?6:33);j++){
+     for(let i=shop?neighborhood.countyX+5:left?2:48;i<(shop?neighborhood.countyX+17:left?44:84);i++){
+      const x=i+.5,y=j+.5;
+      if(!clear(x,y)||neighborhood.entries.some(e=>x>e.x-1&&x<e.x+e.w+1&&y>e.y-1&&y<e.y+e.h+1))continue;
+      const roof=roofAt(x,y);
+      if(roof)homes.push({x,y});
+      else if(!shop&&tiles[cell(x,y)]!==3)outside.push({x,y});
+     }
+    }
+    pools.set(key,{homes,outside});
+   }
+   const {homes,outside}=pools.get(key);
+   const indoor=shop||pick(4)!==0;
+   const free=({x,y})=>clear(x,y);
+   const preferred=(indoor?homes:outside).filter(free);
+   choose(item,preferred.length?preferred:(indoor?outside:homes).filter(free));
+  }
+  const guards=neighborhood.club.guards.flat();
+  for(const ids of neighborhood.club.supplies){
+   const r=roofAt(pickups[ids[0]].x,pickups[ids[0]].y);
+   const options=[];
+   for(let y=r.y+1.5;y<r.y+r.h-1;y++)for(let x=r.x+1.5;x<r.x+r.w-1;x++){
+    if(clear(x,y)&&!guards.some(([i,j])=>x===i&&y===j))options.push({x,y});
+   }
+   for(const id of ids)choose(pickups[id],options.filter(({x,y})=>clear(x,y)));
+  }
  }
  return {setClubPower,activeLink,sightAt,roofAt,covered,sightCone,inPlayerSight,pack,createWorld,setRoadblocks,courts,neighborhood,outroDuration:8,introDuration:18,levels,level,machinery,links,objective,passage,nearestPickup,dialogue,cast,terrain,roll,W,H,tiles,props,lights,rooms,goals,pickups,solid,blocked,move,ray,sightRay,canSee,crossesWall,cell,field,route,roomAt,safe};
 });

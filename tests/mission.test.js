@@ -21,10 +21,12 @@ for(const courts of [false,true]){
 const game=new Game(),p=game.join('Solo','').p;
 game.lobbyAction(p,{type:'choose',role:3});
 game.lobbyAction(p,{type:'mission',courts});
+game.start();
 const W=game.world;
 if(courts){
  const access=connectedAreas(W,4);
- assert.equal(W.field(p.x,p.y,1)[W.cell(95,7)],-1);
+ W.setClubPower(false);
+ assert.equal(W.field(p.x,p.y,1)[W.cell(W.goals[2].x,W.goals[2].y)],-1);
  for(const {x,y} of W.pickups)assert(access[W.cell(x,y)]>=0);
  for(const {door,dy,dw} of W.neighborhood.lots){
   for(let x=door;x<door+dw;x++)assert(access[W.cell(x,dy)]>=0);
@@ -42,11 +44,10 @@ if(courts){
   if(!W.solid(x,y,4))assert(access[W.cell(x,y)]>=0,'Unreachable lot '+x+','+y);
  }
 }
-game.start();
 const range=z=>Math.hypot(z.x-p.x,z.y-p.y);
-let stage=-1;
-// Allow the longer meeting-suite detour and the ballroom fight.
-const limit=courts?300:230;
+let stage=-1,supply;
+// Allow the full cross-town battery search and a southern club entrance.
+const limit=courts?420:230;
 for(let i=0;i<30*limit&&game.phase==='playing';i++){
  if(stage!==game.stage){
   stage=game.stage;console.log('Stage',stage,'at',Math.floor(game.elapsed),'s',p.hp,'HP',game.kills,'kills');
@@ -54,14 +55,16 @@ for(let i=0;i<30*limit&&game.phase==='playing';i++){
  let goal=W.objective(p,stage);
  if(!courts&&stage===1&&!W.level(p.x)&&game.loot.some(o=>o.type==='shotgun'))goal=W.pickups[2];
  if(!courts&&stage===2&&!W.level(p.x)&&game.loot.some(o=>o.type==='ammo'&&o.id===6))goal=W.pickups[6];
- const supply=game.loot.find(o=>o.type==='ammo'&&W.level(o.x)===W.level(p.x)&&range(o)<5&&!game.wall(p,o));
+ // Finish a short detour even when rounding a door briefly hides the pickup.
+ if(!supply||!game.loot.includes(supply)||W.level(supply.x)!==W.level(p.x)||range(supply)>8)
+  supply=p.reserve<75&&game.loot.find(o=>o.type==='ammo'&&W.level(o.x)===W.level(p.x)&&range(o)<5&&!W.covered(p,o)&&!game.wall(p,o));
  if(supply&&p.reserve<75&&(courts||stage!==3))goal=supply;
  const next=W.route(p,goal,stage,1)[0]||goal;
  const enemies=game.zombies.filter(z=>range(z)<9&&!game.wall(p,z)).sort((a,b)=>range(a)-range(b));
  const enemy=enemies[0],d=enemy?range(enemy):99;
  const theta=Math.atan2(next.y-p.y,next.x-p.x);
  const aim=enemy?Math.atan2(enemy.y-p.y,enemy.x-p.x):theta;
- const walking=(courts||stage!==3)&&d>3&&range(goal)>1;
+ const walking=(courts||stage!==3)&&d>3&&range(goal)>(supply===goal?.45:1);
  if(enemy&&!p.special&&(enemies.length>=3||enemy.type===2))game.lobbyAction(p,{type:'special'});
  if(d<2&&!p.shove)game.lobbyAction(p,{type:'shove'});
  if(p.hp<60&&p.meds)game.lobbyAction(p,{type:'heal'});
@@ -242,7 +245,7 @@ assert(game.kills>10);
  }
  assert.equal(room.zombies.length,count);
  use(b,map.goals[3]);assert.equal(room.phase,'cutscene');
- room.start();assert(!club.powered);assert(club.powerDoors.every(d=>map.solid(d.x,d.y,2)));
+ room.start();assert(!room.world.neighborhood.club.powered);assert(room.world.neighborhood.club.powerDoors.every(d=>room.world.solid(d.x,d.y,2)));
  assert.equal(room.frame(a).alarmAge,null);assert(!room.frame(a).outageKnown);
  console.log('PASS: split squad, shared provisions, return doors and late boarding.');
 }
@@ -413,6 +416,52 @@ console.log('PASS: directional shove stops at walls and leaves rear enemies alon
  assert.deepEqual(site.barriers,room.world.neighborhood.barriers);
  console.log('PASS: all',site.layouts,'roadblock layouts and session changes.');
 }
+
+// Host and reconnecting clients agree on all positions without sending the hidden goal.
+{
+ const game=new Game(),team=Array.from({length:5},(_,i)=>game.join('Resident '+i,'').p);
+ game.lobbyAction(team[0],{type:'mission',courts:true});
+ let previous;
+ for(let i=0;i<6;i++){
+  game.start();
+  const w=game.world,frame=game.frame(team[0]),battery=w.goals[0];
+  const copy=W.createWorld(true,undefined,JSON.parse(JSON.stringify(frame.run)));
+  assert.deepEqual(copy.pickups,w.pickups);
+  assert.deepEqual(copy.links,w.links);
+  assert.deepEqual(copy.goals.slice(1),w.goals.slice(1));
+  assert.equal(frame.battery,null);
+  if(previous){
+   assert.notEqual(frame.run.location,previous.neighborhood.run.location);
+   for(const type of ['ammo','med','nailgun','shotgun','rifle'])
+    assert(w.pickups.some(o=>o.type===type&&(o.x!==previous.pickups[o.id].x||o.y!==previous.pickups[o.id].y)));
+  }
+  previous=w;
+  const access=w.field(battery.x,battery.y,0);
+  assert.equal(new Set(team.map(p=>w.roofAt(p.x,p.y))).size,5);
+  for(const p of team){
+   assert(access[w.cell(p.x,p.y)]>=0);
+   assert.notEqual(w.roofAt(p.x,p.y),w.roofAt(battery.x,battery.y));
+   assert(Math.hypot(p.x-battery.x,p.y-battery.y)>=12);
+   assert(game.zombies.every(z=>Math.hypot(p.x-z.x,p.y-z.y)>6));
+  }
+  assert.equal(new Set(game.loot.map(p=>w.cell(p.x,p.y))).size,game.loot.length);
+  const reached=connectedAreas(w,2);
+  for(const item of game.loot)assert(reached[w.cell(item.x,item.y)]>=0&&!w.blocked(item.x,item.y,.27,2));
+ }
+}
+for(let location=0;location<5;location++){
+ const map=W.createWorld(true,undefined,{layout:0,location,seed:413+location});
+ const door=map.links[0],exit=map.neighborhood.dumpster,auto=map.goals[2];
+ for(let i=0;i<map.neighborhood.layouts;i++){
+  map.setRoadblocks(i);
+  const fromGate=map.field(43,28,2);
+  assert(fromGate[map.cell(door.x,door.y)]>=0);
+  assert(fromGate[map.cell(auto.x,auto.y)]<0);
+  assert(map.field(exit.x,exit.y,2)[map.cell(auto.x,auto.y)]>=0);
+  assert(map.field(6,8,0)[map.cell(door.x,door.y)]<0);
+ }
+}
+console.log('PASS: shared loot, split starts, battery separation and all 405 club and street combinations.');
 
 // Each open ballroom threshold has its own four-tile approach.
 for(let i=0;i<3;i++){

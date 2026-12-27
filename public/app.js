@@ -205,6 +205,11 @@ function handle(m){
   $('hospital-brief').hidden=m.courts;$('courts-brief').hidden=!m.courts;
   $('comic').dataset.courts=String(m.courts);$('skyline').hidden=!m.courts;
  }
+ const current=world.neighborhood?.run;
+ if(world.courts&&m.run&&(current?.seed!==m.run.seed||current?.location!==m.run.location||current?.layout!==m.run.layout)){
+  world=WORLD.createWorld(true,undefined,m.run);
+  floors=[];stationaryKey='';route=[];lastMini=0;
+ }
  if(world.courts&&m.layout!=null&&world.neighborhood.layout!==m.layout){
   world.setRoadblocks(m.layout);
   floors=[];stationaryKey='';route=[];
@@ -1240,7 +1245,8 @@ function paintCourts(c,rnd){
  for(let i=0;i<55;i++)fill(71+rnd()*4,28+rnd()*12,.2+rnd(),.055,'#ffcf804d');
  // Fences mark the property line and the two sides of the street gate.
  for(const x of [1,45.5,84.8])for(let y=1;y<world.H-1;y++){
-  if((x===45.5&&y>=27&&y<31)||(x===84.8&&y>=14&&y<18))continue;
+  if(x===45.5&&y>=27&&y<31)continue;
+  if(x===84.8&&(site.dx?y>=site.dy+1&&y<site.dy+23:y>=14&&y<18))continue;
   fill(x,y,.44,1.01,'#10151c50');
   fill(x-.18,y,.34,1.01,clubGradient(c,x-.18,y,x+.15,y,'#ddb47b','#855937','#392921'));
   for(const dy of [.12,.45,.78])fill(x-.1,y+dy,.24,.028,'#2e292788');
@@ -1249,7 +1255,7 @@ function paintCourts(c,rnd){
    dot(x-.03,y+.12,.046,.046,'#715343');
   }
  }
- plaque('COUNTY AUTO  /  SERVICE',96,5.5,14,1.08,24,'#b05032','#63211f');
+ plaque('COUNTY AUTO  /  SERVICE',96+site.dx,5.5+site.dy,14,1.08,24,'#b05032','#63211f');
  for(const l of site.lots)streetBuilding(c,l,tile,plaque);
  // Frame the actual collision openings, including shared walls and back doors.
  for(const {x,y,w,h,side} of site.entries){
@@ -1311,6 +1317,7 @@ function paintCourts(c,rnd){
   fill(-.33,-2.35,.13,1.76,'#f6f1dad6');c.restore();
   outdoorProp(c,{x,y,kind:'stop'});
  }
+ c.save();c.translate(site.dx,site.dy);
  // Hipped tile roof with a recessed portico and a raised central pediment.
  fill(75,1,10,9,'#291e20');
  const roofSlope=(a,b,d,e,color)=>{
@@ -1378,7 +1385,7 @@ function paintCourts(c,rnd){
  }
  cornice(84.78,1.07,4.25);
  plaque('202',87.33,1.61,1.17,.42,12,'#305253','#102f31');
- const gap=site.dumpster.x;
+ const gap=site.dumpster.x-site.dx;
  for(let j=0;j<5;j++){
   const y=2.91+j*.19;
   fill(84.92,y,4.13,.2,grad(0,y,0,y+.2,'#e9bb7a','#a76b3b','#653c29'));
@@ -1437,6 +1444,7 @@ function paintCourts(c,rnd){
  for(let j=0;j<3;j++)poly('#ffe1a5',[79.64,2.61+j*.16],[79.38-j*.05,3.05+j*.16],[79.9+j*.05,3.05+j*.16]);
  plaque('CEDAR COUNTRY CLUB',79.79,6.81,7.78,.88,23,'#365655','#0d2428');
  clubSign(c,'MAIN ENTRANCE',79.5,12.12,13,'#b6ffe1');
+ c.restore();
  for(const o of world.links)if(!world.level(o.x))clubDoor(c,o);
  filledDumpster(c,site.dumpster);
  for(const [x,y,w,h] of [...site.barriers,...site.closure]){
@@ -1470,6 +1478,7 @@ function paintCourts(c,rnd){
   }
   c.restore();
  }
+ c.save();c.translate(site.dx,site.dy);
  // The county-side verge sits clear of the closure and the garage doors.
  for(const u of [88.1,95.3]){
   stroke(u,20.94,u+.63,21.56,'#0f172165',.26);
@@ -1479,6 +1488,7 @@ function paintCourts(c,rnd){
  plaque('LEAVING CEDAR COURTS  >',91.7,19.63,9.4,1.44,22,'#206352','#0a3d3b');
  c.strokeStyle='#fff4bf';c.lineWidth=.043;c.strokeRect(87.09,19,9.22,1.23);
  plaque('ROAD CLOSED',85.5,15.8,3.4,.8,15,'#694626','#231c1b');
+ c.restore();
  for(const o of world.props){
   if(o.paint||o.kind==='van'){streetVehicle(c,o);continue;}
   outdoorProp(c,o,rnd);
@@ -3085,8 +3095,8 @@ function arena(c,width,height,cam,zoom,m,people,enemies,now,preview=false,viewer
  if(!preview){
   const g=goal||world.goals[stage],power=world.goals[1];
   if(world.courts&&stage===3&&nearby(world.goals[3])){
-   for(const u of [95.22,96.46])glow(c,u,7.69,1.7,'#fff59acc');
-   box(c,94.95,9.4,.15,1.4,'#6bffbb');
+   for(const u of [95.22,96.46])glow(c,u+world.neighborhood.dx,7.69+world.neighborhood.dy,1.7,'#fff59acc');
+   box(c,94.95+world.neighborhood.dx,9.4+world.neighborhood.dy,.15,1.4,'#6bffbb');
   }
   if(!world.courts&&nearby(power)){
    c.save();c.translate(power.x,power.y-1.5);
