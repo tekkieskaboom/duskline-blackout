@@ -315,7 +315,10 @@ function processEvents(m){
   if(e.id<=lastEvent)continue;
   lastEvent=e.id;
   if(m.elapsed-e.time>1.2)continue;
-  const dx=e.x-camera.x,dy=e.y-camera.y,d=world.level(e.x)===world.level(camera.x)?Math.hypot(dx,dy):Infinity;
+  // The same entrance has separate street and foyer coordinates.
+  const floor=world.level(camera.x);
+  const source=e.type==='clubEntry'&&floor===0?world.neighborhood.club.forward[0]:e;
+  const dx=source.x-camera.x,dy=source.y-camera.y,d=world.level(source.x)===floor?Math.hypot(dx,dy):Infinity;
   if(e.recipient&&e.recipient!==myId)continue;
   if(e.text&&(e.type==='notice'||e.type==='loot'&&d<3))notify(e.text);
   const enemy=zVisual.get(e.enemy),person=playerVisual.get(e.actor);
@@ -342,7 +345,7 @@ function processEvents(m){
   const ownHit=e.type==='bite'&&e.actor===myId;
   const sound=e.type==='ability'?['heal','bash','loot','repair','shortCircuit'][e.role]:e.type;
   audio.effect(sound,e.gun??e.role??e.kind,ownHit?0:d,ownHit?0:dx/9);
-  if(e.type==='stairsUp'||e.type==='stairsDown'||e.type==='balconyJump'||e.type==='doorOpen'||e.type==='doorClose')continue;
+  if(e.type==='clubEntry'||e.type==='stairsUp'||e.type==='stairsDown'||e.type==='balconyJump'||e.type==='doorOpen'||e.type==='doorClose')continue;
   if(e.type!=='reload'&&e.type!=='heal')fx.push(Object.assign(e,{created:now}));
  }
 }

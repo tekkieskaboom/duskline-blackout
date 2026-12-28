@@ -501,7 +501,10 @@ class Game{
  }
  enterFloor(p,link){
   if(this.pending.some(e=>e.p===p))return;
-  if(link===this.world.neighborhood?.club.forward[0])this.clubSeen=true;
+  if(link===this.world.neighborhood?.club.forward[0]){
+   this.clubSeen=true;
+   this.event('clubEntry',link.tx,link.ty);
+  }
   if(link.breaker){
    this.world.setClubPower(true);
    this.alarmAt=this.elapsed;

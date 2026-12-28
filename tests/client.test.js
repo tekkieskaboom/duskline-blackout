@@ -486,9 +486,10 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(room.zombies.every(z=>!z.uniform));
  room.stage=2;
  const missionClub=room.world.neighborhood.club;
- const gameAudio=vm.runInContext('audio',c),effect=gameAudio.effect,landings=[],stairSounds=[];
+ const gameAudio=vm.runInContext('audio',c),effect=gameAudio.effect,landings=[],stairSounds=[],entries=[];
  gameAudio.effect=(type,kind,d,pan)=>{
   if(type==='stairsUp'||type==='stairsDown')stairSounds.push(type);
+  else if(type==='clubEntry')entries.push(d);
   else if(type==='balconyJump')landings.push(d);
   else effect(type,kind,d,pan);
  };
@@ -581,6 +582,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   assert.equal(vm.runInContext('passageFade',c),null);
   if(link===missionClub.forward[0]){
    assert.equal(get('objective').textContent,'Find an exit');
+   assert.deepEqual(entries,[0]);
    // Walk back outside and enter again through the same door.
    for(const floor of [0,1]){
     now+=600;host.interact=0;
@@ -588,6 +590,13 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
     receive(room.frame(host));
     vm.runInContext('draw(performance.now()+100)',c);
     assert.equal(vm.runInContext('world.level(camera.x)',c),floor);
+    if(floor===0){
+     assert.deepEqual(entries,[0]); // Returning outdoors is silent.
+     room.event('clubEntry',link.tx,link.ty);
+     receive(room.frame(host)); // Hear another player enter from outside.
+    }
+    receive(room.frame(host));
+    assert.deepEqual(entries,floor===0?[0,0]:[0,0,0]);
     assert.equal(vm.runInContext('passageFade.motion',c),false);
     vm.runInContext('draw(passageFade.start+450)',c);
     assert.equal(vm.runInContext('passageFade',c),null);
