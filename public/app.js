@@ -309,6 +309,7 @@ for(const [key,id,label] of [['music','music','MUSIC'],['sfx','sound','SFX']]){
  sync();
 }
 $('help').onclick=()=>{toggleAtlas(false);$('controls').hidden=false;clearInput();};$('close-help').onclick=()=>{$('controls').hidden=true;view.focus();};
+const audioOnlyEvents=new Set(['clubBreaker','clubEntry','stairsUp','stairsDown','balconyJump','doorOpen','doorClose']);
 function processEvents(m){
  const now=performance.now();
  for(const e of m.events){
@@ -345,7 +346,7 @@ function processEvents(m){
   const ownHit=e.type==='bite'&&e.actor===myId;
   const sound=e.type==='ability'?['heal','bash','loot','repair','shortCircuit'][e.role]:e.type;
   audio.effect(sound,e.gun??e.role??e.kind,ownHit?0:d,ownHit?0:dx/9);
-  if(e.type==='clubEntry'||e.type==='stairsUp'||e.type==='stairsDown'||e.type==='balconyJump'||e.type==='doorOpen'||e.type==='doorClose')continue;
+  if(audioOnlyEvents.has(e.type))continue;
   if(e.type!=='reload'&&e.type!=='heal')fx.push(Object.assign(e,{created:now}));
  }
 }

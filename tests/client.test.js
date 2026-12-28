@@ -486,9 +486,10 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(room.zombies.every(z=>!z.uniform));
  room.stage=2;
  const missionClub=room.world.neighborhood.club;
- const gameAudio=vm.runInContext('audio',c),effect=gameAudio.effect,landings=[],stairSounds=[],entries=[];
+ const gameAudio=vm.runInContext('audio',c),effect=gameAudio.effect,landings=[],stairSounds=[],entries=[],breakerSounds=[];
  gameAudio.effect=(type,kind,d,pan)=>{
   if(type==='stairsUp'||type==='stairsDown')stairSounds.push(type);
+  else if(type==='clubBreaker'||type==='repair')breakerSounds.push([type,d]);
   else if(type==='clubEntry')entries.push(d);
   else if(type==='balconyJump')landings.push(d);
   else effect(type,kind,d,pan);
@@ -503,6 +504,8 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   now+=600; // Advance beyond the previous simulated landing.
   Object.assign(host,{x:link.x,y:link.y,interact:0});
   receive(room.frame(host));
+  // The test teleports across B1. Move the listener with the player.
+  if(link.breaker)Object.assign(vm.runInContext('camera',c),{x:host.x,y:host.y});
   vm.runInContext('draw(performance.now())',c);
   assert.equal(get('objective').textContent,link===missionClub.forward[1]?'Find an exit':link.title);
   assert(get('prompt').textContent.includes(link.jump?'Jump!':link.action.toUpperCase()));
@@ -510,6 +513,10 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
   receive(room.frame(host));
   vm.runInContext('draw(performance.now()+100);drawMini()',c);
   assert.equal(vm.runInContext('world.level(camera.x)',c),room.world.level(link.breaker?link.x:link.tx));
+  if(link.breaker){
+   receive(room.frame(host)); // A repeated snapshot must not replay the switch.
+   assert.deepEqual(breakerSounds,[['clubBreaker',0]]);
+  }
   if(link===missionClub.up){
    const localWorld=vm.runInContext('world',c),[west,north,east,glass]=localWorld.neighborhood.club.powerDoors;
    const closed=d=>localWorld.solid(d.x+.5,d.y+.5,2);

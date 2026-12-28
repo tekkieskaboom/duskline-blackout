@@ -54,7 +54,7 @@ const {EventEmitter}=require('node:events');
   assert.equal((await fetch(url+'/__dusk-health-0123456789abcdef01234567')).status,200);
   await assert.rejects(client('Before verification'));
   verified=true;
-  for(const asset of ['/','/style.css','/ward.jpg','/mercy.jpg','/portraits.png','/cedar-portraits.png','/app.js','/world.js','/audio.js','/doorOpen.wav','/doorClose.wav','/balconyJump.wav','/stairsUp.wav','/stairsDown.wav','/clubEntry.wav'])assert.equal((await fetch(url+asset)).status,200);
+  for(const asset of ['/','/style.css','/ward.jpg','/mercy.jpg','/portraits.png','/cedar-portraits.png','/app.js','/world.js','/audio.js','/doorOpen.wav','/doorClose.wav','/balconyJump.wav','/stairsUp.wav','/stairsDown.wav','/clubEntry.wav','/clubBreaker.wav'])assert.equal((await fetch(url+asset)).status,200);
   assert.equal((await fetch(url+'/__dusk-health-0123456789abcdef01234567')).status,200);
   assert.equal((await fetch(url+'/server.js')).status,404);
   const bad=await client('bad','NO');assert.equal(bad.answer.type,'error');bad.socket.close();

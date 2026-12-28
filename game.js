@@ -509,7 +509,7 @@ class Game{
    this.world.setClubPower(true);
    this.alarmAt=this.elapsed;
    this.updateClubDoors(this.fighters());
-   this.event('repair',p.x,p.y);
+   this.event('clubBreaker',link.x,link.y);
    this.event('notice',p.x,p.y,'Power restored. Approach the automatic ballroom doors. Search the 2F guest rooms for a balcony.');
    return;
   }
