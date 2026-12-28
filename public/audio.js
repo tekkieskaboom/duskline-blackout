@@ -363,6 +363,7 @@ window.DuskAudio=(()=>{
   const thud=(f=144,vol=.4,len=.24)=>note(out,t,f,len,vol,'sine',36);
   const click=(delay,f,amp)=>{dust(out,t+delay,.085,amp,3400,900);note(out,t+delay,f,.115,amp*.25,'triangle',f*.89);};
   switch(type){
+   case 'gateOpen':
    case 'clubBreaker':
    case 'clubEntry':
    case 'stairsUp':
@@ -463,6 +464,7 @@ window.DuskAudio=(()=>{
    const changed=area!==location;
    area=location;mission=stage;night=stage>=3;
    if(!changed)return;
+   if(location==='courts')loadEffect('gateOpen');
    if(location)loadEffect('clubEntry');
    if(location==='club'||location==='swarm'){
     for(const cue of ['clubBreaker','doorOpen','doorClose','balconyJump','stairsUp','stairsDown'])loadEffect(cue);

@@ -309,7 +309,7 @@ for(const [key,id,label] of [['music','music','MUSIC'],['sfx','sound','SFX']]){
  sync();
 }
 $('help').onclick=()=>{toggleAtlas(false);$('controls').hidden=false;clearInput();};$('close-help').onclick=()=>{$('controls').hidden=true;view.focus();};
-const audioOnlyEvents=new Set(['clubBreaker','clubEntry','stairsUp','stairsDown','balconyJump','doorOpen','doorClose']);
+const audioOnlyEvents=new Set(['gateOpen','clubBreaker','clubEntry','stairsUp','stairsDown','balconyJump','doorOpen','doorClose']);
 function processEvents(m){
  const now=performance.now();
  for(const e of m.events){

@@ -159,6 +159,9 @@ assert(game.kills>10);
  }
  assert(!map.passage(map.links[0],1));
  use(a,map.goals[0]);use(a,map.goals[1]);
+ const cues=room.frame(b).events.filter(e=>e.type==='gateOpen'||e.type==='repair');
+ assert.deepEqual(cues.map(e=>e.type),['repair','gateOpen']);
+ assert.deepEqual([cues[1].x,cues[1].y],[map.goals[1].x,map.goals[1].y]);
  assert(!room.frame(b).clubPower);
  assert(!map.passage(club.jump,2));
  assert(map.solid(club.glass.x,club.glass.y,2));

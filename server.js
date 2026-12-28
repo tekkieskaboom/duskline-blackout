@@ -11,6 +11,7 @@ const publicFiles=new Map([
   ['/mercy.jpg',['mercy.jpg','image/jpeg']],
   ['/figures.js',['figures.js','text/javascript; charset=utf-8']],
   ['/stairsUp.wav',['stairsUp.wav','audio/wav']],['/stairsDown.wav',['stairsDown.wav','audio/wav']],
+  ['/gateOpen.wav',['gateOpen.wav','audio/wav']],
   ['/clubBreaker.wav',['clubBreaker.wav','audio/wav']],
   ['/clubEntry.wav',['clubEntry.wav','audio/wav']],
   ['/balconyJump.wav',['balconyJump.wav','audio/wav']],

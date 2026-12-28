@@ -555,7 +555,7 @@ class Game{
  }
  courtsAction(p){
   const goal=this.world.goals[this.stage];
-  this.event('repair',goal.x,goal.y);
+  this.event(this.stage===1?'gateOpen':'repair',goal.x,goal.y);
   if(this.stage===3){
    p.boarded=true;p.sprinting=false;p.x=goal.x;p.y=goal.y;
    if(!this.checkVan())this.event('notice',p.x,p.y,p.name+' boarded. Waiting for the squad.');
