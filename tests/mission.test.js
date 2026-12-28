@@ -54,7 +54,6 @@ for(let i=0;i<30*limit&&game.phase==='playing';i++){
  }
  let goal=W.objective(p,stage);
  if(!courts&&stage===1&&!W.level(p.x)&&game.loot.some(o=>o.type==='shotgun'))goal=W.pickups[2];
- if(!courts&&stage===2&&!W.level(p.x)&&game.loot.some(o=>o.type==='ammo'&&o.id===6))goal=W.pickups[6];
  // Finish a short detour even when rounding a door briefly hides the pickup.
  if(!supply||!game.loot.includes(supply)||W.level(supply.x)!==W.level(p.x)||range(supply)>8)
   supply=p.reserve<75&&game.loot.find(o=>o.type==='ammo'&&W.level(o.x)===W.level(p.x)&&range(o)<5&&!W.covered(p,o)&&!game.wall(p,o));
@@ -82,9 +81,14 @@ if(courts){
  assert(game.frame(p).departing);
  for(let i=0;i<game.world.outroDuration*30;i++)game.step(TICK);
  assert.equal(game.phase,'ended');
+}else{
+ assert.equal(game.phase,'cutscene');assert.equal(game.frame(p).scene,'roof');
+ const time=game.elapsed;
+ while(game.sceneTime<20.95)game.step(TICK);
+ assert.equal(game.phase,'cutscene');assert.equal(game.elapsed,time);
+game.step(TICK);assert.equal(game.phase,'ended');assert.match(game.result,/Roof reached/);
 }
 console.log(game.result,p.x,p.y,p.hp,p.reserve,game.kills);
-assert.match(game.result,/Evacuation/);
 assert(game.kills>10);
 }
 // A teammate may trail behind, loot a room, or backtrack after the van is running.
@@ -322,7 +326,9 @@ assert(game.kills>10);
  assert.deepEqual(room.frame(b).battery,map.goals[0]);
  use(a,0);assert.equal(room.stage,1);
  assert(map.solid(45,28,room.stage));
+ const beforeGate=room.zombies.length;
  use(b,1);assert.equal(room.stage,2);
+ assert(room.zombies.length>beforeGate);
  assert(!map.solid(45,28,room.stage));
  use(b,2);assert.equal(room.stage,3);
  use(a,3);assert.equal(room.phase,'playing');
@@ -341,8 +347,8 @@ assert(game.kills>10);
 }
 const shoveGame=new Game(),survivor=shoveGame.join('Scout','').p;
 shoveGame.start();shoveGame.zombies=[];
-Object.assign(survivor,{x:12,y:5,aim:0});
-shoveGame.spawn(12.6,5,0);shoveGame.spawn(11.2,5,0);
+Object.assign(survivor,{x:12,y:6,aim:0});
+shoveGame.spawn(12.6,6,0);shoveGame.spawn(11.2,6,0);
 shoveGame.lobbyAction(survivor,{type:'shove'});
 const [front,back]=shoveGame.zombies;
 assert(front.stun>0&&front.x<13&&!W.blocked(front.x,front.y,.24));

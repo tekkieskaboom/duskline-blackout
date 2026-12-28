@@ -7,6 +7,7 @@ const net=require('net');
 const {Game,TICK}=require('./game');
 const {upgrade}=require('./socket');
 const publicFiles=new Map([
+  ['/roof.jpg',['roof.jpg','image/jpeg']],
   ['/ward.jpg',['ward.jpg','image/jpeg']],
   ['/mercy.jpg',['mercy.jpg','image/jpeg']],
   ['/figures.js',['figures.js','text/javascript; charset=utf-8']],
