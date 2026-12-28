@@ -259,8 +259,12 @@ assert(game.kills>10);
  assert.equal(room.visitedFloors.size,3);
  const count=room.zombies.length;
  assert(map.route(a,map.goals[2],2).length);
+ const beforeInstall=room.eventId;
  use(a,map.goals[2]);assert.equal(room.stage,3);
  use(a,map.goals[3]);assert(a.boarded);
+ const vanEvents=room.frame(b).events.filter(e=>e.id>beforeInstall&&['batteryInstall','repair'].includes(e.type));
+ assert.deepEqual(vanEvents.map(e=>e.type),['batteryInstall','repair']);
+ assert.deepEqual([vanEvents[0].x,vanEvents[0].y],[map.goals[2].x,map.goals[2].y]);
  // Late arrivals can skip the basement once another player has restored power.
  for(const link of [map.links[0],map.links[2],club.jump]){
   assert.equal(map.objective(b,3),link);
