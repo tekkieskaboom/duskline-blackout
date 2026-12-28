@@ -338,11 +338,11 @@ function processEvents(m){
    if(e.type==='shot')person.lastShot=e;
    if(e.type==='reload')person.reloadLength=Math.max(.1,person.data[11]);
   }
-  if(d>=14||e.type==='notice'||e.type==='balconyJump')continue;
+  if(d>=14||e.type==='notice')continue;
   const ownHit=e.type==='bite'&&e.actor===myId;
   const sound=e.type==='ability'?['heal','bash','loot','repair','shortCircuit'][e.role]:e.type;
   audio.effect(sound,e.gun??e.role??e.kind,ownHit?0:d,ownHit?0:dx/9);
-  if(e.type==='doorOpen'||e.type==='doorClose')continue;
+  if(e.type==='balconyJump'||e.type==='doorOpen'||e.type==='doorClose')continue;
   if(e.type!=='reload'&&e.type!=='heal')fx.push(Object.assign(e,{created:now}));
  }
 }
@@ -2926,6 +2926,7 @@ function actor(c,v,z,now,me=false,alpha=1){
   if(a[5]===2)c.globalAlpha=.66;
   else glow(c,0,.36,1.12,'#e22b283b');
  }
+ // The impact in balconyJump.wav is 460 ms after takeoff.
  const fall=(now-v.balconyJump)/460;
  if(!z&&fall>=0&&fall<1){
   // The opening in the railing is centered over the dumpster.

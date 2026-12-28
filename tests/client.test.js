@@ -486,6 +486,11 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(room.zombies.every(z=>!z.uniform));
  room.stage=2;
  const missionClub=room.world.neighborhood.club;
+ const gameAudio=vm.runInContext('audio',c),effect=gameAudio.effect,landings=[];
+ gameAudio.effect=(type,kind,d,pan)=>{
+  if(type==='balconyJump')landings.push(d);
+  else effect(type,kind,d,pan);
+ };
  for(const link of missionClub.forward){
   if(link===missionClub.forward[2]){
    assert.equal(get('objective').textContent,'Find an exit');
@@ -551,7 +556,16 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    assert.equal(vm.runInContext('world.level(state.players.find(p=>p[0]===mapTarget)[2])',c),0);
    listeners.keydown(key('KeyM','m'));
   }
-  if(link.jump)assert(vm.runInContext('Number.isFinite(playerVisual.get(myId).balconyJump)',c));
+  if(link.jump){
+   assert(vm.runInContext('Number.isFinite(playerVisual.get(myId).balconyJump)',c));
+   receive(room.frame(host));
+   assert.deepEqual(landings,[0]);
+   room.event('balconyJump',host.x+3,host.y,'',{actor:guest.id});
+   room.event('balconyJump',host.x+18,host.y,'',{actor:guest.id});
+   receive(room.frame(host));
+   assert.deepEqual(landings,[0,3]);
+   gameAudio.effect=effect;
+  }
   if(!link.jump&&!link.breaker){
    if(link.stairs){
     assert.equal(vm.runInContext('passageFade.up',c),room.world.level(link.x)!==2);

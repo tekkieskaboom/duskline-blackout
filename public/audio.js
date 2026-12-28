@@ -363,6 +363,7 @@ window.DuskAudio=(()=>{
   const thud=(f=144,vol=.4,len=.24)=>note(out,t,f,len,vol,'sine',36);
   const click=(delay,f,amp)=>{dust(out,t+delay,.085,amp,3400,900);note(out,t+delay,f,.115,amp*.25,'triangle',f*.89);};
   switch(type){
+   case 'balconyJump':
    case 'doorOpen':
    case 'doorClose':
     if(bank[type])sample(bank[type],out,t,.85);
@@ -440,7 +441,7 @@ window.DuskAudio=(()=>{
    snarl(pan(sfxBus,(who.x-cam.x)/6,.95/(1+.04*near*near)),t,[100,151,68][who.data[3]]*rand(.91,1.12),rand(.84,1.75));
   }
  }
- async function loadDoor(type){
+ async function loadEffect(type){
   if(type in bank||typeof fetch!=='function'||!ctx)return;
   bank[type]=false;
   try{
@@ -458,7 +459,7 @@ window.DuskAudio=(()=>{
    const changed=area!==location;
    area=location;mission=stage;night=stage>=3;
    if(!changed)return;
-   if(location==='club'||location==='swarm'){loadDoor('doorOpen');loadDoor('doorClose');}
+   if(location==='club'||location==='swarm'){loadEffect('doorOpen');loadEffect('doorClose');loadEffect('balconyJump');}
    step=0;danger=0;next=ctx?ctx.currentTime+.05:0;
    return;
   }
