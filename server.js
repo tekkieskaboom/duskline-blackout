@@ -11,6 +11,14 @@ const publicFiles=new Map([
   ['/ward.jpg',['ward.jpg','image/jpeg']],
   ['/mercy.jpg',['mercy.jpg','image/jpeg']],
   ['/figures.js',['figures.js','text/javascript; charset=utf-8']],
+  ['/stairsUp.wav',['stairsUp.wav','audio/wav']],['/stairsDown.wav',['stairsDown.wav','audio/wav']],
+  ['/batteryInstall.wav',['batteryInstall.wav','audio/wav']],
+  ['/gateOpen.wav',['gateOpen.wav','audio/wav']],
+  ['/clubBreaker.wav',['clubBreaker.wav','audio/wav']],
+  ['/clubEntry.wav',['clubEntry.wav','audio/wav']],
+  ['/balconyJump.wav',['balconyJump.wav','audio/wav']],
+  ['/doorOpen.wav',['doorOpen.wav','audio/wav']],['/doorClose.wav',['doorClose.wav','audio/wav']],
+  ['/cedar-portraits.png',['cedar-portraits.png','image/png']],
   ['/portraits.png',['portraits.png','image/png']],
   ['/cast.png',['cast.png','image/png']],
   ['/',['index.html','text/html; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/world.js',['world.js','text/javascript; charset=utf-8']],['/audio.js',['audio.js','text/javascript; charset=utf-8']]
@@ -30,7 +38,11 @@ function createRoomServer(options={}){
   function broadcasts(){
     for(const [token,p] of game.players){
       const peer=byToken.get(token);if(!peer||peer.closed)continue;
-      peer.send(game.phase==='lobby'?game.lobbyView(p):game.frame(p));
+      const frame=game.phase==='lobby'?game.lobbyView(p):game.frame(p);
+      // WebSocket frames are ordered. New peers always get the full map.
+      if(frame.streetRuns===peer.streetRuns)delete frame.streetRuns;
+      else peer.streetRuns=frame.streetRuns;
+      peer.send(frame);
     }
   }
   function onClose(peer){

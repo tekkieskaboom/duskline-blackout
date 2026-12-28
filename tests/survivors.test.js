@@ -172,6 +172,32 @@ console.log('PASS: seated ambushes, walking, sprint, noise, locked doors, co-op 
  for(const p of [imani,priya]){
   Object.assign(p,{x:2.5,y:48.5,special:0});use(p);assert.equal(p.special,0);
  }
+ room.world.setRoadblocks(0);
+ function throwAt(x,y,a,z){
+  room.axes=[];room.zombies=z?[z]:[];
+  Object.assign(arthur,{x,y,special:0,interact:0,aim:a});
+  arthur.input.a=a;
+  use(arthur);
+  for(let i=0;i<32;i++)room.stepAxes(TICK);
+  const axe=room.axes[0];
+  assert(axe.landed&&!room.world.solid(axe.x,axe.y,room.stage));
+  return axe;
+ }
+ const behind=enemy(16.5,12.3);
+ const drop=throwAt(16.5,10.6,Math.PI/2,behind);
+ assert.equal(behind.hp,55);assert(drop.y>=12);
+ arthur.y=12.5;room.interact(arthur);
+ assert.equal(room.axes.length,0);assert.equal(arthur.special,7);
+ const sheltered=enemy(17.5,8.5);
+ assert(throwAt(14.5,8.5,0,sheltered).x<15);
+ assert.equal(sheltered.hp,200);
+ const missed=throwAt(26.5,11.5,Math.PI);
+ assert(missed.x>=19&&missed.x<19.2);
+ for(const stair of room.world.links.filter(o=>o.stairs)){
+  const z=enemy(stair.x,stair.y);
+  throwAt(stair.x-3,stair.y,0,z);
+  assert.equal(z.hp,55);
+ }
  console.log('PASS: Cedar Courts passives, abilities, cover, targeting and cooldowns.');
 }
 

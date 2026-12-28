@@ -204,10 +204,12 @@ body,.shell{background:radial-gradient(ellipse at 38% 25%,#382f26,#12120f 78%)}
 
 .mission-picker{display:flex;align-items:center;gap:1em;margin:0 0 .65rem;color:#edc78a}
 #mission{flex:1;min-width:0;padding:.4em;background:#141e21;color:#fff2d9;border:1px solid #98764d;font:inherit}
-.portrait[data-resident="true"]{background:radial-gradient(ellipse at 50% 36%,#bd8753,#463b36 56%,#10181d);overflow:hidden;position:relative}
-.portrait canvas{position:absolute;width:230%;height:auto;left:-65%;top:50%;transform:translateY(-50%);image-rendering:pixelated}
+.portrait[data-resident="true"]{background-image:url("/cedar-portraits.png");background-position:var(--face) 20%}
 #comic[data-courts="true"] .comic-art{background:#151724}
 #skyline{width:100%;height:100%;image-rendering:pixelated}
+
+#squad-atlas{position:fixed;inset:0;margin:auto;width:min(96vw,124dvh);height:auto;aspect-ratio:1120/850;z-index:120;box-shadow:0 0 0 100vmax #030911d9;cursor:pointer;outline:none;pointer-events:auto}
+#map-hint{padding:5px;font:700 11px Consolas,monospace;color:#fdc46c}
 #comic[data-scene="roof"] .comic-art{background-image:url('/roof.jpg');animation:arrival 5s ease-out both;animation-delay:inherit}
 #comic[data-scene="roof"] [data-page="1"] .comic-art{animation-name:faces}
 #comic[data-scene="roof"] [data-page="2"] .comic-art{animation-name:street}

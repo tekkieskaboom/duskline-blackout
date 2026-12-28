@@ -41,7 +41,13 @@ class Game{
   this.world=W;this.skipCutscenes=false;this.players=new Map();this.phase='lobby';this.host=null;this.counter=0;this.tick=0;this.resetWorld();
  }
  resetWorld(){
-  this.scene=null;this.departing=false;this.batterySeen=false;this.visitedFloors=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
+  this.scene=null;
+  if(this.world.courts)this.world.setClubPower(false);this.alarmAt=null;this.ballroomReleased=false;
+  if(this.world.courts)this.world.neighborhood.club.outageKnown=false;
+  this.lastStreetCell=new Map();
+  this.streetTiles=this.world.courts?new Uint8Array(this.world.levels[0].w*this.world.H):null;
+  this.streetRuns=null;
+  this.departing=false;this.balconySeen=false;this.breakerSeen=false;this.batterySeen=false;this.clubSeen=false;this.visitedFloors=new Set();this.exploredRooms=new Set();this.wipeAt=0;this.roomVisits=new Map();this.nextLine=1;this.lastSpeaker=null;
   this.tier=tiers[0];this.packReadyAt=0;this.axes=[];this.pending=[];this.elapsed=0;this.stage=0;this.hold=0;this.wave=0;this.waveIndex=0;this.nextZombie=0;
   this.zombies=[];this.loot=this.world.pickups.slice();this.events=[];this.eventId=0;this.kills=0;this.result='';
  }
@@ -54,7 +60,7 @@ class Game{
   const p={id,role,name:String(name||NAMES[(id-1)%5]).trim().slice(0,20)||'Survivor',color:COLORS[(id-1)%5],connected:true,last:Date.now(),ready:false,x:24+(id%3-1)*.8,y:19+(id%2)*.8};
   this.resetPlayer(p);this.players.set(token,p);if(!this.host)this.host=p.id;return{token,p};
  }
- resetPlayer(p){Object.assign(p,{stairs:null,boarded:false,hp:100,stamina:100,rest:0,winded:false,sprinting:false,down:false,dead:false,bleed:0,x:this.world.courts?6+(p.id%3)*.8:26+(p.id%3)*.85,y:this.world.courts?8+(p.id%2)*.9:31+(p.id%2)*.95,aim:0,guns:{pistol:18},weapon:'pistol',reserve:74,meds:this.world.courts&&p.role===0?2:1,special:0,rolling:0,rollCD:0,rollAngle:0,kills:0,cd:0,rl:0,interact:0,input:{x:0,y:0,a:0,fire:false},lastAttack:0});}
+ resetPlayer(p){Object.assign(p,{landingUntil:0,stairs:null,boarded:false,hp:100,stamina:100,rest:0,winded:false,sprinting:false,down:false,dead:false,bleed:0,x:this.world.courts?6+(p.id%3)*.8:26+(p.id%3)*.85,y:this.world.courts?8+(p.id%2)*.9:31+(p.id%2)*.95,aim:0,guns:{pistol:18},weapon:'pistol',reserve:74,meds:this.world.courts&&p.role===0?2:1,special:0,rolling:0,rollCD:0,rollAngle:0,kills:0,cd:0,rl:0,interact:0,input:{x:0,y:0,a:0,fire:false},lastAttack:0});}
  disconnect(t){let p=this.players.get(t);if(p){p.stairs=null;p.connected=false;p.last=Date.now();p.input={x:0,y:0,a:p.aim,fire:false};this.chooseHost();}}
  remove(t){let p=this.players.get(t);if(!p)return;this.players.delete(t);this.chooseHost();}
  chooseHost(){if(![...this.players.values()].some(p=>p.id===this.host&&p.connected))this.host=[...this.players.values()].find(p=>p.connected)?.id||null;}
@@ -93,7 +99,7 @@ class Game{
    if(t==='interact'&&p.interact<=0){p.boarded=false;p.interact=.35;}
    return;
   }
-  if(p.rolling>0||p.stairs)return;
+  if(p.rolling>0||p.stairs||p.landingUntil>this.elapsed)return;
   if(t==='roll'){
    if(p.rollCD>0||p.stamina<this.world.roll.cost||p.winded||this.pending.some(e=>e.p===p&&e.role!==4))return;
    const {x,y,a}=p.input;
@@ -188,7 +194,7 @@ class Game{
    }
    const dx=Math.cos(axe.a),dy=Math.sin(axe.a);
    const step=Math.min(10-axe.travel,time*16);
-   const wall=this.world.ray(axe.x,axe.y,axe.a,step+.08,this.stage);
+   const wall=this.world.sightRay(axe.x,axe.y,axe.a,step+.08,this.stage);
    let reach=Math.max(0,wall-.08),target=null;
    // Sweep this tick's segment against enemy hit circles, keeping the first contact.
    for(const z of this.zombies){
@@ -197,11 +203,23 @@ class Game{
     const along=x*dx+y*dy,across=x*dy-y*dx;
     if(along<0||Math.abs(across)>r)continue;
     const hit=Math.max(0,along-Math.sqrt(r*r-across*across));
-    if(hit>reach||this.wall(axe,z))continue;
+    if(hit>reach||!this.world.canSee(axe.x,axe.y,z.x,z.y,this.stage))continue;
     reach=hit;target=z;
    }
    axe.x+=dx*reach;axe.y+=dy*reach;axe.travel+=reach;
    if(target||wall<step+.08||axe.travel>=10-1e-8){
+    // A hit circle can overlap cover. Drop at the victim's feet in that
+    // case, or back up along a missed throw to the last clear spot.
+    if(this.world.solid(axe.x,axe.y,this.stage)){
+     if(target){
+      axe.x=target.x;axe.y=target.y;
+     }else{
+      while(axe.travel>0&&this.world.solid(axe.x,axe.y,this.stage)){
+       const back=Math.min(.1,axe.travel);
+       axe.x-=dx*back;axe.y-=dy*back;axe.travel-=back;
+      }
+     }
+    }
     axe.landed=true;
     const owner=[...this.players.values()].find(p=>p.id===axe.owner);
     if(target)this.hit(owner,target,145);
@@ -278,15 +296,30 @@ class Game{
   else this.start();
  }
  start(){
-  this.resetWorld();this.phase='playing';
   if(this.world.courts){
-   const {layout,layouts,batteries:sites}=this.world.neighborhood;
-   // Skip the previous layout when restarting in the same room.
-   const draw=crypto.randomInt(layouts-(layout==null?0:1));
-   this.world.setRoadblocks(layout!=null&&draw>=layout?draw+1:draw);
-   Object.assign(this.world.goals[0],sites[crypto.randomInt(sites.length)]);
+   const {layout,layouts,streets,storms,run,club}=this.world.neighborhood;
+   const choose=list=>list[crypto.randomInt(list.length)];
+   const wingPlan=previous=>choose(Array.from({length:club.wingLayouts},(_,i)=>i).filter(i=>i!==previous));
+   const next={
+    firstFloor:wingPlan(run?.firstFloor),basement:wingPlan(run?.basement),
+    reception:choose(Array.from({length:club.receptionLayouts},(_,i)=>i).filter(i=>i!==run?.reception)),
+    balcony:choose(club.guestRooms.map((_,i)=>i).filter(i=>i!==run?.balcony)),
+    breaker:choose(club.breakerSites.map((_,i)=>i).filter(i=>i!==run?.breaker)),
+    location:choose(streets.map((_,i)=>i).filter(i=>i!==run?.location)),
+    layout:choose(Array.from({length:layouts},(_,i)=>i).filter(i=>layout==null||i%storms.length!==layout%storms.length)),
+    seed:crypto.randomInt(1,0x100000000)
+   };
+   this.world=W.createWorld(true,undefined,next);
   }
+  this.resetWorld();this.phase='playing';
   for(const p of this.players.values()){this.resetPlayer(p);p.shove=0;}
+  if(this.world.courts){
+   const {club}=this.world.neighborhood;
+   this.loot=this.loot.filter(item=>!this.world.level(item.x));
+   for(const options of club.supplies)this.loot.push(this.world.pickups[options[crypto.randomInt(options.length)]]);
+   this.scatterSurvivors();
+   for(const p of this.fighters())this.exploreStreet(p);
+  }
   this.scaleTo(this.fighters().length);
   if(this.world.courts){
    const locations=[[15,8],[18,5],[17,34],[23,19],[29,9],[40,38],[44,17],[51,24],[55,28],[66,17],[72,10],[17,13],[16,18],[7,20],[11,18],[18,27],[15,35],[9,32],[7,29],[23,22],[27,17],[31,20],[27,34],[32,36],[24,10],[32,6],[36,9],[39,17],[42,23],[38,27],[41,35],[50,27],[53,32],[58,22],[61,17],[65,12],[70,8],[73,14],[65,31],[57,12],[60,30]];
@@ -295,6 +328,12 @@ class Game{
    for(let i=0;i<this.fighters().length-1;i++){
     courtPacks[i].forEach(([x,y],j)=>this.spawn(x+.5,y+.5,j===5?2:(j+i)%3===0?1:0));
    }
+   for(const [x,y] of [[6,69],[23,73],[18,77],[31,83],[39,86],[10,90],[5,98],[20,104],[16,113],[32,123],
+    [53,70],[69,79],[57,87],[71,97],[78,113],[66,121],[72,125],[55,130]]){
+    this.spawn(x+.5,y+.5,y%5===0?2:x%3===0?1:0,false,undefined,undefined,90);
+   }
+   const team=[...this.players.values()];
+   this.zombies=this.zombies.filter(z=>team.every(p=>dist(z,p)>6&&this.world.roofAt(z.x,z.y)!==this.world.roofAt(p.x,p.y)));
    this.event('notice',7,8,'Search buildings and garages for a working car battery.');
    return;
   }
@@ -306,6 +345,32 @@ class Game{
    packs[i].forEach(([x,y],j)=>this.spawn(x+.5,y+.5,j===5?2:(j+i)%3===0?1:0));
   }
   this.event('notice',26,31,'Lobby breached! Grab the access card and take the stairs.');
+ }
+ scatterSurvivors(){
+  const w=this.world,site=w.neighborhood,access=w.field(6,8,0);
+  const choose=list=>list[crypto.randomInt(list.length)];
+  const pickable=({x,y})=>access[w.cell(x,y)]>=0;
+  const starts=[];
+  // Spread the team between buildings on the town side of the locked gate.
+  for(const lot of site.lots){
+   if(lot.x>=45||lot.garage)continue;
+   const tiles=[];
+   for(let x=lot.x+1.5;x<lot.x+lot.w-1;x++)for(let y=lot.y+1.5;y<lot.y+lot.h-1;y++){
+    const point={x,y};
+    if(pickable(point)&&Math.abs(y-lot.dy)>1.5&&this.loot.every(o=>dist(o,point)>1.8))tiles.push(point);
+   }
+   if(tiles.length)starts.push({lot,point:choose(tiles)});
+  }
+  const battery=choose(site.batteries.filter(pickable));
+  Object.assign(w.goals[0],battery);
+  const eligible=starts.filter(s=>s.lot!==w.roofAt(battery.x,battery.y)&&dist(battery,s.point)>=12);
+  const assigned=[];
+  for(const p of this.players.values()){
+   const options=eligible.filter(s=>assigned.every(t=>dist(s.point,t.point)>=14));
+   const spawn=choose(options.length?options:eligible.filter(s=>!assigned.includes(s)));
+   Object.assign(p,spawn.point);
+   assigned.push(spawn);
+  }
  }
  fighters(){
   return [...this.players.values()].filter(p=>p.connected&&!p.down&&!p.dead);
@@ -350,24 +415,171 @@ class Game{
    this.spawn(x,y,i%6===5?2:i%3===0?1:0,true);
   }
  }
- placeResident(x,y,type){
-  this.spawn(x,y,type,false,(this.world.courts?courtSleepers:sleepers).get(Math.floor(x)+','+Math.floor(y)));
+ placeResident(x,y,type,uniform){
+  this.spawn(x,y,type,false,(this.world.courts?courtSleepers:sleepers).get(Math.floor(x)+','+Math.floor(y)),uniform);
  }
- spawn(x,y,type=0,alert=false,seatAngle){
-  if(this.world.blocked(x,y,.27,this.stage)||(this.zombies.length>=70&&this.zombies.filter(z=>this.world.level(z.x)===this.world.level(x)).length>=70))return;
+ spawn(x,y,type=0,alert=false,seatAngle,uniform,limit=70){
+  if(this.world.blocked(x,y,.27,this.stage)||(this.zombies.length>=limit&&this.zombies.filter(z=>this.world.level(z.x)===this.world.level(x)).length>=limit))return;
   const role=this.world.rooms[this.world.roomAt(x,y)]?.role;
   const sprite=this.world.courts?undefined:type===2?7:type===1?6:uniforms[role]??[5,8,9,10][this.nextZombie%4];
-  this.zombies.push({id:++this.nextZombie,x,y,sprite,hp:this.tier.hp[type],type,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0});
+  const z={sprite,id:++this.nextZombie,x,y,hp:this.tier.hp[type],type,uniform,aim:seatAngle??Math.PI,rise:seatAngle==null?null:-1,cd:.45,alert,stun:0};
+  this.zombies.push(z);return z;
  }
  wall(a,b){return this.world.crossesWall(a.x,a.y,b.x,b.y,this.stage);}
  event(type,x,y,text='',other={}){this.events.push({id:++this.eventId,time:round(this.elapsed),type,x:round(x),y:round(y),text,...other});if(this.events.length>48)this.events.shift();}
 
+ reinforceCourts(alive,all){
+  if(!alive.length)return;
+  const w=this.world,{lots,club}=w.neighborhood;
+  const players=all.filter(p=>p.connected&&!p.dead);
+  const occupied=new Set(players.map(p=>w.roofAt(p.x,p.y)));
+  const routes=alive.map(p=>w.field(p.x,p.y,this.stage));
+  const floors=new Set(alive.map(p=>w.level(p.x)));
+  // Leave room for arrivals in the expanded southern districts.
+  const limit=floor=>floor?82:102;
+  const groups=[];
+  for(const r of [...lots,...club.interiors.flat()]){
+   const floor=w.level(r.x);
+   if(!floors.has(floor)||occupied.has(r)||r===club.ballroom||r===club.balcony)continue;
+   if(this.zombies.filter(z=>w.level(z.x)===floor).length>=limit(floor))continue;
+   const spots=[];
+   for(let j=1;j<r.h-1;j++)for(let i=1;i<r.w-1;i++){
+    const x=r.x+i+.5,y=r.y+j+.5;
+    if(w.blocked(x,y,.27,this.stage)||w.roofAt(x,y)!==r)continue;
+    if(!routes.some(field=>field[w.cell(x,y)]>=0))continue;
+    spots.push({x,y});
+   }
+   if(spots.length)groups.splice(crypto.randomInt(groups.length+1),0,{floor,spots});
+  }
+  // Try one arrival per room before reusing any of the safe rooms.
+  let remaining=alive.length+1;
+  while(groups.length&&remaining){
+   const {floor,spots}=groups.shift();
+   while(spots.length){
+    const [point]=spots.splice(crypto.randomInt(spots.length),1);
+    const {x,y}=point;
+    if(players.some(p=>w.level(p.x)===floor&&(dist(p,point)<=10||w.canSee(p.x,p.y,x,y,this.stage))))continue;
+    if(w.links.some(link=>dist(link,point)<3)||this.zombies.some(z=>dist(z,point)<1.5))continue;
+    const uniforms=club.guards[floor-1];
+    const uniform=floor?uniforms[crypto.randomInt(uniforms.length)][2]:undefined;
+    if(!this.spawn(x,y,crypto.randomInt(4)===0?1:0,false,undefined,uniform,limit(floor)))break;
+    remaining--;
+    if(spots.length)groups.push({floor,spots});
+    break;
+   }
+  }
+ }
+ fillBallroom(){
+  const {ballroom}=this.world.neighborhood.club;
+  const count=30+4*(this.fighters().length-1);
+  const guests=['tuxedo','rubyGown','ivoryTux','sapphireGown','waiter','tuxedo','sapphireGown','ivoryTux','rubyGown','chef','rubyGown'];
+  // Sample open floor around the banquet tables, leaving room at each
+  // entrance. Place each guest as far as possible from the previous guests.
+  const candidates=[];
+  for(let y=1.5;y<ballroom.h-1;y++)for(let x=1.5;x<ballroom.w-1;x++){
+   const spot={x:ballroom.x+x,y:ballroom.y+y};
+   if(this.world.blocked(spot.x,spot.y,.56,2))continue;
+   if(this.world.neighborhood.club.ballroomDoors.some(d=>Math.hypot(spot.x-d.x-d.w/2,spot.y-d.y-d.h/2)<3))continue;
+   candidates.push(spot);
+  }
+  let next={x:ballroom.x+ballroom.w-3.5,y:ballroom.y+8.5};
+  for(let i=0;i<count;i++){
+   const z=this.spawn(next.x,next.y,i%6===0?1:0,false,undefined,guests[i%guests.length]);
+   if(z){
+    z.ballroom=i+1;
+    z.aim=(i*2.4)%(2*Math.PI);
+   }
+   let best=0,pick;
+   for(const spot of candidates){
+    spot.space=Math.min(spot.space??Infinity,dist(spot,next));
+    if(spot.space>best){best=spot.space;pick=spot;}
+   }
+   next=pick;
+  }
+ }
+ exploreStreet(p){
+  const w=this.world,cell=w.cell(p.x,p.y);
+  // Moving to a new tile or opening the gate can expose new sight lines.
+  const key=cell*2+Number(this.stage>=2);
+  if(this.lastStreetCell.get(p)===key)return;
+  this.lastStreetCell.set(p,key);
+  const radius=9,cx=Math.floor(p.x),cy=Math.floor(p.y),lot=w.roofAt(p.x,p.y);
+  const width=w.levels[0].w;
+  const reveal=(x,y)=>{
+   const id=y*width+x;
+   if(!this.streetTiles[id]){
+    this.streetTiles[id]=1;
+    this.streetRuns=null;
+   }
+  };
+  if(lot)for(let y=lot.y;y<lot.y+lot.h;y++)for(let x=lot.x;x<lot.x+lot.w;x++)reveal(x,y);
+  for(let y=Math.max(0,cy-radius);y<=Math.min(w.H-1,cy+radius);y++){
+   for(let x=Math.max(0,cx-radius);x<=Math.min(width-1,cx+radius);x++){
+    if(this.streetTiles[y*width+x])continue;
+    const dx=x+.5-p.x,dy=y+.5-p.y,d=Math.hypot(dx,dy);
+    if(d>radius)continue;
+    // Include the near face of a wall or vehicle, never tiles behind it.
+    const reach=w.sightRay(p.x,p.y,Math.atan2(dy,dx),d,this.stage);
+    if(reach>=d||w.cell(p.x+dx*(reach+.001)/d,p.y+dy*(reach+.001)/d)===w.cell(x,y))reveal(x,y);
+   }
+  }
+ }
+ streetSnapshot(){
+  if(!this.world.courts)return;
+  if(this.streetRuns)return this.streetRuns;
+  // Compact horizontal spans, shared by every peer until exploration changes.
+  const spans=[],width=this.world.levels[0].w;
+  for(let y=0;y<this.world.H;y++){
+   for(let x=0;x<width;){
+    if(!this.streetTiles[y*width+x]){x++;continue;}
+    const start=x;
+    while(x<width&&this.streetTiles[y*width+x])x++;
+    spans.push(start,y,x-start);
+   }
+  }
+  return this.streetRuns=spans;
+ }
+ exploreRoom(p){
+  if(!this.world.courts)return;
+  if(!this.world.level(p.x))return this.exploreStreet(p);
+  const room=this.world.roofAt(p.x,p.y);
+  if(room)this.exploredRooms.add(this.world.rooms.indexOf(room));
+ }
  enterFloor(p,link){
   if(this.pending.some(e=>e.p===p))return;
+  if(link===this.world.neighborhood?.club.forward[0]){
+   this.clubSeen=true;
+   this.event('clubEntry',link.tx,link.ty);
+  }
+  if(link.breaker){
+   this.world.setClubPower(true);
+   this.alarmAt=this.elapsed;
+   this.updateClubDoors(this.fighters());
+   this.event('clubBreaker',link.x,link.y);
+   this.event('notice',p.x,p.y,'Power restored. Approach the automatic ballroom doors. Search the 2F guest rooms for a balcony.');
+   return;
+  }
   p.x=link.tx;p.y=link.ty;p.interact=.6;
+  if(this.world.courts&&link.stairs){
+   p.aim=p.input.a=Math.PI/2;
+   // Both the Atrium and B1 stairs climb to the second floor.
+   this.event(this.world.level(link.tx)===2?'stairsUp':'stairsDown',p.x,p.y,'',{actor:p.id});
+  }
+  if(link.jump){
+   this.balconySeen=true;
+   p.landingUntil=this.elapsed+.62;
+   this.event('balconyJump',p.x,p.y,'',{actor:p.id});
+  }
   const n=this.world.level(p.x);
-  if(!n||n===3||this.visitedFloors.has(n))return;
+  this.exploreRoom(p);
+  if(!n||(!this.world.courts&&n===3)||this.visitedFloors.has(n))return;
   this.visitedFloors.add(n);
+  if(this.world.courts){
+   if(n===2)this.fillBallroom();
+   const guards=this.world.neighborhood.club.guards[n-1];
+   guards.slice(0,Math.min(6,2+this.fighters().length)).concat(guards.slice(6)).forEach(([x,y,uniform],i)=>this.placeResident(x,y,i%3===1?1:0,uniform));
+   return;
+  }
   const ambush=n===1?
    [[92,7],[100,25],[83,17],[70,23],[82,26],[66,7],[86,36],[59,9],[73,38],[102,34],[62,19],[70,27],[89,19],[81,11],[89,27],[84,34],[99,18]]:
    [[115,22],[118,10],[126,23],[119,7],[133,15],[135,20],[137,9],[130,28],[115,13],[121,5],[128,8],[116,27],[123,22],[127,11],[138,25],[112,19],[131,20],[128,4]];
@@ -385,7 +597,8 @@ class Game{
  }
  courtsAction(p){
   const goal=this.world.goals[this.stage];
-  this.event('repair',goal.x,goal.y);
+  const cue=['repair','gateOpen','batteryInstall','repair'][this.stage];
+  this.event(cue,goal.x,goal.y);
   if(this.stage===3){
    p.boarded=true;p.sprinting=false;p.x=goal.x;p.y=goal.y;
    if(!this.checkVan())this.event('notice',p.x,p.y,p.name+' boarded. Waiting for the squad.');
@@ -395,7 +608,7 @@ class Game{
   if(this.stage===2){
    for(let i=0;i<this.tier.rush;i++)this.spawn(48.5+i%2,25.5+Math.floor(i/2),1,true);
   }
-  this.event('notice',p.x,p.y,['','Battery secured. Release the town gate.','Gate open. Take the battery east to County Auto.','Engine running. Everyone must board the van.'][this.stage]);
+  this.event('notice',p.x,p.y,['','Battery secured. Release the town gate.','Road blocked. Search east of the gate for the Country Club.','Engine running. Everyone must board the van.'][this.stage]);
  }
  nearbyPack(p){
   if(!this.world.courts||p.role===4||!p.connected||p.down||p.dead||p.boarded)return false;
@@ -409,13 +622,14 @@ class Game{
   if(friend){friend.down=false;friend.bleed=0;friend.hp=45;this.event('notice',p.x,p.y,friend.name+' revived');return;}
   const link=this.world.passage(p,this.stage);
   if(link){
+   if(this.world.courts)return this.enterFloor(p,link);
    if(!p.stairs&&!this.pending.some(e=>e.p===p)){
     p.stairs={link,time:0};p.sprinting=false;
    }
    return;
   }
   const goal=this.world.goals[this.stage];
-  if(near(goal)&&(this.world.courts||this.stage!==3)){
+  if(near(goal)&&!this.world.covered(p,goal)&&(this.world.courts||this.stage!==3)){
    if(this.world.courts)return this.courtsAction(p);
    if(this.stage===2&&[...this.players.values()].some(a=>a.connected&&!a.dead&&this.world.level(a.x)!==3)){
     this.event('notice',p.x,p.y,'Get everyone to 4F before starting the override.');return;
@@ -436,7 +650,7 @@ class Game{
    this.event('repair',p.x,p.y);return;
   }
   if(this.world.courts&&p.role===1){
-   const index=this.axes.findIndex(o=>o.landed&&o.owner===p.id&&near(o));
+   const index=this.axes.findIndex(o=>o.landed&&o.owner===p.id&&near(o)&&!this.world.covered(p,o));
    if(index>=0){
     this.axes.splice(index,1);p.special*=.5;
     this.event('loot',p.x,p.y,'Axe recovered · '+Math.ceil(p.special)+'s remaining');
@@ -462,7 +676,7 @@ class Game{
  reload(p){const g=GUNS[p.weapon];if(p.rl<=0&&p.reserve>0&&p.guns[p.weapon]<g.cap){p.rl=g.reload*(!this.world.courts&&p.role===3?.65:1);this.event('reload',p.x,p.y);}}
  noise(p){
   for(const z of this.zombies){
-   if(z.alert||this.world.level(p.x)!==this.world.level(z.x)||dist(z,p)>=13)continue;
+   if((z.ballroom&&!this.ballroomReleased)||z.alert||this.world.level(p.x)!==this.world.level(z.x)||dist(z,p)>=13)continue;
    if(z.rise===-1&&this.world.field(p.x,p.y,this.stage)[this.world.cell(z.x,z.y)]<0)continue;
    z.alert=true;
   }
@@ -475,11 +689,11 @@ class Game{
   const rays=p.weapon==='shotgun'?[-.18,-.09,0,.09,.18]:[0];
   for(const off of rays){
    const a=p.aim+off,dx=Math.cos(a),dy=Math.sin(a);
-   let target=null,best=this.world.ray(p.x,p.y,a,g.range,this.stage);
+   let target=null,best=this.world.sightRay(p.x,p.y,a,g.range,this.stage);
    for(const z of this.zombies){
     if(z.hp<=0)continue;
     const vx=z.x-p.x,vy=z.y-p.y,t=vx*dx+vy*dy,perp=Math.abs(vx*dy-vy*dx);
-    if(t<=.08||t>=best||perp>=(z.type===2?.56:.34)||this.wall(p,z))continue;
+    if(t<=.08||t>=best||perp>=(z.type===2?.56:.34)||!this.world.canSee(p.x,p.y,z.x,z.y,this.stage))continue;
     // A nail keeps the full ray to the first obstacle. Other rounds stop at the nearest enemy.
     if(g.pierces)this.hit(p,z,g.damage);
     else{best=t;target=z;}
@@ -489,7 +703,7 @@ class Game{
   }
  }
  melee(p){if(p.cd>0)return;p.cd=.65;let best=this.zombies.filter(z=>z.hp>0&&!this.wall(p,z)&&dist(p,z)<1.5&&Math.cos(Math.atan2(z.y-p.y,z.x-p.x)-p.aim)>.15).sort((a,b)=>dist(a,p)-dist(b,p))[0];this.event('melee',p.x,p.y,'',{actor:p.id,a:round(p.aim)});if(best)this.hit(p,best,this.world.courts&&p.role===1?55:34);}
- hit(p,z,dmg){z.alert=true;z.hp-=dmg;if(z.hp<=0){if(p)p.kills++;this.kills++;this.event('kill',z.x,z.y,'',{enemy:z.id,sprite:z.sprite,kind:z.type,a:z.aim,seated:z.rise!=null&&z.rise<.55});}else this.event('hit',z.x,z.y,'',{enemy:z.id});}
+ hit(p,z,dmg){z.alert=true;z.hp-=dmg;if(z.hp<=0){if(p)p.kills++;this.kills++;this.event('kill',z.x,z.y,'',{enemy:z.id,kind:z.type,sprite:z.sprite,uniform:z.uniform,a:z.aim,seated:z.rise!=null&&z.rise<.55});}else this.event('hit',z.x,z.y,'',{enemy:z.id});}
  hurt(p,dmg,enemy){
   if(p.boarded||p.down||p.dead||p.rolling>.09||!(dmg>0))return;
   const lost=Math.min(p.hp,Math.round(dmg*(!this.world.courts&&p.role===1?.75:1)));
@@ -501,7 +715,38 @@ class Game{
    this.event('notice',p.x,p.y,p.name+' is down!');
   }
  }
+ // Only the ballroom sensors release the waiting guests.
+ updateClubDoors(alive,dt=TICK){
+  const w=this.world,club=w.neighborhood.club;
+  if(!club.powered)return;
+  club.powerDoors.forEach((d,i)=>{
+   const near=alive.some(p=>{
+    if(w.level(p.x)!==2)return false;
+    const x=clamp(p.x,d.x+.5,d.x+d.w-.5),y=clamp(p.y,d.y+.5,d.y+d.h-.5);
+    if(Math.hypot(p.x-x,p.y-y)>4)return false;
+    // Test the approach up to the near face, not through the closed glass.
+    const sx=d.w===1?Math.sign(p.x-x):0,sy=d.h===1?Math.sign(p.y-y):0;
+    return w.canSee(p.x,p.y,x+sx*.51,y+sy*.51,this.stage);
+   });
+   if(near&&d!==club.glass&&!this.ballroomReleased){
+    this.ballroomReleased=true;
+    for(const z of this.zombies)if(z.ballroom)z.alert=true;
+   }
+   const slide=club.doorSlides[i];
+   if(!near&&!slide)return;
+   const crossing=o=>o.x>d.x-.28&&o.x<d.x+d.w+.28&&o.y>d.y-.28&&o.y<d.y+d.h+.28;
+   if(!near&&(this.zombies.some(z=>z.hp>0&&crossing(z))||
+      [...this.players.values()].some(p=>p.connected&&!p.dead&&crossing(p))))return;
+   const next=clamp(slide+dt*(near?2:-2),0,1);
+   if(next===slide) return;
+   const motion=near?'doorOpen':'doorClose';
+   if(d.motion!==motion)this.event(motion,d.x+d.w/2,d.y+d.h/2);
+   d.motion=motion;
+   w.setDoorSlide(i,next);
+  });
+ }
  zombieStep(z,dt,alive){
+  if(z.ballroom&&!this.ballroomReleased)return;
   z.cd-=dt;
   const knocked=z.knockdown>1e-8;
   z.stun=Math.max(0,z.stun-dt);
@@ -587,13 +832,39 @@ class Game{
   this.tick++;
   const all=[...this.players.values()];
   if(!all.some(p=>p.connected))return;
+  const minute=Math.floor((this.elapsed+1e-8)/60);
   this.elapsed+=dt;
   if(this.checkVan())return;
   const alive=all.filter(p=>p.connected&&!p.down&&!p.dead&&!p.boarded);
+  const club=this.world.neighborhood?.club;
+  if(club&&!this.clubSeen){
+   const entry=club.forward[0];
+   this.clubSeen=alive.some(p=>this.world.level(p.x)===0&&dist(p,entry)<=10&&
+    this.world.inPlayerSight(p,p.input.a,entry.x,entry.y,this.stage));
+   if(this.clubSeen)this.event("notice",entry.x,entry.y,"Country Club marked on the squad map.");
+  }
+  if(club&&this.stage===2&&!club.powered&&!club.outageKnown){
+   club.outageKnown=alive.some(p=>this.world.level(p.x)===2&&club.ballroomDoors.some(({sign})=>
+    this.world.inPlayerSight(p,p.input.a,sign.x,sign.y,this.stage)));
+   if(club.outageKnown)this.event('notice',0,0,'Ballroom locked by power outage. Find the main breaker in the basement.');
+  }
+  if(club&&club.powered&&!this.balconySeen){
+   const {x,y,w,h}=club.glass,{side}=club.balcony;
+   this.balconySeen=alive.some(p=>this.world.level(p.x)===2&&
+    (this.world.roofAt(p.x,p.y)===club.balcony||this.world.inPlayerSight(p,p.input.a,x+w/2-side*.51,y+h/2-(side?0:.51),this.stage)));
+   if(this.balconySeen)this.event('notice',x,y,'Balcony exit found in Room '+club.exitNumber+'.');
+  }
+  if(club&&this.stage===2&&!club.powered&&!this.breakerSeen){
+   const {x,y}=club.breaker;
+   this.breakerSeen=alive.some(p=>this.world.level(p.x)===3&&this.world.inPlayerSight(p,p.input.a,x,y,this.stage));
+   if(this.breakerSeen)this.event('notice',x,y,'Main breaker found in B1 '+this.world.roofAt(x,y).name+'.');
+  }
   if(this.world.courts&&this.stage===0&&!this.batterySeen){
    const battery=this.world.goals[0];
-   this.batterySeen=alive.some(p=>dist(p,battery)<5&&this.world.canSee(p.x,p.y,battery.x,battery.y,this.stage));
-   if(this.batterySeen)this.event('notice',battery.x,battery.y,'Working battery spotted. Follow the amber route.');
+   this.batterySeen=alive.some(p=>dist(p,battery)<5&&(this.world.covered(p,battery)
+    ?this.world.inPlayerSight(p,p.aim,battery.x,battery.y,this.stage)
+    :this.world.canSee(p.x,p.y,battery.x,battery.y,this.stage)));
+   if(this.batterySeen)this.event('notice',battery.x,battery.y,'Working battery spotted. Check the minimap.');
   }
   this.scaleTo(alive.length);
   if(!alive.length&&!all.some(p=>p.connected&&p.boarded)){
@@ -613,6 +884,7 @@ class Game{
     continue;
    }
    if(p.rl>0){p.rl-=dt;if(p.rl<=0){let g=GUNS[p.weapon],n=Math.min(g.cap-p.guns[p.weapon],p.reserve);p.reserve-=n;p.guns[p.weapon]+=n;p.rl=0;}}let {x,y,a,fire}=p.input;p.aim=a;let l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}const running=l>.1&&p.input.sprint&&!p.winded&&p.stamina>0;
+   if(p.landingUntil>this.elapsed){p.sprinting=false;continue;}
    if(p.rolling>0){
     const d=this.world.roll.speed*Math.min(dt,p.rolling);
     this.world.move(p,d*Math.cos(p.rollAngle),d*Math.sin(p.rollAngle),.27,this.stage);
@@ -631,6 +903,7 @@ class Game{
     if(p.stamina>=25)p.winded=false;
    }
    if(fire)this.shoot(p);}
+  if(club)for(const p of alive)this.exploreRoom(p);
 
   if(!this.world.courts&&this.stage===3){
    this.hold-=dt;this.wave-=dt;
@@ -652,15 +925,20 @@ class Game{
   for(let i=this.pending.length-1;i>=0;i--){
    if(this.pending[i].at<=this.elapsed+1e-8)this.resolveSpecial(this.pending.splice(i,1)[0]);
   }
+  if(club)this.updateClubDoors(alive,dt);
   this.stepAxes(dt);
   for(const z of this.zombies)if(z.hp>0)this.zombieStep(z,dt,alive);
   this.zombies=this.zombies.filter(z=>z.hp>0);
+  if(this.world.courts&&this.elapsed+1e-8>=(minute+1)*60)this.reinforceCourts(alive,all);
  }
  lobbyView(p){return{courts:this.world.courts,type:'lobby',skipCutscenes:this.skipCutscenes,phase:this.phase,host:this.host,you:p.id,players:[...this.players.values()].map(a=>({id:a.id,role:a.role,name:a.name,color:a.color,ready:a.ready,connected:a.connected}))};}
  frame(p){
   if(this.phase==='cutscene')return {courts:this.world.courts,type:'cutscene',scene:this.scene,departing:this.departing,time:this.sceneTime,host:this.host,you:p.id};
   const effects={};
-  for(const z of this.zombies)if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
-  return {packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stairs:p.stairs?{to:p.stairs.link.location,up:p.stairs.link.up,progress:round(p.stairs.time/this.world.stairSeconds)}:null,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise),z.sprite]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
+  for(const z of this.zombies){
+   if(z.knockdown>0||z.confused>0)effects[z.id]={down:round(z.knockdown||0),dazed:round(z.confused||0)};
+   if(z.uniform)(effects[z.id]??={}).uniform=z.uniform;
+  }
+  return {streetRuns:this.streetSnapshot(),exploredRooms:this.world.courts?[...this.exploredRooms]:undefined,packNear:this.nearbyPack(p),packWait:this.packWait(),effects,axes:this.axes.map(o=>({...o})),layout:this.world.neighborhood?.layout,run:this.world.neighborhood?.run,clubPower:this.world.neighborhood?.club.powered,doorSlides:this.world.neighborhood?.club.doorSlides.slice(),balconySeen:this.balconySeen,breakerSeen:this.breakerSeen,outageKnown:this.world.neighborhood?.club.outageKnown,landing:p.landingUntil>this.elapsed,alarmAge:this.alarmAt===null?null:round(this.elapsed-this.alarmAt),clubSeen:this.clubSeen,battery:this.batterySeen&&this.stage===0?this.world.goals[0]:null,courts:this.world.courts,type:this.phase==='ended'?'ended':'state',phase:this.phase,stairs:p.stairs?{to:p.stairs.link.location,up:p.stairs.link.up,progress:round(p.stairs.time/this.world.stairSeconds)}:null,stage:this.stage,hold:Math.ceil(this.hold),elapsed:Math.floor(this.elapsed),shove:Math.ceil(p.shove),bleed:Math.ceil(p.bleed),host:this.host,you:p.id,players:[...this.players.values()].map(a=>[a.id,a.name,round(a.x),round(a.y),Math.ceil(a.hp),a.down?1:a.dead?2:0,round(a.aim),a.color,a.connected?1:0,a.kills,a.weapon,a.rl,a.role,Math.ceil(a.special),round(a.rolling),!!a.sprinting,a.rollAngle,round(a.bleed),!!a.boarded]),z:this.zombies.map(z=>[z.id,round(z.x),round(z.y),z.type,round(z.aim),Math.ceil(z.hp),z.stun>0,z.rise==null?null:round(z.rise),z.sprite]),loot:this.loot.map(o=>o.id),inputAt:p.input.at||0,inputAge:Math.max(0,this.tick-(p.input.tick||0)),rollCD:round(p.rollCD),vx:p.rolling?this.world.roll.speed*Math.cos(p.rollAngle):p.input.x*(p.sprinting?4.55:2.7),vy:p.rolling?this.world.roll.speed*Math.sin(p.rollAngle):p.input.y*(p.sprinting?4.55:2.7),stamina:Math.ceil(p.stamina),winded:p.winded,sprinting:p.sprinting,weapon:p.weapon,guns:p.guns,reserve:p.reserve,meds:p.meds,reloading:p.rl>0,events:this.events,kills:this.kills,result:this.result};}
 }
 module.exports={Game,TICK,GUNS};
