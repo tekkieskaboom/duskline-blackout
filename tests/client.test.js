@@ -486,9 +486,10 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
  assert(room.zombies.every(z=>!z.uniform));
  room.stage=2;
  const missionClub=room.world.neighborhood.club;
- const gameAudio=vm.runInContext('audio',c),effect=gameAudio.effect,landings=[];
+ const gameAudio=vm.runInContext('audio',c),effect=gameAudio.effect,landings=[],stairSounds=[];
  gameAudio.effect=(type,kind,d,pan)=>{
-  if(type==='balconyJump')landings.push(d);
+  if(type==='stairsUp'||type==='stairsDown')stairSounds.push(type);
+  else if(type==='balconyJump')landings.push(d);
   else effect(type,kind,d,pan);
  };
  for(const link of missionClub.forward){
@@ -564,6 +565,7 @@ console.log('PASS: dormant, rising, fully active and seated death poses.');
    room.event('balconyJump',host.x+18,host.y,'',{actor:guest.id});
    receive(room.frame(host));
    assert.deepEqual(landings,[0,3]);
+   assert.deepEqual(stairSounds,['stairsUp','stairsDown','stairsUp']);
    gameAudio.effect=effect;
   }
   if(!link.jump&&!link.breaker){

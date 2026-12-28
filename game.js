@@ -511,7 +511,11 @@ class Game{
    return;
   }
   p.x=link.tx;p.y=link.ty;p.interact=.6;
-  if(link.stairs)p.aim=p.input.a=Math.PI/2;
+  if(link.stairs){
+   p.aim=p.input.a=Math.PI/2;
+   // Both the Atrium and B1 stairs climb to the second floor.
+   this.event(this.world.level(link.tx)===2?'stairsUp':'stairsDown',p.x,p.y,'',{actor:p.id});
+  }
   if(link.jump){
    this.balconySeen=true;
    p.landingUntil=this.elapsed+.62;

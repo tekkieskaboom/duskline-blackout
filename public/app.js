@@ -342,7 +342,7 @@ function processEvents(m){
   const ownHit=e.type==='bite'&&e.actor===myId;
   const sound=e.type==='ability'?['heal','bash','loot','repair','shortCircuit'][e.role]:e.type;
   audio.effect(sound,e.gun??e.role??e.kind,ownHit?0:d,ownHit?0:dx/9);
-  if(e.type==='balconyJump'||e.type==='doorOpen'||e.type==='doorClose')continue;
+  if(e.type==='stairsUp'||e.type==='stairsDown'||e.type==='balconyJump'||e.type==='doorOpen'||e.type==='doorClose')continue;
   if(e.type!=='reload'&&e.type!=='heal')fx.push(Object.assign(e,{created:now}));
  }
 }

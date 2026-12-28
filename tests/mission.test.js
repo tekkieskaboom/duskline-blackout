@@ -100,7 +100,12 @@ assert(game.kills>10);
   assert(map.passage(player,room.stage)===link||map.route(player,link,room.stage).length);
   const hp=player.hp;
   use(player,link);
-  if(link.stairs)assert.equal(player.aim,Math.PI/2);
+  if(link.stairs){
+   assert.equal(player.aim,Math.PI/2);
+   const cue=room.events.findLast(e=>e.type==='stairsUp'||e.type==='stairsDown');
+   assert.equal(cue.type,map.level(link.x)===2?'stairsDown':'stairsUp');
+   assert.deepEqual([cue.actor,cue.x,cue.y],[player.id,link.tx,link.ty]);
+  }
   if(link.jump){
    const bin=map.neighborhood.dumpster;
    assert.equal(player.x,bin.x);assert.equal(player.y,bin.y);

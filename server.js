@@ -10,6 +10,7 @@ const publicFiles=new Map([
   ['/ward.jpg',['ward.jpg','image/jpeg']],
   ['/mercy.jpg',['mercy.jpg','image/jpeg']],
   ['/figures.js',['figures.js','text/javascript; charset=utf-8']],
+  ['/stairsUp.wav',['stairsUp.wav','audio/wav']],['/stairsDown.wav',['stairsDown.wav','audio/wav']],
   ['/balconyJump.wav',['balconyJump.wav','audio/wav']],
   ['/doorOpen.wav',['doorOpen.wav','audio/wav']],['/doorClose.wav',['doorClose.wav','audio/wav']],
   ['/cedar-portraits.png',['cedar-portraits.png','image/png']],
